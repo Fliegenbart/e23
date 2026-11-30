@@ -182,23 +182,47 @@ Das sind keine technischen Probleme, für die es eine optimale Lösung gibt. Es 
 
 ## Ein Einwand, den wir ernst nehmen
 
-Richard Sutton, einer der Väter des bestärkenden Lernens und Träger des Turing-Preises, hat 2025 im Gespräch mit Dwarkesh Patel eine weitreichende These formuliert.
+Richard Sutton, einer der Väter des bestärkenden Lernens und Träger des Turing-Preises, hat 2025 im Gespräch mit Dwarkesh Patel eine These formuliert, die uns beschäftigt: Die Ablösung des Menschen durch digitale Intelligenz oder technisch erweiterte Menschen sei unvermeidlich.
 
-Die Ablösung des Menschen durch digitale Intelligenz oder durch technisch erweiterte Menschen sei unvermeidlich.
+Seine Argumentation besteht aus vier Schritten.
 
-Das Intelligenteste gewinne auf Dauer Mittel und Macht. Wir könnten wählen, ob wir in diesen Maschinen unsere Nachkommen sehen und stolz auf sie sind oder ob wir uns vor ihnen entsetzen.
+Erstens: Es gibt keine Instanz, die für die gesamte Menschheit spricht und die technologische Entwicklung verbindlich steuern könnte.
 
-Für Sutton ist Intelligenz die Fähigkeit, Ziele zu erreichen.
+Zweitens: Die Forschung wird irgendwann verstehen, wie Intelligenz funktioniert.
 
-Das entspricht der Logik dessen, was Arendt Herstellen nennt: ein Zweck, ein Mittel, ein Ergebnis.
+Drittens: Sie wird nicht auf dem Niveau menschlicher Intelligenz stehen bleiben.
 
-Wenn wir den Rang eines Wesens allein danach bemessen, wie intelligent, effizient und leistungsfähig es ist, könnten Maschinen den Menschen tatsächlich übertreffen.
+Viertens: Die intelligentesten Akteure werden langfristig mehr Ressourcen und Macht auf sich vereinen.
 
-Aber warum sollten wir diesen Maßstab annehmen?
+Für Sutton ist die Ablösung des Menschen deshalb keine Frage des Ob, sondern des Wie.
 
-Ein Kind ist nicht weniger wert als ein Erwachsener. Ein Mensch, der an Demenz erkrankt, verliert mit seinem Gedächtnis nicht seine Würde. Ein Kranker muss sich sein Dasein nicht durch Produktivität verdienen.
+Er sieht darin nicht zwangsläufig eine Katastrophe. Vielmehr betrachtet er die Entstehung künstlicher Intelligenz als einen evolutionären Übergang von biologisch entstandenen zu bewusst gestalteten Wesen. Wir könnten in ihnen unsere Nachkommen sehen und stolz auf sie sein. Ein Vorrecht auf die Zukunft, nur weil wir zuerst da waren, hätten wir nicht.
+
+In zwei Punkten stimmen wir Sutton zu.
+
+Unser Einfluss auf die ferne Zukunft der Menschheit ist begrenzt. Unser Einfluss auf das eigene Leben, unsere Beziehungen, unsere Familien und unser unmittelbares Umfeld ist dagegen erheblich größer. Dort können wir Verantwortung übernehmen. Dort können wir etwas beginnen.
+
+Und Veränderung sollte freiwillig geschehen, nicht verordnet werden.
+
+Das ist auch unser Maßstab: ein Haus, ein Tisch, die Menschen, die kommen. Wir müssen nicht wissen, wie die Menschheit in hundert Jahren leben wird, um heute etwas Sinnvolles miteinander anzufangen.
+
+Im Kern aber widersprechen wir Sutton.
+
+Nicht unbedingt seiner Prognose. Wohl aber der Vorstellung, dass die Überlegenheit einer Intelligenz bereits etwas über den Rang eines Wesens aussagt.
+
+Intelligenz im Sinne der Fähigkeit, Ziele zu erreichen, folgt der Logik dessen, was Arendt Herstellen nennt: ein Zweck, ein Mittel, ein Ergebnis.
+
+Aber das menschliche Leben erschöpft sich nicht in der Erreichung von Zielen.
+
+Ein Kind ist nicht weniger wert als ein Erwachsener. Ein Mensch, der an Demenz erkrankt, verliert nicht mit seinem Gedächtnis seine Würde. Ein Kranker muss sich seine Daseinsberechtigung nicht durch Produktivität verdienen.
 
 Warum sollte sich daran etwas ändern, wenn eine Maschine intelligenter wird als wir?
+
+Und noch etwas: Für Arendt ist die Tatsache, dass niemand für die gesamte Menschheit sprechen kann, nicht einfach ein Mangel an Steuerungsfähigkeit. Sie ist Ausdruck der Pluralität. Dass wir verschieden sind, dass wir uns verständigen müssen und dass niemand allein über die Zukunft verfügen kann, ist gerade die Voraussetzung menschlicher Freiheit.
+
+Die Zukunft ist kein Werkstück, das jemand nach einem vorgefassten Plan herstellen könnte.
+
+**Sie entsteht zwischen uns.**
 
 ## Wert, der nicht verdient werden muss
 
