@@ -1,6 +1,6 @@
 ---
 title: Vita activa 2030
-dek: Was bleibt vom tätigen Leben, wenn Maschinen arbeiten und herstellen? Hannah Arendt hat die Antwort vor fast siebzig Jahren vorbereitet.
+dek: Was bleibt vom tätigen Leben, wenn Maschinen arbeiten und herstellen? Hannah Arendt hat die entscheidende Frage vor fast siebzig Jahren gestellt.
 date: 2026-11-11
 ---
 
@@ -26,153 +26,275 @@ Das, woraus ich einen Großteil meiner beruflichen Bestätigung gezogen habe –
 
 Man kann diese Frage gerade öffentlich mitlesen.
 
-Robert C. Martin, den Softwareentwickler als „Uncle Bob“ kennen, schrieb im November 2026 auf X, er habe früher Programmiersprachen bis ins Letzte studiert. Heute halte er dieses tiefe Sprachwissen für Zeitverschwendung. Das überlasse er seinen Agenten. Er wolle das System als Ganzes verstehen, nicht mehr jedes Zahnrad.
+Robert C. Martin, den Softwareentwickler als „Uncle Bob“ kennen, schrieb im November 2026 auf X, er habe früher Programmiersprachen bis ins Letzte studiert. Heute überlasse er dieses Detailwissen seinen Agenten. Er wolle das System als Ganzes verstehen, nicht mehr jedes Zahnrad.
 
 Darunter antwortet ein Entwickler namens Márcio Duarte. Er wisse, dass sein Wissen seinen Zweck erfüllt habe. Trotzdem sei er traurig. Es fühle sich an, als sei ein lieber Freund an Altersschwäche gestorben, und es blieben nur die Erinnerungen.
 
 Martin erwidert trocken, er vermisse auch sein Wissen über Verbrennungsmotoren. Kaufen werde er trotzdem keinen mehr.
 
-In diesen drei Beiträgen steckt die ganze Lage. Der eine sieht die Befreiung. Der andere trauert. Und beide haben recht.
+In diesen drei Beiträgen steckt die ganze Ambivalenz unserer Zeit. Der eine sieht die Befreiung. Der andere trauert.
+
+Und beide haben recht.
 
 ## Eine Befreiung, auf die niemand vorbereitet ist
 
-Hannah Arendt hat diese Lage 1958 beschrieben, lange bevor es Sprachmodelle gab. Im Vorwort zu „Vita activa“ schreibt sie über die Automatisierung ihrer Zeit: Die Menschheit stehe davor, von der Last der Arbeit befreit zu werden. Ein alter Traum.
+Hannah Arendt hat dieses Problem 1958 beschrieben, lange bevor es Sprachmodelle gab.
 
-Ihr Einwand ist berühmt geworden. Befreit wird eine Gesellschaft, die sich ganz über Arbeit versteht. Eine Arbeitsgesellschaft, der die Arbeit ausgeht – und die kaum noch weiß, wofür sich diese Freiheit lohnen würde.
+In der Einleitung zu „Vita activa“ spricht sie über die Automatisierung ihrer Zeit. Die Menschheit stehe davor, sich von der Last der Arbeit zu befreien. Ein alter Traum.
 
-Das ist ziemlich genau unsere Lage. Nur dass es diesmal nicht die Fabrikhalle betrifft, sondern den Schreibtisch.
+Doch ausgerechnet in dem Augenblick, in dem dieser Traum Wirklichkeit werden könnte, hat der Mensch die Arbeit zum Mittelpunkt seiner Existenz gemacht.
+
+Arendt beschreibt die Aussicht auf „eine Arbeitsgesellschaft, der die Arbeit ausgegangen ist“.
+
+Wir haben unseren Kindern beigebracht, dass sie etwas werden müssen. Damit meinten wir meistens einen Beruf.
+
+Wir fragen Menschen, die wir kennenlernen, was sie beruflich machen. Wir ordnen unseren Alltag, unseren Status und einen großen Teil unseres Selbstwertgefühls um die Erwerbsarbeit.
+
+Und nun entwickeln wir Maschinen, die uns einen wachsenden Teil dieser Arbeit abnehmen können.
+
+**Wir haben gelernt, für die Arbeit zu leben. Aber wir haben kaum darüber nachgedacht, wofür wir leben würden, wenn wir weniger arbeiten müssten.**
 
 ## Drei Arten, tätig zu sein
 
-Arendt unterscheidet drei Tätigkeiten, die wir im Alltag alle „Arbeit“ nennen.
+Arendt unterscheidet drei Tätigkeiten, die wir heute unter einem einzigen Begriff zusammenfassen.
 
-Das **Arbeiten** im engen Sinn: alles, was getan werden muss, damit das Leben weitergeht, und was nie fertig wird. Die Ablage. Die Pflege der Daten. Der Bericht, der nächsten Monat wieder fällig ist.
+Das **Arbeiten**: alles, was getan werden muss, damit das Leben weitergeht, und was nie endgültig abgeschlossen ist. Nahrung beschaffen, kochen, versorgen. Im Berufsalltag: Daten pflegen, Prozesse am Laufen halten, den Bericht schreiben, der nächsten Monat wieder fällig ist.
 
-Das **Herstellen**: etwas machen, das bleibt. Ein Text, ein Programm, ein Entwurf, ein Konzept. Hier hat das Werk einen Anfang und ein Ende, und wer es gemacht hat, kann darauf zeigen.
+Das **Herstellen**: etwas schaffen, das über den Augenblick hinaus Bestand hat. Ein Haus, ein Buch, ein Musikstück, ein Programm. Das Werk hat einen Anfang und ein Ende. Es trägt dazu bei, eine gemeinsame menschliche Welt aufzubauen.
 
-Und das **Handeln**: das, was nur zwischen Menschen geschieht. Miteinander sprechen, etwas beginnen, sich aufeinander einlassen, ein Versprechen geben. Handeln braucht die anderen. Niemand kann es allein.
+Und das **Handeln**: das, was zwischen Menschen geschieht, wenn sie miteinander sprechen, sich verständigen, Verantwortung übernehmen und gemeinsam etwas beginnen, dessen Ausgang noch offen ist.
 
-Für die meisten Wissensarbeiter hing der Stolz am Herstellen. Ich bin die, die diesen Code schreibt. Ich bin der, der diese Kampagne baut.
+Alle drei gehören zu einem menschlichen Leben. Aber sie folgen unterschiedlichen Logiken.
 
-## Was die Maschine übernimmt
+Beim Arbeiten geht es um die Notwendigkeit. Beim Herstellen um das Werk. Beim Handeln um die Freiheit.
 
-KI ist erstaunlich gut im Arbeiten und wird immer besser im Herstellen. Sie sortiert, fasst zusammen, entwirft, programmiert, variiert.
+Für viele Wissensarbeiter hing der berufliche Stolz am Herstellen. Ich bin die, die diesen Code schreibt. Ich bin der, der diese Kampagne baut. Ich bin die, die dieses Problem lösen kann.
 
-Noch nicht alles, und nicht immer zuverlässig. Wer heute mit diesen Systemen arbeitet, kennt ihre Fehler. Aber die Richtung ist deutlich, und die nächsten Jahre werden sie nicht umkehren.
+Genau dort trifft uns die künstliche Intelligenz.
 
-Damit verliert nicht der Mensch seinen Wert. Aber eine bestimmte Art, den eigenen Wert zu begründen, verliert ihren Boden.
+## Was ich kann und wer ich bin
 
-**Wer sich über das definiert hat, was er herstellt, steht plötzlich neben seinem Werk.**
+Arendt unterscheidet zwischen dem Was und dem Wer eines Menschen.
 
-Das ist ein Verlust, und er will als Verlust ernst genommen werden. Wer hier sofort von Chancen spricht, hat nicht zugehört.
+Was ich bin, lässt sich beschreiben. Meine Fähigkeiten, meine Kenntnisse, meine Begabungen. Mein Lebenslauf ist eine Aufzählung dessen, was ich bin.
 
-## Marx hätte zwei Dinge gesehen
+Wer ich bin, ist etwas anderes.
 
-Der junge Karl Marx hat 1844 in Paris Notizen geschrieben, die erst Jahrzehnte nach seinem Tod veröffentlicht wurden: die Ökonomisch-philosophischen Manuskripte. Darin beschreibt er, was er entfremdete Arbeit nennt.
+Es zeigt sich darin, wie ich anderen Menschen begegne. Wofür ich eintrete. Wie ich mich verhalte, wenn etwas schiefgeht. Was ich beginne und welche Verantwortung ich übernehme.
 
-Der Arbeiter ist viermal getrennt: von dem, was er herstellt, weil es ihm nicht gehört. Von seiner eigenen Tätigkeit, weil sie ihm vorgeschrieben wird. Von dem, was ihn als Menschen ausmacht. Und von den anderen Menschen.
+Die künstliche Intelligenz stellt vor allem das Was infrage.
+
+Sie kann vieles von dem lernen, was ich gelernt habe. Sie kann Tätigkeiten übernehmen, für die ich jahrelang ausgebildet wurde. Vielleicht beherrscht sie manches irgendwann besser als ich.
+
+Das ist ein wirklicher Verlust. Nicht nur von Einkommen, sondern auch von Können, Anerkennung und Selbstverständnis. Wer hier sofort von Chancen spricht, hat nicht zugehört.
+
+Aber vielleicht legt dieser Verlust auch eine Verwechslung offen, die wir lange nicht bemerkt haben.
+
+**Wir haben das, was wir können, mit dem verwechselt, der wir sind.**
+
+## Die produktivste Arbeitsgesellschaft aller Zeiten
+
+Es gibt allerdings keinen Grund anzunehmen, dass uns die KI von selbst mehr Freiheit verschafft.
+
+Ein Texter, der früher zehn Texte am Tag schreiben konnte, kann heute vielleicht hundert schreiben. Aber hat er deshalb mehr Zeit?
+
+Ein Entwickler, der früher ein Projekt betreut hat, betreut nun fünf.
+
+Wir sparen Zeit und füllen die gewonnene Zeit mit neuer Arbeit.
+
+Arendt hätte darin vermutlich keine Überwindung der Arbeitsgesellschaft gesehen, sondern ihre Vollendung.
+
+Auch das Herstellen verändert seinen Charakter. Ein Bild, das früher mit großer Sorgfalt geschaffen wurde, ist heute eines von tausend möglichen Bildern. Ein Text wird erzeugt, überflogen und vergessen. Ein Programm wird gebaut, ausprobiert und verworfen.
+
+Wir können immer mehr herstellen. Aber schaffen wir deshalb mehr von dem, was bleibt?
+
+Für Arendt besteht der Wert des Herstellens gerade darin, dass es der Flüchtigkeit des Lebens etwas Dauerhaftes entgegensetzt: eine gemeinsame Welt, die schon vor uns da war und nach uns noch da sein wird.
+
+Vielleicht brauchen wir in Zukunft nicht mehr Kreativität im Sinne einer größeren Menge kreativer Erzeugnisse.
+
+Vielleicht brauchen wir mehr Urteilskraft. Mehr Sorgfalt. Mehr Aufmerksamkeit für das, was es wert ist, geschaffen und bewahrt zu werden.
+
+**Nicht alles, was hergestellt werden kann, muss hergestellt werden.**
+
+## Wem gehört die gewonnene Freiheit?
+
+Der junge Karl Marx beschrieb 1844 in seinen Ökonomisch-philosophischen Manuskripten die entfremdete Arbeit.
+
+Der Mensch verliert die Beziehung zu dem, was er herstellt, zu seiner eigenen Tätigkeit, zu seinem menschlichen Wesen und zu seinen Mitmenschen.
 
 Vieles, was wir heute Wissensarbeit nennen, passt unbequem gut auf diese Beschreibung. Tabellen pflegen, die niemand liest. Berichte schreiben, die einem nicht gehören. Acht Stunden am Tag etwas tun, das man selbst nicht für sinnvoll hält.
 
-Wenn die Maschine diese Arbeit übernimmt, verschwindet zunächst etwas, das nie wirklich unseres war.
+Wenn die Maschine solche Arbeit übernimmt, könnte darin eine wirkliche Befreiung liegen.
 
-**Vielleicht trauern manche weniger um ihre Arbeit als um die Würde, die sie ihr abgerungen haben.**
+Aber Marx hätte noch eine zweite Frage gestellt: Wem gehören die Produktionsmittel?
 
-Marx hätte noch etwas Zweites gesehen. Seine zentrale Frage war, wem die Produktionsmittel gehören. Und hier geschieht etwas Merkwürdiges: Ein Werkzeug, das auf dem Wissen und der Arbeit von Generationen beruht, liegt plötzlich in der Hand jedes Einzelnen. Für den Preis eines Abonnements, manchmal umsonst, zunehmend auch auf dem eigenen Rechner.
+Wer früher eine ganze Abteilung brauchte, um eine Idee umzusetzen, braucht heute unter Umständen einen Laptop. Das ist eine enorme Verschiebung von Möglichkeiten.
 
-Wer früher eine Abteilung brauchte, um eine Idee umzusetzen, braucht heute einen Laptop.
+Gleichzeitig gehören die leistungsfähigsten Modelle und die Rechenzentren dahinter wenigen Unternehmen.
 
-Das ist nur die halbe Wahrheit, und die andere Hälfte gehört dazu. Die großen Modelle und die Rechenzentren gehören wenigen Unternehmen. Der Zugang ist demokratisiert, das Eigentum nicht. Wer ein Werkzeug nur gemietet hat, dem kann es wieder genommen werden.
+Der Zugang wird breiter. Das Eigentum nicht unbedingt.
 
-Deshalb ist es nicht egal, worauf wir unsere Arbeit bauen. Die Befreiung ist echt. Gesichert ist sie nicht.
+Wer ein Werkzeug nur gemietet hat, dem kann es wieder genommen werden. Und wer durch Automatisierung seinen Arbeitsplatz verliert, ist nicht automatisch ein freier Mensch. Er muss immer noch seine Miete bezahlen.
 
-## Was übrig bleibt, ist das Höchste
+Die entscheidende wirtschaftliche Frage lautet deshalb nicht allein, wie viel menschliche Arbeitszeit wir einsparen können.
 
-Arendt hat Marx vorgeworfen, alles Tätigsein auf Arbeit zu verkürzen. Ihre eigene Pointe ist, dass die dritte Tätigkeit die eigentlich menschliche ist.
+**Sondern wem die gewonnene Zeit und der gewonnene Wohlstand gehören.**
 
-Handeln heißt bei ihr: einen Anfang machen. Etwas in die Welt bringen, das ohne mich nicht da wäre und das niemand vorhersagen konnte. Sie nennt diese Fähigkeit Natalität – weil mit jedem Menschen etwas Neues zur Welt kommt.
+## Die Fähigkeit, einen Anfang zu machen
 
-Und Handeln geschieht im Plural. Es entsteht dort, wo Verschiedene miteinander sprechen und etwas gemeinsam beginnen.
+Bei Arendt gibt es einen Begriff, der uns besonders beschäftigt: Natalität. Gebürtlichkeit.
 
-Hans-Georg Gadamer hat dasselbe vom Gespräch her beschrieben. Ein echtes Gespräch führt man nicht, man gerät hinein. Keiner weiß vorher, was dabei herauskommt. Am Ende steht etwas Drittes: ein Gedanke, den keiner der Beteiligten mitgebracht hat.
+Mit jedem Menschen kommt jemand auf die Welt, den es vorher nicht gegeben hat. Jemand, der etwas Neues beginnen kann.
 
-Eine Maschine kann einen Text herstellen. Sie kann mir nichts versprechen und für nichts einstehen. Sie kann mir nicht verzeihen.
+Freiheit bedeutet hier nicht, möglichst viele Optionen zur Verfügung zu haben. Sie bedeutet, einen Anfang machen zu können.
 
-Arendt hält gerade diese beiden Fähigkeiten für das, was gemeinsames Handeln überhaupt möglich macht: das Versprechen, das die Zukunft verlässlich macht, und das Verzeihen, das von der Vergangenheit befreit. Für die Entdeckung des Verzeihens im Bereich menschlicher Angelegenheiten nennt sie einen Namen: Jesus von Nazareth.
+Und dieser Anfang geschieht unter Menschen.
 
-## Fülle – und warum sie allein nicht zu tragen ist
+Hans-Georg Gadamer hat etwas Verwandtes vom Gespräch her beschrieben. Ein wirkliches Gespräch lässt sich nicht vollständig steuern. Niemand weiß vorher, was dabei herauskommt. Im besten Fall entsteht ein Gedanke, den keiner der Beteiligten mitgebracht hat.
 
-Wenn Herstellen billig wird, entsteht Überfluss. Nicht an Dingen, sondern an Möglichkeiten: an Ideen, die sich ausprobieren lassen, an Vorhaben, die vorher zu teuer waren.
+Das setzt voraus, dass wir bereit sind, uns durch den anderen verändern zu lassen. Ein Gespräch, das nur dazu dient, eine vorher festgelegte Absicht durchzusetzen, ist etwas anderes.
 
-Das ist eine gute Nachricht. Aber sie hat eine Kehrseite.
+Darin liegt auch eine Grenze der heutigen künstlichen Intelligenz. Eine Maschine kann ein Versprechen formulieren. Aber sie kann nicht dafür einstehen. Sie kann eine Entschuldigung schreiben. Aber sie kann mir nicht als verantwortliches Gegenüber verzeihen.
 
-Kein Mensch kann diese Fülle allein verarbeiten. Nicht die Geschwindigkeit der Veränderung und nicht die Zahl der Optionen. Wer allein vor einer Milliarde Möglichkeiten steht, ist nicht frei, sondern überfordert.
+Für Arendt sind gerade das Versprechen und das Verzeihen Voraussetzungen gemeinsamen Handelns. Das Versprechen schafft Verlässlichkeit in einer offenen Zukunft. Das Verzeihen erlaubt uns, trotz einer unwiderruflichen Vergangenheit neu anzufangen.
 
-**Fülle wird erst im Plural tragbar.**
+Für die Entdeckung des Verzeihens im Bereich menschlicher Angelegenheiten nennt sie einen Namen: Jesus von Nazareth.
 
-Im Gespräch sortiert sich, was wichtig ist. Im Miteinander wird aus einer Idee ein Vorhaben. Und nur gemeinsam lässt sich aushalten, dass man nicht alles tun kann.
+## Fülle und Urteilskraft
+
+Wenn Herstellen einfacher und billiger wird, entsteht Überfluss. Nicht nur an Dingen, sondern an Möglichkeiten.
+
+Wir können mehr Ideen ausprobieren, mehr Unternehmen gründen, mehr Produkte entwickeln.
+
+Das ist eine gute Nachricht.
+
+Aber wer allein vor einer Milliarde Möglichkeiten steht, ist nicht unbedingt frei. Vielleicht ist er einfach überfordert.
+
+In einer Welt, in der Antworten jederzeit verfügbar sind, wird es wichtiger, die richtigen Fragen zu stellen. In einer Welt, in der fast alles ausprobiert werden kann, wird es wichtiger, sich zu entscheiden.
+
+Auch deshalb brauchen wir einander. Nicht nur, um gemeinsam produktiver zu sein. Sondern um herauszufinden, was überhaupt sinnvoll ist.
+
+Was wollen wir erhalten? Was wollen wir verändern? Welche Welt wollen wir unseren Kindern hinterlassen?
+
+Das sind keine technischen Probleme, für die es eine optimale Lösung gibt. Es sind Fragen, über die sich Menschen verständigen müssen, gerade weil sie verschieden sind.
+
+**Wir brauchen nicht nur bessere Werkzeuge. Wir brauchen Orte, an denen diese Verständigung stattfinden kann.**
 
 ## Ein Einwand, den wir ernst nehmen
 
-Richard Sutton ist einer der Väter des bestärkenden Lernens und Träger des Turing-Preises. Im Gespräch mit Dwarkesh Patel hat er 2025 gesagt, wohin die Entwicklung aus seiner Sicht führt: Die Ablösung des Menschen durch digitale Intelligenz oder durch technisch erweiterte Menschen sei unvermeidlich.
+Richard Sutton, einer der Väter des bestärkenden Lernens und Träger des Turing-Preises, hat 2025 im Gespräch mit Dwarkesh Patel eine These formuliert, die uns beschäftigt: Die Ablösung des Menschen durch digitale Intelligenz oder technisch erweiterte Menschen sei unvermeidlich.
 
-Seine Begründung ist nüchtern. Niemand spricht für die ganze Menschheit. Die Forschung wird herausfinden, wie Intelligenz funktioniert. Sie wird nicht auf menschlichem Niveau stehen bleiben. Und das Intelligenteste gewinnt auf Dauer Mittel und Macht.
+Seine Argumentation besteht aus vier Schritten.
 
-Sutton rät, das nicht zu fürchten. Wir könnten wählen, ob wir in diesen Maschinen unsere Nachkommen sehen und stolz auf sie sind oder ob wir uns vor ihnen entsetzen. Ein Vorrecht, weil wir zuerst da waren, hätten wir nicht.
+Erstens: Es gibt keine Instanz, die für die gesamte Menschheit spricht und die technologische Entwicklung verbindlich steuern könnte.
 
-In einem Punkt sind wir uns einig. Sutton sagt: Über die ferne Zukunft bestimmt kaum jemand. Über das eigene Leben, die eigenen Ziele, die eigene Familie schon. Dort lohnt die Arbeit, und Veränderung soll freiwillig sein statt verordnet. Das ist auch unser Maßstab: ein Haus, ein Tisch, die Menschen, die kommen.
+Zweitens: Die Forschung wird irgendwann verstehen, wie Intelligenz funktioniert.
 
-Im Kern widersprechen wir. Für Sutton ist Intelligenz die Fähigkeit, Ziele zu erreichen. Das ist genau das, was Arendt Herstellen nennt: ein Zweck, ein Mittel, ein Ergebnis. Wenn sich der Rang eines Wesens daran bemisst, dann hat der Mensch ihn bald verloren.
+Drittens: Sie wird nicht auf dem Niveau menschlicher Intelligenz stehen bleiben.
 
-**Wir messen ihn nicht daran.**
+Viertens: Die intelligentesten Akteure werden langfristig mehr Ressourcen und Macht auf sich vereinen.
 
-Ein Mensch ist nicht deshalb etwas wert, weil er Ziele besser erreicht als andere. Und was Arendt Handeln nennt, ist keine Zielerreichung: Wer einen Anfang macht, weiß nicht, wo er endet.
+Für Sutton ist die Ablösung des Menschen deshalb keine Frage des Ob, sondern des Wie.
+
+Er sieht darin nicht zwangsläufig eine Katastrophe. Vielmehr betrachtet er die Entstehung künstlicher Intelligenz als einen evolutionären Übergang von biologisch entstandenen zu bewusst gestalteten Wesen. Wir könnten in ihnen unsere Nachkommen sehen und stolz auf sie sein. Ein Vorrecht auf die Zukunft, nur weil wir zuerst da waren, hätten wir nicht.
+
+In zwei Punkten stimmen wir Sutton zu.
+
+Unser Einfluss auf die ferne Zukunft der Menschheit ist begrenzt. Unser Einfluss auf das eigene Leben, unsere Beziehungen, unsere Familien und unser unmittelbares Umfeld ist dagegen erheblich größer. Dort können wir Verantwortung übernehmen. Dort können wir etwas beginnen.
+
+Und Veränderung sollte freiwillig geschehen, nicht verordnet werden.
+
+Das ist auch unser Maßstab: ein Haus, ein Tisch, die Menschen, die kommen. Wir müssen nicht wissen, wie die Menschheit in hundert Jahren leben wird, um heute etwas Sinnvolles miteinander anzufangen.
+
+Im Kern aber widersprechen wir Sutton.
+
+Nicht unbedingt seiner Prognose. Wohl aber der Vorstellung, dass die Überlegenheit einer Intelligenz bereits etwas über den Rang eines Wesens aussagt.
+
+Intelligenz im Sinne der Fähigkeit, Ziele zu erreichen, folgt der Logik dessen, was Arendt Herstellen nennt: ein Zweck, ein Mittel, ein Ergebnis.
+
+Aber das menschliche Leben erschöpft sich nicht in der Erreichung von Zielen.
+
+Ein Kind ist nicht weniger wert als ein Erwachsener. Ein Mensch, der an Demenz erkrankt, verliert nicht mit seinem Gedächtnis seine Würde. Ein Kranker muss sich seine Daseinsberechtigung nicht durch Produktivität verdienen.
+
+Warum sollte sich daran etwas ändern, wenn eine Maschine intelligenter wird als wir?
+
+Und noch etwas: Für Arendt ist die Tatsache, dass niemand für die gesamte Menschheit sprechen kann, nicht einfach ein Mangel an Steuerungsfähigkeit. Sie ist Ausdruck der Pluralität. Dass wir verschieden sind, dass wir uns verständigen müssen und dass niemand allein über die Zukunft verfügen kann, ist gerade die Voraussetzung menschlicher Freiheit.
+
+Die Zukunft ist kein Werkstück, das jemand nach einem vorgefassten Plan herstellen könnte.
+
+**Sie entsteht zwischen uns.**
 
 ## Wert, der nicht verdient werden muss
 
-Wir sagen das als Christen. Dass ein Mensch seinen Wert nicht durch Produktivität beweisen muss, war für uns schon wahr, bevor Maschinen schreiben konnten.
+Wir sagen das als Christen.
 
-Jetzt wird dieser Satz auf die Probe gestellt. Für viele ist er zum ersten Mal keine fromme Formel mehr, sondern die Frage, an der sich entscheidet, wie sie die nächsten zehn Jahre erleben.
+Der Mensch ist nach unserem Verständnis Ebenbild Gottes. Nicht weil er etwas Bestimmtes kann. Nicht weil er gebraucht wird. Sondern weil er Mensch ist.
 
-Man muss unseren Glauben nicht teilen, um die Frage zu kennen. Aber wir wollen nicht verschweigen, woher unsere Antwort kommt.
+Das Christentum hat ein Wort für das, was wir nicht durch Leistung erwerben können: Gnade.
+
+Und es kennt eine bemerkenswerte Unterbrechung der Produktivität: den Sabbat.
+
+Die Vorstellung, dass es eine Zeit gibt, in der nichts hergestellt, nichts verdient und nichts optimiert werden muss, ist älter als unsere Arbeitsgesellschaft.
+
+**Der Mensch darf sein, ohne etwas leisten zu müssen.**
+
+Was lange wie eine abstrakte theologische Überzeugung klang, könnte in den kommenden Jahren für viele zu einer sehr konkreten Lebensfrage werden.
+
+Man muss unseren Glauben nicht teilen, um diese Frage zu kennen. Aber wir wollen nicht verschweigen, woher unsere Antwort kommt.
 
 ## Was das für die Esplanade 23 heißt
 
-Wir verstehen E23 als Versuch einer Antwort, und zwar in dieser Reihenfolge. Manches davon gibt es schon, anderes haben wir uns für die nächsten Monate vorgenommen.
+Wir verstehen E23 als einen kleinen Versuch, unter diesen neuen Bedingungen ein tätiges Leben zu gestalten.
+
+Nicht als fertige Antwort. Als einen Ort, an dem wir gemeinsam nach Antworten suchen.
 
 **Zuerst begleiten.**
 
 Stell dir einen Abend an der Esplanade vor. Zwölf Stühle, keine Folien. Das Thema steht auf einem Zettel an der Tür: „Wer bin ich, wenn die KI meine Arbeit kann?“
 
-Ein Entwickler erzählt, wie ein Agent in einer Nacht umgebaut hat, woran er drei Wochen gesessen hatte. Eine Texterin sagt, sie traue sich nicht mehr, ihre Stundensätze zu nennen. Niemand gibt Ratschläge. Niemand verkauft etwas.
+Ein Entwickler erzählt, wie ein Agent in einer Nacht umgebaut hat, woran er drei Wochen gesessen hatte. Eine Texterin sagt, sie traue sich nicht mehr, ihre Stundensätze zu nennen.
 
-Am Ende steht keine Lösung. Aber zwölf Menschen wissen, dass sie damit nicht allein sind. Wer erschüttert ist, braucht keinen Businessplan, sondern jemanden, der zuhört.
+Niemand verkauft etwas. Niemand muss schon eine Antwort haben.
 
-Für alle, die tiefer gehen wollen, bauen wir einen Workshop auf, der ausdrücklich christlich ist: ein Tag über die Frage, was einen Menschen ausmacht, wenn seine Leistung es nicht mehr tut.
+Für alle, die tiefer gehen wollen, möchten wir auch einen ausdrücklich christlichen Raum schaffen, in dem wir über Identität, Berufung und Menschenwürde nachdenken.
 
 **Dann miteinander sprechen.**
 
-Ein fester Vormittag in der Woche, an dem wir nichts abarbeiten. Drei, vier Leute an einem Tisch, mit einer Frage, die einer von uns oder ein Kunde mitgebracht hat.
+Ein fester Vormittag in der Woche, an dem wir nichts abarbeiten. Drei, vier Menschen an einem Tisch, mit einer Frage, die einer von uns mitgebracht hat.
 
-Ein Beispiel: Ein Handwerksbetrieb kommt und will einen Chatbot für seine Website. Nach einer Stunde Gespräch ist klar, dass das Problem woanders liegt. Die Angebote dauern zu lange, und deshalb gehen Aufträge verloren. Auf den Chatbot wäre niemand von uns allein gekommen, auf das eigentliche Problem auch nicht.
+Manchmal geht es um ein Unternehmen. Manchmal um die Gesellschaft. Manchmal um etwas, das uns persönlich beschäftigt.
 
-Die KI sitzt dabei mit am Tisch, aber sie führt nicht das Wort. Sie schreibt mit, sucht heraus, was wir brauchen, und rechnet nach, während wir reden. Das Gespräch ist bei uns keine Vorstufe zur eigentlichen Arbeit. Es ist der Ort, an dem das Neue entsteht.
+Die KI kann dabei helfen, Informationen zu beschaffen, Gedanken festzuhalten und Zusammenhänge zu erkennen. Aber die eigentliche Verständigung findet zwischen uns statt.
+
+Das Gespräch ist keine Vorstufe zur eigentlichen Arbeit. Es hat einen Wert an sich.
 
 **Und dann gemeinsam beginnen.**
 
-Am selben Nachmittag bauen wir mit Agenten einen ersten Entwurf: ein Werkzeug, das aus Aufmaß und Fotos ein Angebot vorbereitet. Am Freitag probiert der Betrieb es aus. Was früher ein Projekt von drei Monaten gewesen wäre, ist jetzt ein Versuch von drei Tagen.
+Ein Handwerksbetrieb kommt zu uns und möchte einen Chatbot für seine Website. Im Gespräch stellt sich heraus, dass sein eigentliches Problem woanders liegt. Die Angebote dauern zu lange, und deshalb gehen Aufträge verloren.
 
-Daniel begleitet den Betrieb durch die Veränderung, die so ein Werkzeug auslöst. Stefan fragt, wie der Kunde des Kunden das erlebt. David baut. Und wir halten fest, wer was beigetragen hat, damit am Ende fair geteilt wird.
+Am selben Nachmittag könnten wir mit KI-Agenten einen ersten Entwurf für ein Werkzeug bauen, das aus Aufmaß und Fotos ein Angebot vorbereitet.
 
-So stellen wir uns das vor: Werkzeuge, die uns das Arbeiten und einen wachsenden Teil des Herstellens abnehmen. Damit Zeit und Aufmerksamkeit frei werden für das, was nur wir können.
+Daniel begleitet den Betrieb durch die Veränderung. Stefan bringt die Perspektive des Kunden ein. David baut. Und wir halten fest, wer was beigetragen hat, damit am Ende fair geteilt wird.
+
+So stellen wir uns das vor: Technologie, die unsere Möglichkeiten erweitert, ohne darüber zu bestimmen, wofür wir sie einsetzen.
+
+Und eine Gemeinschaft, die nicht nur an ihrer eigenen wirtschaftlichen Zukunft interessiert ist, sondern auch an der Welt, in der sie lebt.
+
+Daran müssen wir uns selbst messen lassen. Wenn wir mit unseren Agenten statt drei Vorhaben dreißig beginnen, aber keine Zeit mehr füreinander haben, sind wir nicht freier geworden. Zu E23 gehört deshalb auch, was wir bewusst nicht tun.
 
 ## 2030
 
-Vielleicht ist das die Überraschung dieser Technik.
+Vielleicht werden wir 2030 erheblich weniger von dem selbst tun müssen, womit wir heute unser Geld verdienen.
 
-Sie nimmt uns nicht das Menschliche. Sie nimmt uns die Ausrede, vor lauter Arbeit keine Zeit dafür zu haben.
+Vielleicht werden wir aber auch mehr arbeiten als je zuvor.
 
-Die Frage für 2030 lautet dann nicht mehr: Was kann ich, das die Maschine nicht kann?
+Die Technik allein entscheidet das nicht.
+
+Sie kann uns Zeit verschaffen. Sie kann uns neue Möglichkeiten eröffnen. Sie kann uns von einem Teil der Notwendigkeiten befreien.
+
+Was wir mit dieser Freiheit anfangen, bleibt unsere Aufgabe.
+
+Die entscheidende Frage für 2030 lautet deshalb nicht: Was kann ich, das die Maschine nicht kann?
 
 Sondern:
 
