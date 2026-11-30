@@ -1,7 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { authenticated } from "@/lib/auth";
-import { deleteAnmeldung, saveAnmeldung, setAttended } from "@/lib/feier-db";
+import {
+  addManual,
+  deleteAnmeldung,
+  answers,
+  manualAnswers,
+  saveAnmeldung,
+  setAttended,
+  setAnswer,
+} from "@/lib/feier-db";
 
 export const dynamic = "force-dynamic";
 
@@ -63,19 +71,49 @@ export async function POST(req: NextRequest) {
   }
 }
 
-const attendance = z.object({ id: z.uuid(), attended: z.boolean() });
+const change = z.union([
+  z.object({ id: z.uuid(), attended: z.boolean() }),
+  z.object({ id: z.uuid(), answer: z.enum(answers) }),
+]);
 
-/** Internal: mark who actually came. Needs the site session. */
+/** Internal: mark who actually came, or move an entry to zugesagt, unsicher or abgesagt. Needs the site session. */
 export async function PATCH(req: NextRequest) {
   if (!(await authenticated())) return json({ error: "unauthorized" }, 401);
   const { body, refusal } = await read(req);
   if (refusal) return refusal;
-  const parsed = attendance.safeParse(body);
+  const parsed = change.safeParse(body);
   if (!parsed.success) return json({ error: "invalid" }, 400);
   try {
-    return (await setAttended(parsed.data.id, parsed.data.attended))
-      ? json({ ok: true })
-      : json({ error: "missing" }, 404);
+    if ("attended" in parsed.data)
+      return (await setAttended(parsed.data.id, parsed.data.attended))
+        ? json({ ok: true })
+        : json({ error: "missing" }, 404);
+    const status = await setAnswer(parsed.data.id, parsed.data.answer);
+    return status ? json({ ok: true, status }) : json({ error: "missing" }, 404);
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+const manual = z.object({
+  name: z.string().trim().min(1).max(80),
+  guests: z.number().int().min(1).max(5),
+  note: z.string().trim().max(500),
+  answer: z.enum(manualAnswers),
+});
+
+/** Internal: add a guest by hand who has not signed up. Needs the site session. */
+export async function PUT(req: NextRequest) {
+  if (!(await authenticated())) return json({ error: "unauthorized" }, 401);
+  const { body, refusal } = await read(req);
+  if (refusal) return refusal;
+  const parsed = manual.safeParse(body);
+  if (!parsed.success) return json({ error: "invalid" }, 400);
+  try {
+    const row = await addManual(parsed.data);
+    return row
+      ? json({ ok: true, id: row.id, status: row.status, created_at: row.created_at })
+      : json({ error: "full" }, 409);
   } catch (error) {
     return failure(error);
   }
