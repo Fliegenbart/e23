@@ -1,6 +1,6 @@
 ---
 title: Wenn Intelligenz zur Commodity wird
-dek: Warum die entscheidende KI-Frage bald nicht mehr lautet, welches Modell das beste ist – sondern wem die Infrastruktur gehört
+dek: Über Knappheit, Eigentum und Freiheit im Zeitalter künstlicher Intelligenz
 date: 2026-09-30
 ---
 
@@ -8,105 +8,101 @@ Wir reden über Künstliche Intelligenz noch immer so, als wäre Intelligenz etw
 
 Vielleicht ist genau das die Vorstellung, die gerade zerbricht.
 
-Ein großer Teil dessen, was wir heute als qualifizierte Wissensarbeit bezeichnen, lässt sich bereits durch KI unterstützen oder teilweise automatisieren: analysieren, strukturieren, rechnen, recherchieren, programmieren, formulieren, vergleichen, visualisieren. Das betrifft längst nicht nur einfache Routineaufgaben. Es betrifft Tätigkeiten, für die Unternehmen bisher gut ausgebildete Menschen beschäftigt und entsprechend bezahlt haben.
+Ein großer Teil dessen, was wir qualifizierte Wissensarbeit nennen, lässt sich bereits durch KI unterstützen oder teilweise automatisieren: analysieren, strukturieren, rechnen, recherchieren, programmieren, formulieren, vergleichen, visualisieren.
 
-Der Controller, der Excel-Modelle baut. Die Marketingmanagerin, die Marktanalysen erstellt. Der Berater, der Informationen strukturiert. Der Entwickler, der Code schreibt. Der Kreative, der Varianten produziert.
+Der Controller, der Excel-Modelle baut. Die Marketingmanagerin, die Marktanalysen erstellt. Der Berater, der Informationen strukturiert. Der Entwickler, der Code schreibt.
 
-Dabei wird diese Arbeit nicht nutzlos. Im Gegenteil. Ihr Nutzen kann enorm sein.
+Diese Arbeit wird dadurch nicht nutzlos. Ihr Nutzen kann enorm sein.
 
-Aber ihre Knappheit verschwindet.
+Aber ihre Knappheit verschwindet. Und das ist ökonomisch entscheidend.
 
-Und das ist ökonomisch entscheidend.
+Die These dieses Textes geht einen Schritt weiter:
 
-## Wenn reproduzierbare Intelligenz ihren Knappheitswert verliert
+**Wenn Intelligenz ihren Knappheitswert verliert, verschwindet die Macht nicht. Sie verlagert sich.**
 
-Vielleicht sollte man deshalb nicht sagen: Intelligenz wird wertlos.
+## Was genau billig wird
 
-Präziser wäre:
+Man sollte nicht sagen: Intelligenz wird wertlos. Auch nicht: Intelligenz wird zur Commodity.
 
-**Reproduzierbare Intelligenz verliert ihren Knappheitswert.**
+Präziser wäre: Der Zugang zu bestimmten kognitiven Leistungen, die sich maschinell reproduzieren lassen, verliert seinen Knappheitswert.
 
-Eine Analyse, die gestern drei Arbeitstage erforderte, kann weiterhin eine wichtige Analyse sein. Wenn sie morgen aber innerhalb weniger Sekunden erzeugt werden kann, verändert sich ihr Preis.
+Dafür gibt es Zahlen. Nach dem AI Index der Universität Stanford sind die Kosten für die Nutzung eines Modells auf dem Niveau von GPT-3.5 zwischen November 2022 und Oktober 2024 um mehr als das 280-Fache gefallen.
 
-Die Grenzkosten zusätzlicher kognitiver Arbeit sinken dramatisch.
+Eine Analyse, die gestern drei Arbeitstage erforderte, kann weiterhin eine wichtige Analyse sein. Wenn sie morgen in Sekunden entsteht, verändert sich ihr Preis.
 
-Das bedeutet nicht automatisch, dass Menschen überflüssig werden. Es bedeutet zunächst, dass sich menschliche Arbeit verschiebt.
+Daraus folgt nicht, dass die Nachfrage sinkt. Wenn Software hundertmal günstiger wird, fragen wir vielleicht hundertmal mehr Software nach. Und es folgt auch nicht, dass alle Modelle austauschbar werden. Die bisherigen Trends machen das möglich. Bewiesen ist es nicht.
 
-Ein Controller muss vielleicht nicht mehr zwei Tage lang Tabellen zusammenbauen. Er kann sich stärker damit beschäftigen, welche Frage überhaupt gestellt werden sollte, ob die Daten plausibel sind, welche Konsequenzen aus ihnen folgen und wie daraus eine unternehmerische Entscheidung entsteht.
+Die interessantere Frage lautet deshalb:
 
-KI kann ihn also nicht nur ersetzen. Sie kann ihn auch von einem Teil seiner bisherigen Arbeit befreien.
+**Wohin wandert die Knappheit?**
 
-Das Interessante daran ist: Wir wissen noch gar nicht genau, welche neue Arbeit dadurch entsteht.
+Weniger knapp werden vermutlich Texte, Code, Auswertungen, Visualisierungen und Prototypen.
 
-Die Produktivitätsgewinne sind sichtbar. Die neuen Rollen, Institutionen und Geschäftsmodelle dagegen erst in Ansätzen.
+Wertbestimmend werden könnte, was sich nicht beliebig vervielfältigen lässt: Urteilskraft. Aufmerksamkeit. Wissen, das nur ein Unternehmen hat. Vertrauen und Beziehungen. Und die Hoheit darüber, wer entscheidet.
 
-Und an dieser Stelle wird KI plötzlich zu einer philosophischen Frage.
+Das ist eine Hypothese, keine Prognose. Aber sie verändert, worauf man achten muss.
 
-## Hegel hätte wahrscheinlich einen Widerspruch gesehen
+## Hegel: Mehr Möglichkeiten sind noch keine Freiheit
 
-Mit Hegel könnte man sagen: Eine Gesellschaft erzeugt neue Fähigkeiten, deren Konsequenzen ihre bestehenden Strukturen irgendwann nicht mehr vollständig aufnehmen können.
+Für Hegel verwirklicht sich Freiheit nicht dadurch, dass der Einzelne mehr Möglichkeiten besitzt. Sie braucht Institutionen, in denen sie gelebt werden kann: Recht, Arbeit, Gemeinwesen.
 
-Wir haben Institutionen aufgebaut, in denen Einkommen, Status und gesellschaftliche Teilhabe stark an menschliche Arbeitsleistung gekoppelt sind.
+Freiheit ist bei ihm kein Vorrat an Optionen. Sie ist ein Verhältnis, in dem ich mich in dem wiederfinde, was ich tue und woran ich beteiligt bin.
 
-Nun entwickeln wir Systeme, die einen immer größeren Teil dieser Leistung nahezu beliebig reproduzieren können.
+Übertragen auf KI heißt das: Was nützt einem Menschen nahezu unbegrenzte kognitive Leistung, wenn er in Strukturen arbeitet, die ihm nicht erlauben, sie selbstbestimmt einzusetzen?
 
-Das ist ein Widerspruch.
+Ein Angestellter, der durch KI zehnmal produktiver wird, ist nicht zehnmal freier. Vielleicht muss er nur zehnmal mehr leisten.
 
-Nicht unbedingt ein Fehler. Für Hegel sind solche Widersprüche gerade das, was Entwicklung antreibt.
+Wir haben Institutionen gebaut, in denen Einkommen, Status und Teilhabe an menschliche Arbeitsleistung gekoppelt sind. Nun entwickeln wir Systeme, die einen wachsenden Teil dieser Leistung reproduzieren.
 
-Die entscheidende Frage lautet also nicht nur: Was kann KI?
+Die hegelsche Frage lautet also nicht: Was kann KI?
 
 Sondern:
 
-**Passen unsere bestehenden Institutionen noch zu einer Welt, in der kognitive Leistungsfähigkeit nicht länger knapp ist?**
+**Welche Institutionen machen aus einer neuen Fähigkeit eine wirkliche Freiheit?**
 
-Und wenn nicht: Welche neuen Strukturen entstehen daraus?
+## Marx: Wem gehört die Maschine?
 
-## Marx hätte vermutlich zuerst gefragt: Wem gehört die Maschine?
+Marx hat 1859 im Vorwort zur „Kritik der politischen Ökonomie“ beschrieben, wie neue Produktivkräfte mit den bestehenden Eigentumsverhältnissen in Konflikt geraten.
 
-Bei Marx würde die Frage noch konkreter.
+Bei KI ist dieser Konflikt mit Händen zu greifen.
 
-Wenn KI eine neue Produktivkraft ist, wem gehört sie?
+Die Systeme entstehen aus einem gewaltigen Bestand menschlichen Wissens: Texte, Software, Forschung, Bilder, Diskussionen, Bücher. Jaron Lanier hat deshalb vorgeschlagen, KI nicht als fremdes Wesen zu verstehen, sondern als eine neue Form menschlicher Zusammenarbeit.
 
-Auf den ersten Blick ist die Antwort derzeit relativ einfach: Die leistungsfähigsten Modelle, Rechenzentren und Plattformen gehören überwiegend wenigen großen Unternehmen.
+Und doch liegt diese gemeinsam erzeugte Intelligenz in privaten Infrastrukturen. Marx hätte darin eine vertraute Struktur erkannt: gesellschaftliche Produktion, private Aneignung.
 
-Darin liegt ein merkwürdiger Widerspruch.
+Aber diesmal laufen zwei Entwicklungen gleichzeitig, und sie laufen gegeneinander.
 
-KI entsteht aus einem gewaltigen Bestand menschlichen Wissens. Texte, Software, Forschung, Bilder, Diskussionen, Bücher und zahllose andere kulturelle Leistungen fließen direkt oder indirekt in die Entwicklung dieser Systeme ein.
+Die eine zentralisiert. Rechenzentren, Chipfertigung, die leistungsfähigsten Modelle, Kapital und Plattformen liegen bei wenigen Unternehmen. Die britische Wettbewerbsbehörde CMA warnt davor, dass die Kontrolle über solche Schlüsselressourcen und Vertriebswege bestehende Marktmacht weiter verstärkt.
 
-In diesem Sinne lässt sich KI – durchaus im Sinne von Jaron Lanier – auch als kollektives menschliches Projekt betrachten.
+Die andere dezentralisiert. Offene Modelle holen auf. Hardware wird effizienter. Modelle laufen lokal. Ein einzelner Unternehmer kann heute bauen, wofür er früher eine Abteilung gebraucht hätte.
 
-Und doch wird diese kollektive Intelligenz zunächst in privaten technischen Infrastrukturen konzentriert.
+Beides stimmt. Derselbe Unternehmer kann zugleich tiefer denn je von einem Technologiekonzern abhängen.
 
-Marx hätte darin vermutlich eine vertraute Struktur erkannt: gesellschaftliche Produktion und private Aneignung.
+Noch nie standen dem Einzelnen so mächtige Produktionsmittel zur Verfügung. Und selten waren die Voraussetzungen ihrer Nutzung so stark konzentriert.
 
-Aber die Geschichte könnte diesmal noch einen weiteren Dreh bekommen.
+**Die Demokratisierung der Fähigkeiten ist nicht dasselbe wie die Demokratisierung der Macht.**
 
-Denn die Technologie selbst arbeitet gegen ihre eigene Knappheit.
+## Das Internet hat uns das schon einmal gezeigt
 
-Modelle werden leistungsfähiger. Open-Weight-Modelle holen auf. Hardware wird effizienter. Inferenz wird günstiger. Modelle können lokal betrieben werden.
+Auch das Internet versprach Dezentralisierung: freien Zugang zu Information und das Ende der alten Torwächter.
 
-Was heute noch ein teurer Zugang zu einem proprietären System ist, könnte zunehmend zur Commodity werden.
+Vieles davon ist eingetreten. Gleichzeitig entstanden neue Torwächter: Suchmaschinen, soziale Netzwerke, Cloud-Anbieter, Marktplätze.
 
-Intelligenz könnte irgendwann ähnlich verfügbar sein wie Rechenleistung oder Strom.
+Information wurde billig. Aufmerksamkeit und Reichweite wurden wertvoll, und wer sie verteilte, gewann die Macht.
 
-Nicht kostenlos. Aber billig genug, dass sie als Infrastruktur wahrgenommen wird.
+Bei KI könnte sich das wiederholen. Kognitive Leistung wird günstig. Dafür gewinnt an Bedeutung, wer Daten, Schnittstellen, Kundenbeziehungen und Entscheidungssysteme kontrolliert.
 
-Und dann stellt sich die Eigentumsfrage neu.
+Die technische Möglichkeit zur Dezentralisierung garantiert noch keine dezentrale Wirtschaftsordnung.
 
 ## Wenn das Modell austauschbar wird
 
-Vielleicht liegt deshalb ein Fehler darin, Unternehmen heute zu eng an einzelne KI-Anbieter zu koppeln.
+Was folgt daraus für ein Unternehmen?
 
-Wer seine Prozesse direkt um ein bestimmtes proprietäres Modell baut, schafft eine neue Abhängigkeit.
+Zunächst: Wer seine Prozesse direkt um ein bestimmtes proprietäres Modell baut, schafft eine neue Abhängigkeit.
 
-Das Problem ist nicht nur Datenschutz.
+Was passiert, wenn Preise steigen? Wenn Nutzungsbedingungen sich ändern? Wenn Modelle eingestellt werden? Wenn bestimmte Daten das Haus nicht verlassen dürfen? Oder wenn in zwei Jahren ein anderes Modell überlegen ist?
 
-Es geht um Souveränität.
-
-Was passiert, wenn Preise steigen? Wenn Nutzungsbedingungen verändert werden? Wenn Modelle eingestellt werden? Wenn regulatorische oder geopolitische Rahmenbedingungen wechseln? Wenn bestimmte Daten das Unternehmen nicht verlassen dürfen? Oder wenn in zwei Jahren ein völlig anderes Modell technisch überlegen ist?
-
-Eine resiliente KI-Infrastruktur müsste deshalb anders gedacht werden.
+Eine widerstandsfähige Infrastruktur denkt deshalb anders.
 
 Nicht:
 
@@ -116,102 +112,84 @@ Sondern:
 
 > Wir bauen einen Prozess, in den wir unterschiedliche Modelle einsetzen können.
 
-Das Modell wird zum Motor.
+Das Modell wird zum Motor. Heute steckt vielleicht ein V6 darin. Morgen ein V8. Übermorgen ein Elektromotor. Das Fahrzeug bleibt fahrbar.
 
-Heute steckt vielleicht ein V6 darin. Morgen ein V8. Übermorgen ein Elektromotor.
+Datenstrukturen, Abläufe, Sicherheitsregeln, Qualitätsprüfung und Oberflächen funktionieren unabhängig vom Modell darunter. Ein kommerzielles Modell lässt sich durch ein anderes ersetzen, durch ein offenes oder durch eines, das lokal läuft.
 
-Das Fahrzeug bleibt trotzdem fahrbar.
+Das ist Model-Agnostic AI. Es ist ein guter Anfang. Aber es ist nicht das Ziel.
 
-Übertragen auf KI bedeutet das: Datenstrukturen, Workflows, Sicherheitsregeln, Evaluation, Benutzeroberflächen und Unternehmensprozesse müssen möglichst unabhängig vom darunterliegenden Modell funktionieren.
+## Souveränität heißt nicht Autarkie
 
-Claude kann durch ein anderes kommerzielles Modell ersetzt werden. Ein kommerzielles Modell durch ein Open-Weight-Modell. Ein Cloud-Modell durch ein lokal betriebenes Modell.
+Auch ein Unternehmen, das zwischen fünf Anbietern wechseln kann, ist noch nicht souverän. Vielleicht hängt es weiter an seiner Cloud, an seiner Agentenplattform oder an dem Dienstleister, der seine Abläufe gebaut hat.
 
-Die eigentliche Infrastruktur bleibt bestehen.
+Souveränität hat mehrere Ebenen, und zu jeder gehört eine Frage.
 
-Das ist Model-Agnostic AI.
+**Modelle.** Kann ich das Modell wechseln?
 
-## Der Wert liegt dann nicht mehr in der Intelligenz
+**Daten.** Kontrolliere ich den Zugang zu meinen Daten?
 
-Wenn Intelligenz selbst zunehmend zur Commodity wird, verschiebt sich die Wertschöpfung eine Ebene nach oben.
+**Prozesse.** Kann ich meine Abläufe unabhängig betreiben?
 
-Nicht mehr:
+**Infrastruktur.** Kann ich bei Bedarf lokal weiterarbeiten?
 
-**Wer besitzt das intelligenteste Modell?**
+**Wissen.** Verstehe ich meine eigenen Systeme?
 
-Sondern:
+**Bewertung.** Kann ich die Qualität der Ergebnisse selbst beurteilen?
 
-**Wer kann Intelligenz am sinnvollsten in reale Prozesse integrieren?**
+**Entscheidungen.** Bestimme ich die Ziele und die Regeln?
 
-Das ist ein erheblicher Unterschied.
+Ein Unternehmen ist nicht deshalb souverän, weil es sämtliche Technik selbst besitzt. Es ist souverän, wenn es seine Abhängigkeiten bewusst gestaltet und sich bei Bedarf aus ihnen lösen kann.
 
-Denn ein Unternehmen braucht normalerweise keine allgemeine künstliche Intelligenz.
+**Souveränität bedeutet nicht Autarkie. Souveränität bedeutet Handlungsfähigkeit.**
 
-Es braucht eine KI, die weiß, welche Dokumente sie lesen darf. Welche Daten vertraulich sind. Welche Ergebnisse akzeptabel sind. Welche Qualitätskriterien gelten. Welche Freigaben notwendig sind. Welche Systeme angebunden werden müssen. Und wann zwingend ein Mensch entscheiden muss.
+Das meinen wir, wenn wir von **Sovereign Intelligence Infrastructure** sprechen. Wir behaupten nicht, damit eine neue Marktkategorie entdeckt zu haben. Es ist unser Anspruch an die Systeme, die wir bauen: die beste verfügbare Intelligenz nutzen, ohne sich einer bestimmten auszuliefern.
 
-Die Intelligenz selbst könnte billig werden.
+Für Europa liegt darin eine Perspektive. Europäische Unternehmen müssen nicht jedes Spitzenmodell selbst entwickeln, um handlungsfähig zu bleiben. Aber sie sollten ihre eigene Intelligenz-Infrastruktur in der Hand haben.
 
-Die Organisation dieser Intelligenz bleibt wertvoll.
+Für Behörden, Versicherungen, das Gesundheitswesen, die Industrie und kritische Infrastruktur gilt das noch mehr als für eine Marketingabteilung. Dort reicht es nicht, dass eine KI gut antwortet. Sie muss kontrollierbar sein.
 
-Vielleicht entsteht hier eine völlig neue Kategorie von Infrastruktur: nicht Software as a Service, sondern eine Art **Sovereign Intelligence Infrastructure**.
+## Und wenn auch das automatisiert wird?
 
-Eine Unternehmensarchitektur, die verfügbare Intelligenz nutzt, ohne sich einer bestimmten Intelligenz auszuliefern.
+Bis hierher klingt es, als wandere der Wert einfach eine Ebene nach oben: vom Modell zur Organisation der Intelligenz.
 
-## Von der Abhängigkeit zur Souveränität
+Aber was, wenn auch diese Organisation automatisiert wird?
 
-Genau darin liegt für Europa möglicherweise eine interessante Perspektive.
+Wenn KI nicht nur programmiert, sondern Prozesse analysiert, Schnittstellen entwirft, Architekturen plant, Fehler findet und Abläufe verbessert?
 
-Europäische Unternehmen müssen nicht zwangsläufig jedes Frontier-Modell selbst entwickeln, um handlungsfähig zu bleiben.
+Dann verliert auch die klassische KI-Beratung ihren Knappheitswert. Das betrifft uns unmittelbar, und wir wollen die Frage nicht ausklammern, nur weil sie das eigene Geschäft berührt.
 
-Aber sie sollten möglicherweise lernen, ihre eigene Intelligenz-Infrastruktur zu kontrollieren.
+Was dann bleibt, ist weniger die technische Integration selbst. Es ist die Kenntnis eines Unternehmens. Das Vertrauen seiner Kunden. Die Verantwortung für ein Ergebnis. Die lange Beziehung zu den Menschen, mit denen man arbeitet.
 
-Das heißt: Daten lokal halten können. Modelle austauschen können. Prozesse unabhängig betreiben können. Proprietäre und offene Modelle kombinieren können. Qualität selbst messen können.
+Knapp bleibt, was sich nicht kopieren lässt: Urteilskraft. Vertrauen. Verantwortung. Beziehungen. Gute Prozesse.
 
-Für Behörden, Versicherungen, Gesundheitswesen, Industrie oder kritische Infrastruktur ist das noch relevanter als für eine gewöhnliche Marketingabteilung.
+Damit sind wir bei Hannah Arendt.
 
-Hier reicht es nicht, dass eine KI gut antwortet.
+## Drei Fragen
 
-Sie muss kontrollierbar sein.
+Dieser Text und unser Essay „Vita activa 2030“ behandeln dieselbe Entwicklung von zwei Seiten.
 
-Und genau hier könnte aus einer technischen Architektur eine strategische Haltung werden:
+Hegel fragt: Welche Institutionen ermöglichen uns wirkliche Freiheit?
 
-**Nutze die beste verfügbare Intelligenz. Aber baue dein Unternehmen so, dass du ohne ihren jeweiligen Anbieter weiterarbeiten kannst.**
+Marx fragt: Wem gehören die neuen Produktionsmittel?
 
-## Vielleicht ist das die eigentliche KI-Revolution
+Arendt fragt: Was fangen wir mit der gewonnenen Freiheit an?
 
-Wir betrachten die KI-Revolution häufig als Wettbewerb zwischen Modellen.
+Hegel untersucht die gesellschaftlichen Bedingungen der Freiheit. Marx die materiellen. Arendt ihre menschliche Verwirklichung.
 
-Welches Modell schreibt besser? Welches programmiert besser? Welches hat den höchsten Benchmark?
+Die KI macht alle drei Fragen wieder aktuell. Keine von ihnen lässt sich technisch beantworten.
 
-Vielleicht ist das nur die erste Phase.
+## Wie souverän bleiben wir?
 
-Wenn Modelle tatsächlich immer leistungsfähiger und gleichzeitig austauschbarer werden, wird der Kampf um das beste Modell irgendwann weniger wichtig.
+Vielleicht ist die entscheidende Frage des KI-Zeitalters nicht, wie intelligent Maschinen werden.
 
-Dann beginnt die interessantere Phase.
+**Sondern wie souverän Menschen bleiben.**
 
-Eine Welt, in der Intelligenz reichlich vorhanden ist.
+Eine Welt, in der Intelligenz reichlich verfügbar ist, ist noch keine freie Welt. So wenig wie eine Welt voller Informationen von selbst eine aufgeklärte Welt ist.
 
-Und in der deshalb etwas anderes knapp wird:
+Die Verfügbarkeit einer Technologie entscheidet nicht darüber, wem sie dient. Das entscheiden Eigentumsverhältnisse, Institutionen, technische Architekturen und am Ende Menschen.
 
-Urteilskraft. Vertrauen. Verantwortung. Beziehungen. Zugang. Eigentum. Gute Prozesse. Und die Fähigkeit, aus nahezu unbegrenzter Intelligenz etwas Sinnvolles zu machen.
+Wir müssen nicht jede Intelligenz selbst entwickeln. Aber wir müssen darüber bestimmen können, wie wir sie einsetzen, welchen Zielen sie dient und wann wir auf sie verzichten.
 
-Das wäre ziemlich hegelianisch.
+Die Befreiung von der Knappheit der Intelligenz könnte eine der großen Errungenschaften unserer Zeit werden.
 
-Wir erschaffen eine Technologie, die eine bisherige Ordnung unter Spannung setzt. Diese Spannung zwingt uns, neue Formen zu entwickeln.
-
-Und ziemlich marxistisch wäre die anschließende Frage:
-
-**Wer besitzt diese neuen Produktionsmittel – und wer profitiert von ihrer Produktivität?**
-
-Vielleicht liegt die interessanteste Antwort aber irgendwo dazwischen.
-
-Intelligenz wird zu einem gemeinschaftlich erzeugten und zunehmend verfügbaren Rohstoff.
-
-Die entscheidende Aufgabe besteht dann darin, Institutionen und technische Systeme zu bauen, mit denen Menschen diesen Rohstoff tatsächlich souverän nutzen können.
-
-Nicht KI besitzt dann das Unternehmen.
-
-Nicht ein einzelner Anbieter besitzt seine Intelligenz.
-
-Sondern das Unternehmen besitzt den Prozess.
-
-Und das Modell ist austauschbar.
+**Die Befreiung von der Abhängigkeit bleibt unsere eigene Aufgabe.**
