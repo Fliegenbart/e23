@@ -1,0 +1,244 @@
+/* The wall: nothing but text on off-white, on a surface without edges. */
+.wand {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  background: #f6f3ea;
+  color: #1d1c19;
+  font: 16px/1.55 Georgia, "Times New Roman", serif;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.wand.is-dragging {
+  cursor: grabbing;
+}
+.wand button,
+.wand input,
+.wand textarea {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  border-radius: 0;
+}
+.wand button {
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.wand button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.wand :focus-visible {
+  outline: 1px solid #1d1c19;
+  outline-offset: 3px;
+}
+.wand-world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.wand-note {
+  position: absolute;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+.wand-note p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.wand-note footer {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #8a867b;
+}
+.wand-note:hover p {
+  color: #000;
+}
+.wand-note.is-dim {
+  opacity: 0.13;
+}
+.wand-note.is-held {
+  opacity: 0.6;
+  cursor: grabbing;
+}
+.wand-more {
+  color: #8a867b;
+}
+.wand .wand-tag {
+  text-decoration: none;
+  color: #9a4a2a;
+}
+.wand .wand-tag:hover {
+  text-decoration: underline;
+}
+/* Far away, a text shrinks to its first line, then to a dot — both at a fixed
+   size on screen, whatever the zoom. */
+.wand.titles .wand-note p {
+  font-size: calc(13px / var(--k));
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  width: calc(190px / var(--k));
+}
+.wand.dots .wand-note i {
+  display: block;
+  width: calc(5px / var(--k));
+  height: calc(5px / var(--k));
+  border-radius: 50%;
+  background: #1d1c19;
+}
+
+.wand-bar {
+  position: absolute;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 18px;
+  margin: 0;
+  padding: 12px 18px;
+  font-size: 14px;
+  cursor: default;
+  background: linear-gradient(#f6f3eaee, #f6f3eaee);
+}
+.wand-bar a {
+  color: inherit;
+}
+.wand-bar > span {
+  color: #8a867b;
+}
+.wand-top {
+  top: 0;
+  left: 0;
+  right: 0;
+}
+.wand-top strong {
+  font-weight: normal;
+  font-style: italic;
+}
+.wand-top input {
+  width: 150px;
+  border-bottom: 1px solid #c9c4b6;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.wand-tags {
+  top: 46px;
+  right: 0;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  max-height: calc(100% - 110px);
+  overflow: auto;
+  font-size: 13px;
+  background: none;
+}
+.wand .wand-tags button {
+  text-decoration: none;
+  color: #9a4a2a;
+}
+.wand .wand-tags button.is-on {
+  text-decoration: underline;
+  color: #1d1c19;
+}
+.wand-tags button span {
+  color: #8a867b;
+}
+.wand-bottom {
+  left: 0;
+  right: 0;
+  bottom: 0;
+}
+.wand-hint {
+  margin-left: auto;
+}
+.wand-error {
+  top: 46px;
+  left: 0;
+  color: #8f341e;
+}
+.wand-empty {
+  position: absolute;
+  inset: 40% 0 auto;
+  margin: 0 auto;
+  max-width: 420px;
+  padding: 0 20px;
+  text-align: center;
+  font-style: italic;
+  color: #8a867b;
+  pointer-events: none;
+}
+
+.wand-sheet {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  background: #f6f3eaf2;
+  cursor: default;
+  touch-action: auto;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.wand-page {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 70px 22px 90px;
+  font-size: 18px;
+  line-height: 1.65;
+}
+.wand-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.wand-meta {
+  margin: 28px 0 0;
+  font-size: 14px;
+  color: #8a867b;
+}
+.wand-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  margin: 22px 0 0;
+  font-size: 15px;
+}
+.wand .wand-page textarea {
+  display: block;
+  width: 100%;
+  min-height: 55vh;
+  resize: vertical;
+  line-height: inherit;
+  outline: none;
+}
+.wand .wand-page input {
+  display: block;
+  width: 100%;
+  margin-top: 18px;
+  padding: 6px 0;
+  border-bottom: 1px solid #c9c4b6;
+  font-size: 15px;
+}
+.wand ::placeholder {
+  color: #a8a396;
+  opacity: 1;
+}
+@media (max-width: 700px) {
+  .wand-hint,
+  .wand-tags {
+    display: none;
+  }
+  .wand-page {
+    padding-top: 40px;
+    font-size: 17px;
+  }
+}

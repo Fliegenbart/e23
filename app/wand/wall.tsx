@@ -1,0 +1,639 @@
+"use client";
+
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
+import type { Note } from "@/lib/wall-shared";
+
+/** screen = world * k + (x, y) */
+type View = { x: number; y: number; k: number };
+type Sheet =
+  | { mode: "read"; note: Note; body: string | null }
+  | { mode: "write"; note?: Note; body: string; x: number; y: number };
+
+const WIDTH = 320;
+const MIN = 0.03;
+const MAX = 2.5;
+const clamp = (k: number) => Math.min(MAX, Math.max(MIN, k));
+const title = (body: string) => body.split("\n", 1)[0].slice(0, 60);
+
+async function api(url: string, options?: RequestInit) {
+  const response = await fetch(url, { ...options, cache: "no-store" });
+  const body = await response.json();
+  if (!response.ok)
+    throw new Error(
+      response.status === 401
+        ? "Deine Sitzung ist abgelaufen. Bitte melde dich auf der Startseite erneut an."
+        : body.error || "Das hat leider nicht funktioniert.",
+    );
+  return body;
+}
+const post = (data: unknown) =>
+  api("/api/wand", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+
+/** Text with its #tags turned into buttons that filter the wall. */
+function Words({
+  text,
+  pick,
+}: {
+  text: string;
+  pick: (tag: string) => void;
+}) {
+  return (
+    <>
+      {text.split(/(?<![\p{L}\p{N}_#])(#[\p{L}\p{N}_-]{2,40})/u).map((part, i) =>
+        i % 2 ? (
+          <button
+            key={i}
+            type="button"
+            className="wand-tag"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              pick(part.slice(1).toLowerCase());
+            }}
+          >
+            {part}
+          </button>
+        ) : (
+          part
+        ),
+      )}
+    </>
+  );
+}
+
+export function Wall() {
+  const [notes, setNotes] = useState<Note[]>([]);
+  const [view, setView] = useState<View>({ x: 0, y: 0, k: 1 });
+  const [size, setSize] = useState({ w: 1200, h: 800 });
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [sheet, setSheet] = useState<Sheet | null>(null);
+  const [tag, setTag] = useState("");
+  const [query, setQuery] = useState("");
+  const [found, setFound] = useState<Set<string> | null>(null);
+  const [author, setAuthor] = useState("");
+  const [dragging, setDragging] = useState<string | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  const idle = useRef(true);
+  idle.current = !sheet && !dragging && !busy;
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const gesture = useRef<
+    | { kind: "pan"; x: number; y: number; view: View }
+    | { kind: "pinch"; d: number; cx: number; cy: number; view: View }
+    | { kind: "note"; id: string; x: number; y: number; nx: number; ny: number; moved: boolean }
+    | null
+  >(null);
+
+  const load = useCallback(async () => {
+    try {
+      const data = await api("/api/wand");
+      setNotes(data.notes);
+      setError("");
+      return data.notes as Note[];
+    } catch (e) {
+      setError((e as Error).message);
+      return null;
+    }
+  }, []);
+
+  const fit = useCallback((list: Note[], w: number, h: number) => {
+    if (!list.length) return setView({ x: w / 2 - WIDTH / 2, y: h / 3, k: 1 });
+    const xs = list.map((n) => n.x);
+    const ys = list.map((n) => n.y);
+    const left = Math.min(...xs) - 80;
+    const top = Math.min(...ys) - 80;
+    const right = Math.max(...xs) + WIDTH + 80;
+    const bottom = Math.max(...ys) + 320;
+    const k = clamp(Math.min(w / (right - left), h / (bottom - top), 1));
+    setView({
+      k,
+      x: w / 2 - ((left + right) / 2) * k,
+      y: h / 2 - ((top + bottom) / 2) * k,
+    });
+  }, []);
+  const flyTo = useCallback((note: Note) => {
+    const k = Math.max(viewRef.current.k, 0.9);
+    setView({
+      k,
+      x: window.innerWidth / 2 - (note.x + WIDTH / 2) * k,
+      y: window.innerHeight / 3 - note.y * k,
+    });
+  }, []);
+
+  useEffect(() => {
+    const measure = () =>
+      setSize({ w: window.innerWidth, h: window.innerHeight });
+    measure();
+    window.addEventListener("resize", measure);
+    try {
+      setAuthor(localStorage.getItem("e23-display-name") || "");
+    } catch {}
+    void load().then((list) => {
+      setLoaded(true);
+      if (!list) return;
+      const wanted = new URLSearchParams(window.location.search).get("n");
+      const target = list.find((n) => n.id === wanted);
+      if (target) {
+        flyTo(target);
+        setSheet({ mode: "read", note: target, body: target.long ? null : target.body });
+        return;
+      }
+      try {
+        const saved = JSON.parse(localStorage.getItem("e23-wand-view") || "");
+        if ([saved.x, saved.y, saved.k].every(Number.isFinite))
+          return setView({ x: saved.x, y: saved.y, k: clamp(saved.k) });
+      } catch {}
+      fit(list, window.innerWidth, window.innerHeight);
+    });
+    const timer = setInterval(() => {
+      if (!document.hidden && idle.current) void load();
+    }, 30000);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("resize", measure);
+    };
+  }, [load, fit, flyTo]);
+
+  // Remember where this viewer was looking.
+  useEffect(() => {
+    if (!loaded) return;
+    const t = setTimeout(() => {
+      try {
+        localStorage.setItem("e23-wand-view", JSON.stringify(view));
+      } catch {}
+    }, 400);
+    return () => clearTimeout(t);
+  }, [view, loaded]);
+
+  // Wheel: pinch or mouse wheel zooms around the pointer, everything else pans.
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const wheel = (e: WheelEvent) => {
+      if ((e.target as HTMLElement).closest(".wand-sheet, .wand-bar")) return;
+      e.preventDefault();
+      const v = viewRef.current;
+      const mouse = e.deltaX === 0 && Math.abs(e.deltaY) >= 100;
+      if (e.ctrlKey || e.metaKey || mouse) {
+        const k = clamp(v.k * Math.exp(-e.deltaY * (mouse ? 0.0015 : 0.01)));
+        const f = k / v.k;
+        setView({
+          k,
+          x: e.clientX - (e.clientX - v.x) * f,
+          y: e.clientY - (e.clientY - v.y) * f,
+        });
+      } else setView({ ...v, x: v.x - e.deltaX, y: v.y - e.deltaY });
+    };
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => el.removeEventListener("wheel", wheel);
+  }, []);
+
+  // Full-text search runs on the server, because lists only carry beginnings.
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 2) return setFound(null);
+    const t = setTimeout(() => {
+      api("/api/wand?q=" + encodeURIComponent(q))
+        .then((d) => setFound(new Set<string>(d.ids)))
+        .catch((e) => setError((e as Error).message));
+    }, 250);
+    return () => clearTimeout(t);
+  }, [query, notes]);
+
+  const zoom = (factor: number) => {
+    const v = viewRef.current;
+    const k = clamp(v.k * factor);
+    const f = k / v.k;
+    setView({
+      k,
+      x: size.w / 2 - (size.w / 2 - v.x) * f,
+      y: size.h / 2 - (size.h / 2 - v.y) * f,
+    });
+  };
+  const toWorld = (sx: number, sy: number) => ({
+    x: (sx - viewRef.current.x) / viewRef.current.k,
+    y: (sy - viewRef.current.y) / viewRef.current.k,
+  });
+
+  function down(e: ReactPointerEvent<HTMLDivElement>) {
+    const target = e.target as HTMLElement;
+    if (target.closest(".wand-sheet, .wand-bar")) return;
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const points = [...pointers.current.values()];
+    if (points.length === 2) {
+      const [a, b] = points;
+      gesture.current = {
+        kind: "pinch",
+        d: Math.hypot(a.x - b.x, a.y - b.y) || 1,
+        cx: (a.x + b.x) / 2,
+        cy: (a.y + b.y) / 2,
+        view: viewRef.current,
+      };
+      setDragging(null);
+      return;
+    }
+    const el = target.closest<HTMLElement>("[data-note]");
+    const note = el && notes.find((n) => n.id === el.dataset.note);
+    gesture.current = note
+      ? { kind: "note", id: note.id, x: e.clientX, y: e.clientY, nx: note.x, ny: note.y, moved: false }
+      : { kind: "pan", x: e.clientX, y: e.clientY, view: viewRef.current };
+  }
+  function move(e: ReactPointerEvent<HTMLDivElement>) {
+    if (!pointers.current.has(e.pointerId)) return;
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const g = gesture.current;
+    if (!g) return;
+    if (g.kind === "pinch") {
+      const [a, b] = [...pointers.current.values()];
+      if (!b) return;
+      const k = clamp((g.view.k * Math.hypot(a.x - b.x, a.y - b.y)) / g.d);
+      const f = k / g.view.k;
+      const cx = (a.x + b.x) / 2;
+      const cy = (a.y + b.y) / 2;
+      setView({ k, x: cx - (g.cx - g.view.x) * f, y: cy - (g.cy - g.view.y) * f });
+    } else if (g.kind === "pan") {
+      setView({ ...g.view, x: g.view.x + e.clientX - g.x, y: g.view.y + e.clientY - g.y });
+    } else {
+      const dx = e.clientX - g.x;
+      const dy = e.clientY - g.y;
+      if (!g.moved && Math.hypot(dx, dy) < 5) return;
+      g.moved = true;
+      setDragging(g.id);
+      const k = viewRef.current.k;
+      setNotes((list) =>
+        list.map((n) =>
+          n.id === g.id
+            ? { ...n, x: Math.round(g.nx + dx / k), y: Math.round(g.ny + dy / k) }
+            : n,
+        ),
+      );
+    }
+  }
+  function up(e: ReactPointerEvent<HTMLDivElement>) {
+    if (!pointers.current.delete(e.pointerId)) return;
+    const g = gesture.current;
+    gesture.current = null;
+    if (g?.kind !== "note") return;
+    setDragging(null);
+    const note = notes.find((n) => n.id === g.id);
+    if (!note) return;
+    if (!g.moved) return open(note);
+    post({ action: "move", id: note.id, x: note.x, y: note.y }).catch((err) => {
+      setError((err as Error).message);
+      void load();
+    });
+  }
+
+  function open(note: Note) {
+    setSheet({ mode: "read", note, body: note.long ? null : note.body });
+    history.replaceState(null, "", "/wand?n=" + note.id);
+    if (note.long)
+      api("/api/wand?id=" + note.id)
+        .then((d) =>
+          setSheet((s) =>
+            s?.mode === "read" && s.note.id === note.id ? { ...s, body: d.body } : s,
+          ),
+        )
+        .catch((e) => setError((e as Error).message));
+  }
+  function close() {
+    if (busy) return;
+    setSheet(null);
+    history.replaceState(null, "", "/wand");
+  }
+  /** A free spot near the given point, so new texts never land on old ones. */
+  function freeSpot(x: number, y: number) {
+    for (let i = 0; i < 400; i++) {
+      const angle = i * 0.9;
+      const radius = 60 * Math.sqrt(i);
+      const px = x + Math.cos(angle) * radius * 1.6;
+      const py = y + Math.sin(angle) * radius;
+      if (!notes.some((n) => Math.abs(n.x - px) < WIDTH + 30 && Math.abs(n.y - py) < 150))
+        return { x: Math.round(px), y: Math.round(py) };
+    }
+    return { x: Math.round(x), y: Math.round(y) };
+  }
+  function write(at?: { x: number; y: number }) {
+    const center = toWorld(size.w / 2 - (WIDTH / 2) * view.k, size.h / 3);
+    setSheet({ mode: "write", body: "", ...(at ?? freeSpot(center.x, center.y)) });
+  }
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (sheet?.mode !== "write" || busy) return;
+    const data = new FormData(event.currentTarget);
+    const body = String(data.get("body") || "");
+    const name = String(data.get("author") || "").trim();
+    setBusy(true);
+    setError("");
+    try {
+      const old = sheet.note;
+      await post(
+        old
+          ? { action: "update", id: old.id, version: old.version, body, author: name }
+          : { action: "create", body, author: name, x: sheet.x, y: sheet.y },
+      );
+      try {
+        localStorage.setItem("e23-display-name", name);
+      } catch {}
+      setAuthor(name);
+      await load();
+      setSheet(null);
+      history.replaceState(null, "", "/wand");
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function remove(note: Note) {
+    if (busy || !window.confirm("Diesen Text wirklich von der Wand nehmen?")) return;
+    setBusy(true);
+    try {
+      await post({ action: "delete", id: note.id, version: note.version });
+      await load();
+      setSheet(null);
+      history.replaceState(null, "", "/wand");
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const tags = useMemo(() => {
+    const count = new Map<string, number>();
+    for (const n of notes) for (const t of n.tags) count.set(t, (count.get(t) || 0) + 1);
+    return [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 40);
+  }, [notes]);
+  const matches = (n: Note) =>
+    (!tag || n.tags.includes(tag)) && (!found || found.has(n.id));
+  const filtering = !!tag || !!found;
+  const hits = filtering ? notes.filter(matches) : [];
+
+  // Only what is near the window is drawn, so thousands of texts stay light.
+  const left = -view.x / view.k - WIDTH - 200;
+  const right = (size.w - view.x) / view.k + 200;
+  const top = -view.y / view.k - 1600;
+  const bottom = (size.h - view.y) / view.k + 200;
+  const visible = notes.filter(
+    (n) => n.id === dragging || (n.x > left && n.x < right && n.y > top && n.y < bottom),
+  );
+  const level = view.k < 0.12 ? "dots" : view.k < 0.4 ? "titles" : "texts";
+
+  return (
+    <div
+      ref={root}
+      className={`wand ${level}${dragging ? " is-dragging" : ""}`}
+      onPointerDown={down}
+      onPointerMove={move}
+      onPointerUp={up}
+      onPointerCancel={up}
+      onDoubleClick={(e) => {
+        const target = e.target as HTMLElement;
+        if (target.closest("[data-note], .wand-sheet, .wand-bar")) return;
+        const p = toWorld(e.clientX, e.clientY);
+        write({ x: Math.round(p.x), y: Math.round(p.y) });
+      }}
+    >
+      <div
+        className="wand-world"
+        style={{
+          transform: `translate(${view.x}px, ${view.y}px) scale(${view.k})`,
+          ["--k" as string]: view.k,
+        }}
+      >
+        {visible.map((n) => (
+          <article
+            key={n.id}
+            data-note={n.id}
+            className={`wand-note${filtering && !matches(n) ? " is-dim" : ""}${n.id === dragging ? " is-held" : ""}`}
+            style={{ left: n.x, top: n.y, width: WIDTH }}
+            title={level === "texts" ? undefined : title(n.body)}
+          >
+            {level === "texts" ? (
+              <>
+                <p>
+                  <Words text={n.body} pick={setTag} />
+                  {n.long && <span className="wand-more"> … weiterlesen</span>}
+                </p>
+                <footer>
+                  {n.author || "ohne Namen"} · {n.created}
+                </footer>
+              </>
+            ) : level === "titles" ? (
+              <p>{title(n.body)}</p>
+            ) : (
+              <i />
+            )}
+          </article>
+        ))}
+      </div>
+
+      <header className="wand-bar wand-top">
+        <a href="/">E23</a>
+        <strong>Die Wand</strong>
+        <span>
+          {notes.length} {notes.length === 1 ? "Text" : "Texte"}
+        </span>
+        <button type="button" onClick={() => write()}>
+          + schreiben
+        </button>
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && hits[0]) flyTo(hits[0]);
+          }}
+          placeholder="suchen"
+          aria-label="Texte durchsuchen"
+        />
+        {filtering && (
+          <span>
+            {hits.length} Treffer
+            {hits[0] && (
+              <>
+                {" · "}
+                <button type="button" onClick={() => fit(hits, size.w, size.h)}>
+                  zeigen
+                </button>
+              </>
+            )}
+            {" · "}
+            <button
+              type="button"
+              onClick={() => {
+                setTag("");
+                setQuery("");
+              }}
+            >
+              aufheben
+            </button>
+          </span>
+        )}
+      </header>
+
+      {tags.length > 0 && (
+        <nav className="wand-bar wand-tags" aria-label="Themen">
+          {tags.map(([name, n]) => (
+            <button
+              key={name}
+              type="button"
+              className={name === tag ? "is-on" : ""}
+              aria-pressed={name === tag}
+              onClick={() => setTag(name === tag ? "" : name)}
+            >
+              #{name} <span>{n}</span>
+            </button>
+          ))}
+        </nav>
+      )}
+
+      <footer className="wand-bar wand-bottom">
+        <button type="button" onClick={() => zoom(1 / 1.4)} aria-label="Verkleinern">
+          −
+        </button>
+        <span>{Math.round(view.k * 100)} %</span>
+        <button type="button" onClick={() => zoom(1.4)} aria-label="Vergrößern">
+          +
+        </button>
+        <button type="button" onClick={() => fit(notes, size.w, size.h)}>
+          alles zeigen
+        </button>
+        <span className="wand-hint">
+          Doppelklick auf eine freie Stelle: schreiben · Text ziehen: verschieben ·
+          #wort: Thema
+        </span>
+      </footer>
+
+      {error && (
+        <p className="wand-bar wand-error" role="alert">
+          {error}{" "}
+          <button type="button" onClick={() => setError("")}>
+            schließen
+          </button>
+        </p>
+      )}
+      {loaded && !notes.length && !sheet && !error && (
+        <p className="wand-empty">
+          Die Wand ist noch leer. Doppelklick auf eine beliebige Stelle, und der
+          erste Gedanke steht da.
+        </p>
+      )}
+
+      {sheet && (
+        <div
+          className="wand-sheet"
+          role="dialog"
+          aria-modal="true"
+          aria-label={sheet.mode === "read" ? "Text lesen" : "Text schreiben"}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") close();
+          }}
+          onPointerDown={(e) => {
+            if (e.target === e.currentTarget) close();
+          }}
+        >
+          {sheet.mode === "read" ? (
+            <div className="wand-page">
+              <div className="wand-text">
+                {sheet.body === null ? (
+                  "…"
+                ) : (
+                  <Words
+                    text={sheet.body}
+                    pick={(t) => {
+                      setTag(t);
+                      close();
+                    }}
+                  />
+                )}
+              </div>
+              <p className="wand-meta">
+                {sheet.note.author || "ohne Namen"} · {sheet.note.created}
+              </p>
+              <p className="wand-actions">
+                <button type="button" onClick={close} autoFocus>
+                  schließen
+                </button>
+                <button
+                  type="button"
+                  disabled={sheet.body === null}
+                  onClick={() =>
+                    sheet.body !== null &&
+                    setSheet({
+                      mode: "write",
+                      note: sheet.note,
+                      body: sheet.body,
+                      x: sheet.note.x,
+                      y: sheet.note.y,
+                    })
+                  }
+                >
+                  bearbeiten
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void navigator.clipboard
+                      ?.writeText(window.location.href)
+                      .catch(() => {});
+                  }}
+                >
+                  Link kopieren
+                </button>
+                <button type="button" disabled={busy} onClick={() => void remove(sheet.note)}>
+                  löschen
+                </button>
+              </p>
+            </div>
+          ) : (
+            <form className="wand-page" onSubmit={save}>
+              <textarea
+                name="body"
+                defaultValue={sheet.body}
+                required
+                maxLength={20000}
+                autoFocus
+                placeholder={
+                  "Ein Satz, ein Aphorismus, ein ganzer Aufsatz.\n\nDie erste Zeile ist die Überschrift, wenn man weit herauszoomt. Mit #wort ordnest du den Text einem Thema zu."
+                }
+              />
+              <input
+                name="author"
+                defaultValue={sheet.note ? sheet.note.author : author}
+                maxLength={80}
+                placeholder="Dein Name (freiwillig)"
+                aria-label="Dein Name"
+              />
+              <p className="wand-actions">
+                <button type="submit" disabled={busy}>
+                  {busy ? "wird gespeichert …" : "an die Wand schreiben"}
+                </button>
+                <button type="button" onClick={close} disabled={busy}>
+                  abbrechen
+                </button>
+              </p>
+            </form>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

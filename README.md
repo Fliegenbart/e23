@@ -41,6 +41,8 @@ Tasks carry a description, checklist, priority, effort points, labels and a sort
 
 Leads and contacts live in `e23_contacts` (`/projekte?ansicht=kontakte`, API `/api/contacts`); the table is created on first use. It holds personal data of third parties, so keep it to what the work needs.
 
+The wall (`/wand`, API `/api/wand`, table `e23_wall`, created on first use) is an endless pannable surface of plain texts about AI. Each text has a position; `#tags` in the text group them. Lists carry only the first 700 characters of a text, the full text is fetched when it is opened, and search runs on the server.
+
 Provision an empty database once with `node scripts/setup-workspace.mjs`. The script creates tables/indexes without seeding content. For integration verification, run `TEST_BASE_URL=http://127.0.0.1:3010 node --test tests/*.test.mjs` against a running production build. The workspace test creates its own record and deletes only that UUID in a finally block. It checks auth, origin restrictions, validation, persistence, task progress, comments, stale-write conflicts and archive/restore.
 
 ## Blog
