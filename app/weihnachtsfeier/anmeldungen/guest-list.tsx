@@ -241,17 +241,22 @@ export function GuestList({ initial }: { initial: Guest[] }) {
         </p>
       )}
 
-      <div className="feier-filter" role="group" aria-label="Liste filtern">
-        {filters.map((entry) => (
-          <button
-            key={entry.id}
-            type="button"
-            aria-pressed={filter === entry.id}
-            onClick={() => setFilter(entry.id)}
-          >
-            {entry.label}
-          </button>
-        ))}
+      <div className="feier-tools">
+        <div className="feier-filter" role="group" aria-label="Liste filtern">
+          {filters.map((entry) => (
+            <button
+              key={entry.id}
+              type="button"
+              aria-pressed={filter === entry.id}
+              onClick={() => setFilter(entry.id)}
+            >
+              {entry.label}
+            </button>
+          ))}
+        </div>
+        <a className="feier-export" href="/weihnachtsfeier/anmeldungen/export.csv" download>
+          Liste exportieren (CSV)
+        </a>
       </div>
 
       {shown.length === 0 ? (
