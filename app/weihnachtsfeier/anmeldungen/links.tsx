@@ -1,0 +1,364 @@
+"use client";
+import { useMemo, useState } from "react";
+import type { Guest } from "./guest-list";
+
+export type Link = {
+  id: string;
+  guests: string[];
+  reason: string;
+  host: string;
+  done: boolean;
+};
+
+const login = "/?next=weihnachtsfeier/anmeldungen";
+const hosts = ["David", "Daniel", "Stefan"];
+/** One colour per connection, repeated when there are more connections. */
+const palette = ["#ed592f", "#2f7d5b", "#3b6fb6", "#b0862f", "#8a4fa3", "#c2436b", "#2f8f9d", "#6b6f2a"];
+const colour = (index: number) => palette[index % palette.length];
+const plain = (value: string) =>
+  value.toLowerCase().normalize("NFKD").replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim();
+
+async function send(method: string, body: object) {
+  const response = await fetch("/api/anmeldung/verknuepfungen", {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (response.status === 401) window.location.href = login;
+  return response;
+}
+
+/** Finds the one guest a typed name means; null if none or several fit. */
+function match(name: string, guests: Guest[]) {
+  const wanted = plain(name);
+  if (!wanted) return null;
+  const exact = guests.filter((guest) => plain(guest.name) === wanted);
+  if (exact.length === 1) return exact[0];
+  const partial = guests.filter(
+    (guest) => plain(guest.name).includes(wanted) || wanted.includes(plain(guest.name)),
+  );
+  return partial.length === 1 ? partial[0] : null;
+}
+
+/** Who should talk to whom: a picture of the connections, the list, and a form. */
+export function Links({ guests, initial }: { guests: Guest[]; initial: Link[] }) {
+  const [links, setLinks] = useState(initial);
+  const [active, setActive] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [reason, setReason] = useState("");
+  const [host, setHost] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [paste, setPaste] = useState("");
+  const [report, setReport] = useState("");
+
+  const byId = useMemo(() => new Map(guests.map((guest) => [guest.id, guest])), [guests]);
+  /** Guests on the picture, in the order the connections name them. */
+  const nodes = useMemo(() => {
+    const seen = new Set<string>();
+    for (const link of links)
+      for (const id of link.guests) if (byId.has(id)) seen.add(id);
+    return [...seen];
+  }, [links, byId]);
+
+  async function create(items: { guests: string[]; reason: string; host: string }[]) {
+    const response = await send("POST", { items });
+    if (!response.ok) return null;
+    const result = (await response.json()) as { saved: Link[] };
+    setLinks((list) => [...list, ...result.saved]);
+    return result.saved.length;
+  }
+
+  async function add(event: React.FormEvent) {
+    event.preventDefault();
+    if (picked.length < 2) {
+      setError("Bitte mindestens zwei Gäste auswählen.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      if ((await create([{ guests: picked, reason: reason.trim(), host }])) !== null) {
+        setPicked([]);
+        setReason("");
+        setHost("");
+        setBusy(false);
+        return;
+      }
+    } catch {}
+    setBusy(false);
+    setError("Die Verknüpfung wurde nicht gespeichert. Bitte versuche es erneut.");
+  }
+
+  /** Lines like "Anna Beispiel, Ben Muster | Worum es geht | Daniel". */
+  async function importLines() {
+    const lines = paste.split("\n").map((line) => line.trim()).filter(Boolean);
+    const items: { guests: string[]; reason: string; host: string }[] = [];
+    const problems: string[] = [];
+    for (const line of lines) {
+      const [names = "", why = "", who = ""] = line.split("|").map((part) => part.trim());
+      const found: string[] = [];
+      const missing: string[] = [];
+      for (const name of names.split(",").map((part) => part.trim()).filter(Boolean)) {
+        const guest = match(name, guests);
+        if (guest) {
+          if (!found.includes(guest.id)) found.push(guest.id);
+        } else missing.push(name);
+      }
+      if (missing.length) problems.push(`Nicht gefunden: ${missing.join(", ")}`);
+      if (found.length >= 2)
+        items.push({ guests: found.slice(0, 8), reason: why.slice(0, 300), host: who.slice(0, 80) });
+      else problems.push(`Übersprungen (weniger als zwei Gäste erkannt): ${names}`);
+    }
+    if (!items.length) {
+      setReport(problems.join(" · ") || "Keine Zeilen zum Importieren.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      const saved = await create(items.slice(0, 30));
+      if (saved !== null) {
+        setReport(
+          [`${saved} ${saved === 1 ? "Verknüpfung" : "Verknüpfungen"} importiert.`, ...problems].join(" · "),
+        );
+        setPaste("");
+        setBusy(false);
+        return;
+      }
+    } catch {}
+    setBusy(false);
+    setError("Der Import wurde nicht gespeichert. Bitte versuche es erneut.");
+  }
+
+  async function toggle(link: Link) {
+    const mark = (done: boolean) =>
+      setLinks((list) => list.map((entry) => (entry.id === link.id ? { ...entry, done } : entry)));
+    mark(!link.done);
+    setError("");
+    try {
+      const response = await send("PATCH", { id: link.id, done: !link.done });
+      if (response.ok || response.status === 401) return;
+    } catch {}
+    mark(link.done);
+    setError("Das Häkchen wurde nicht gespeichert. Bitte versuche es erneut.");
+  }
+
+  async function remove(link: Link) {
+    if (!window.confirm("Diese Verknüpfung löschen?")) return;
+    setError("");
+    try {
+      const response = await send("DELETE", { id: link.id });
+      if (response.ok) {
+        setLinks((list) => list.filter((entry) => entry.id !== link.id));
+        return;
+      }
+      if (response.status === 401) return;
+    } catch {}
+    setError("Die Verknüpfung wurde nicht gelöscht. Bitte versuche es erneut.");
+  }
+
+  // The picture: guests on a circle, one line per pair inside a connection.
+  const size = { w: 1000, h: 760, r: 250 };
+  const spot = (id: string) => {
+    const angle = (nodes.indexOf(id) / Math.max(nodes.length, 1)) * Math.PI * 2 - Math.PI / 2;
+    return {
+      angle,
+      x: size.w / 2 + Math.cos(angle) * size.r,
+      y: size.h / 2 + Math.sin(angle) * size.r,
+    };
+  };
+  // Lines bow towards the middle: halfway between the straight line and the centre.
+  const bend = (from: number, to: number, extent: number) =>
+    ((from + to) / 2 + extent / 2) / 2;
+  const activeGuests = new Set(links.find((link) => link.id === active)?.guests);
+  const open = guests.filter((guest) => !picked.includes(guest.id));
+
+  return (
+    <div className="feier-links">
+      <p className="feier-list-lead">
+        Wen ihr am Abend miteinander ins Gespräch bringen wollt. Jede Verknüpfung
+        hat einen Aufhänger und einen Gastgeber, der vorstellt. Abhaken, sobald
+        es passiert ist.
+      </p>
+
+      {nodes.length > 0 && (
+        <svg
+          className="feier-links-map"
+          viewBox={`0 0 ${size.w} ${size.h}`}
+          role="img"
+          aria-label={`Netz aus ${links.length} Verknüpfungen zwischen ${nodes.length} Gästen. Die Liste darunter nennt jede einzeln.`}
+        >
+          {links.map((link, index) => {
+            const ids = link.guests.filter((id) => byId.has(id));
+            return ids.flatMap((a, i) =>
+              ids.slice(i + 1).map((b) => {
+                const from = spot(a);
+                const to = spot(b);
+                return (
+                  <path
+                    key={`${link.id}-${a}-${b}`}
+                    d={`M${from.x.toFixed(1)} ${from.y.toFixed(1)} Q${bend(from.x, to.x, size.w).toFixed(1)} ${bend(from.y, to.y, size.h).toFixed(1)} ${to.x.toFixed(1)} ${to.y.toFixed(1)}`}
+                    fill="none"
+                    stroke={colour(index)}
+                    strokeWidth={active === link.id ? 3.5 : 1.8}
+                    strokeDasharray={link.done ? "5 6" : undefined}
+                    opacity={active && active !== link.id ? 0.12 : 0.8}
+                  />
+                );
+              }),
+            );
+          })}
+          {nodes.map((id) => {
+            const guest = byId.get(id)!;
+            const { angle, x, y } = spot(id);
+            const left = Math.cos(angle) < 0;
+            const degrees = (angle * 180) / Math.PI + (left ? 180 : 0);
+            const faded = active !== null && !activeGuests.has(id);
+            return (
+              <g key={id} opacity={faded ? 0.3 : 1}>
+                <circle cx={x} cy={y} r={6} className={`feier-links-dot is-${guest.status}`} />
+                <text
+                  x={x + Math.cos(angle) * 14}
+                  y={y + Math.sin(angle) * 14}
+                  textAnchor={left ? "end" : "start"}
+                  dominantBaseline="middle"
+                  transform={`rotate(${degrees.toFixed(1)} ${(x + Math.cos(angle) * 14).toFixed(1)} ${(y + Math.sin(angle) * 14).toFixed(1)})`}
+                  className={`feier-links-name is-${guest.status}`}
+                >
+                  {guest.name}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+      )}
+
+      {error && (
+        <p className="feier-list-error" role="alert">
+          {error}
+        </p>
+      )}
+
+      {links.length === 0 ? (
+        <p>Noch keine Verknüpfungen. Legt unten die erste an oder importiert Vorschläge.</p>
+      ) : (
+        <ol className="feier-links-list">
+          {links.map((link, index) => (
+            <li
+              key={link.id}
+              className={link.done ? "is-done" : undefined}
+              style={{ borderLeftColor: colour(index) }}
+              onMouseEnter={() => setActive(link.id)}
+              onMouseLeave={() => setActive(null)}
+              onFocus={() => setActive(link.id)}
+              onBlur={() => setActive(null)}
+            >
+              <label className="feier-links-done">
+                <input type="checkbox" checked={link.done} onChange={() => toggle(link)} />
+                <span>vorgestellt</span>
+              </label>
+              <div>
+                <p className="feier-links-people">
+                  {link.guests
+                    .filter((id) => byId.has(id))
+                    .map((id) => {
+                      const guest = byId.get(id)!;
+                      return (
+                        <span key={id} className={`feier-chip is-${guest.status}`}>
+                          {guest.name}
+                          {guest.status === "vielleicht" && <small> unsicher</small>}
+                          {guest.status === "abgesagt" && <small> abgesagt</small>}
+                        </span>
+                      );
+                    })}
+                </p>
+                {link.reason && <p className="feier-links-reason">{link.reason}</p>}
+                {link.host && <p className="feier-links-host">Stellt vor: {link.host}</p>}
+              </div>
+              <button type="button" className="feier-delete" onClick={() => remove(link)}>
+                Löschen
+              </button>
+            </li>
+          ))}
+        </ol>
+      )}
+
+      <form className="feier-add" onSubmit={add}>
+        <strong>Neue Verknüpfung</strong>
+        <label>
+          <span>Gast hinzufügen</span>
+          <select
+            value=""
+            onChange={(event) => {
+              if (event.target.value) setPicked([...picked, event.target.value]);
+            }}
+            disabled={picked.length >= 8}
+          >
+            <option value="">Bitte wählen …</option>
+            {open.map((guest) => (
+              <option key={guest.id} value={guest.id}>
+                {guest.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="feier-add-note">
+          <span>Aufhänger (optional)</span>
+          <input
+            maxLength={300}
+            placeholder="Worüber sollten sie sprechen?"
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+          />
+        </label>
+        <label>
+          <span>Stellt vor</span>
+          <select value={host} onChange={(event) => setHost(event.target.value)}>
+            <option value="">offen</option>
+            {hosts.map((name) => (
+              <option key={name}>{name}</option>
+            ))}
+          </select>
+        </label>
+        <button type="submit" disabled={busy}>
+          {busy ? "Speichert …" : "Verknüpfen"}
+        </button>
+        {picked.length > 0 && (
+          <p className="feier-links-picked">
+            {picked.map((id) => (
+              <button
+                key={id}
+                type="button"
+                className="feier-chip"
+                onClick={() => setPicked(picked.filter((entry) => entry !== id))}
+                aria-label={`${byId.get(id)?.name} entfernen`}
+              >
+                {byId.get(id)?.name} ×
+              </button>
+            ))}
+          </p>
+        )}
+      </form>
+
+      <details className="feier-links-import">
+        <summary>Vorschläge importieren</summary>
+        <p>
+          Eine Verknüpfung je Zeile: Namen mit Komma getrennt, dann Aufhänger,
+          dann wer vorstellt – getrennt mit senkrechtem Strich. Beispiel:{" "}
+          <code>Anna Beispiel, Ben Muster | Beide bauen Lernplattformen | Daniel</code>
+        </p>
+        <textarea
+          rows={6}
+          value={paste}
+          onChange={(event) => setPaste(event.target.value)}
+          aria-label="Vorschläge, eine Verknüpfung je Zeile"
+        />
+        <button type="button" disabled={busy || !paste.trim()} onClick={importLines}>
+          Importieren
+        </button>
+        {report && <p role="status">{report}</p>}
+      </details>
+    </div>
+  );
+}

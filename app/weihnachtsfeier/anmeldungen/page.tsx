@@ -1,9 +1,14 @@
 import { redirect } from "next/navigation";
 import { authenticated } from "@/lib/auth";
-import { listAnmeldungen, type Anmeldung } from "@/lib/feier-db";
+import {
+  listAnmeldungen,
+  listVerknuepfungen,
+  type Anmeldung,
+  type Verknuepfung,
+} from "@/lib/feier-db";
 import { BlogFooter } from "../../blog/blog-chrome";
 import { SiteHeader } from "../../site-header";
-import { GuestList } from "./guest-list";
+import { Tabs } from "./tabs";
 import "../../blog/blog.css";
 import "../feier.css";
 
@@ -20,6 +25,7 @@ const when = new Intl.DateTimeFormat("de-DE", {
 export default async function AnmeldungenPage() {
   if (!(await authenticated())) redirect("/?next=weihnachtsfeier/anmeldungen");
   let rows: Anmeldung[] | null = null;
+  let links: Verknuepfung[] | null = null;
   try {
     rows = await listAnmeldungen();
   } catch (error) {
@@ -28,6 +34,16 @@ export default async function AnmeldungenPage() {
       error instanceof Error ? error.name : "unknown",
     );
   }
+  // The connections are an extra: if they fail, the guest list still shows.
+  if (rows)
+    try {
+      links = await listVerknuepfungen();
+    } catch (error) {
+      console.error(
+        "feier links failed",
+        error instanceof Error ? error.name : "unknown",
+      );
+    }
   return (
     <>
       <SiteHeader current="/weihnachtsfeier/anmeldungen" />
@@ -44,8 +60,8 @@ export default async function AnmeldungenPage() {
         {rows === null ? (
           <p>Die Anmeldungen sind gerade nicht erreichbar.</p>
         ) : (
-          <GuestList
-            initial={rows.map((row) => ({
+          <Tabs
+            guests={rows.map((row) => ({
               id: row.id,
               name: row.name,
               email: row.email,
@@ -55,6 +71,16 @@ export default async function AnmeldungenPage() {
               attended: row.attended,
               when: when.format(new Date(row.created_at)),
             }))}
+            links={
+              links &&
+              links.map((link) => ({
+                id: link.id,
+                guests: link.guests,
+                reason: link.reason,
+                host: link.host,
+                done: link.done,
+              }))
+            }
           />
         )}
       </main>
