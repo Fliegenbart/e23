@@ -7,7 +7,7 @@ const palette = ["#ff6a3d", "#00e08f", "#6aa8ff", "#ffcb52", "#c58bff", "#ff7aa8
 const colour = (index: number) => palette[index % palette.length];
 const size = { w: 1100, h: 1100, r: 300 };
 /** How long the spotlight stays on one connection, and how often data is fetched. */
-const STAY = 5000;
+const STAY = 8000;
 const REFRESH = 15000;
 
 /** The circle on the big screen: everyone's name, who should meet whom. */
@@ -94,6 +94,9 @@ export function KreisScreen({ initial }: { initial: Kreis }) {
   const litLink = data.links.find((link) => link.id === lit) ?? null;
   const litGuests = new Set(litLink?.guests);
   const met = data.links.filter((link) => link.done).length;
+  /** The guests in the spotlight, shown with their faces at the sides. */
+  const faces = (litLink?.guests ?? []).flatMap((id) => byId.get(id) ?? []);
+  const litColour = litLink ? colour(data.links.indexOf(litLink)) : palette[0];
 
   return (
     <main className="kreis">
@@ -189,6 +192,7 @@ export function KreisScreen({ initial }: { initial: Kreis }) {
             {litLink.guests.map((id) => (
               <strong key={id}>{byId.get(id)?.name}</strong>
             ))}
+            {litLink.reason && <p>{litLink.reason}</p>}
           </>
         ) : (
           <>
@@ -197,6 +201,39 @@ export function KreisScreen({ initial }: { initial: Kreis }) {
           </>
         )}
       </div>
+
+      {faces.some((guest) => guest.photo) && (
+        <div className="kreis-faces" key={`faces-${litLink?.id}`}>
+          {faces.map((guest, index) => (
+            <figure
+              key={guest.id}
+              className={index % 2 ? "is-right" : "is-left"}
+              style={
+                {
+                  "--row": Math.floor(index / 2),
+                  "--rows": index % 2 ? Math.floor(faces.length / 2) : Math.ceil(faces.length / 2),
+                  "--c": litColour,
+                } as React.CSSProperties
+              }
+            >
+              {guest.photo ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={`/api/anmeldung/foto?id=${guest.id}&v=${guest.photo}`} alt="" />
+              ) : (
+                <span aria-hidden>
+                  {guest.name
+                    .split(/\s+/)
+                    .map((part) => part[0])
+                    .slice(0, 2)
+                    .join("")
+                    .toUpperCase()}
+                </span>
+              )}
+              <figcaption>{guest.name}</figcaption>
+            </figure>
+          ))}
+        </div>
+      )}
 
       <p className="kreis-hint">Dein Name leuchtet? Dann such die anderen.</p>
     </main>

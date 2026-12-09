@@ -69,6 +69,7 @@ export default async function AnmeldungenPage() {
               note: row.note,
               status: row.status,
               attended: row.attended,
+              photo: row.photo ?? null,
               when: when.format(new Date(row.created_at)),
             }))}
             links={

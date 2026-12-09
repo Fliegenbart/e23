@@ -126,7 +126,7 @@
   left: 50%;
   display: grid;
   gap: 0.6vh;
-  width: min(34vh, 34vw);
+  width: min(40vh, 40vw);
   translate: -50% -50%;
   text-align: center;
   animation: kreis-center 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
@@ -140,14 +140,76 @@
 }
 .kreis-center strong {
   font-family: var(--serif);
-  font-size: clamp(20px, 3.6vh, 54px);
+  font-size: clamp(18px, 3vh, 46px);
   font-weight: 400;
   line-height: 1.1;
+}
+/* The topic the hosts expect these guests to share. */
+.kreis-center p {
+  display: -webkit-box;
+  margin: 1.4vh 0 0;
+  overflow: hidden;
+  font-size: clamp(12px, 1.9vh, 28px);
+  line-height: 1.35;
+  color: #cfd1c8;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  line-clamp: 6;
 }
 @keyframes kreis-center {
   from {
     opacity: 0;
     translate: -50% calc(-50% + 12px);
+  }
+}
+/* Faces of the guests in the spotlight, left and right of the circle. */
+.kreis-faces figure {
+  position: absolute;
+  top: calc(50% + (var(--row) - (var(--rows) - 1) / 2) * 30vh);
+  display: grid;
+  justify-items: center;
+  gap: 1.4vh;
+  width: 22vh;
+  margin: 0;
+  translate: 0 -50%;
+  animation: kreis-face 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.kreis-faces .is-left {
+  left: max(3vw, calc(50vw - 50vh - 26vh));
+}
+.kreis-faces .is-right {
+  right: max(3vw, calc(50vw - 50vh - 26vh));
+}
+.kreis-faces img,
+.kreis-faces span {
+  width: 18vh;
+  height: 18vh;
+  border: 0.4vh solid var(--c);
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 0 6vh color-mix(in srgb, var(--c) 35%, transparent);
+}
+.kreis-faces span {
+  display: grid;
+  place-items: center;
+  font-family: var(--serif);
+  font-size: 6vh;
+  color: #a9aca2;
+}
+.kreis-faces figcaption {
+  font-size: clamp(13px, 2vh, 28px);
+  text-align: center;
+}
+@keyframes kreis-face {
+  from {
+    opacity: 0;
+    scale: 0.85;
+  }
+}
+/* Narrow or upright screens have no room beside the circle. */
+@media (max-aspect-ratio: 3 / 2) {
+  .kreis-faces {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -156,7 +218,8 @@
     animation: none;
   }
   .kreis-guest,
-  .kreis-center {
+  .kreis-center,
+  .kreis-faces figure {
     animation: none;
   }
   .kreis-halo,
