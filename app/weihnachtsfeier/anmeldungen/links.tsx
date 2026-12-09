@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Guest } from "./guest-list";
 
 export type Link = {
@@ -51,15 +51,55 @@ export function Links({ guests, initial }: { guests: Guest[]; initial: Link[] })
   const [error, setError] = useState("");
   const [paste, setPaste] = useState("");
   const [report, setReport] = useState("");
+  /** The popup on the picture: one connection or one guest, and where it sits. */
+  const [popup, setPopup] = useState<
+    { kind: "link" | "guest"; id: string; left: number; top: number } | null
+  >(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const form = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    if (!popup) return;
+    const close = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPopup(null);
+    };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [popup]);
 
   const byId = useMemo(() => new Map(guests.map((guest) => [guest.id, guest])), [guests]);
-  /** Guests on the picture, in the order the connections name them. */
+  /**
+   * Everyone on the picture: first the guests the connections name, in that
+   * order, then the rest. Guests who declined only appear if they are linked.
+   */
   const nodes = useMemo(() => {
     const seen = new Set<string>();
     for (const link of links)
       for (const id of link.guests) if (byId.has(id)) seen.add(id);
+    for (const guest of guests) if (guest.status !== "abgesagt") seen.add(guest.id);
     return [...seen];
-  }, [links, byId]);
+  }, [links, guests, byId]);
+  const linked = useMemo(
+    () => new Set(links.flatMap((link) => link.guests)),
+    [links],
+  );
+
+  /** Opens the popup next to where the picture was clicked or focused. */
+  function show(kind: "link" | "guest", id: string, target: Element, point?: { x: number; y: number }) {
+    const box = stage.current?.getBoundingClientRect();
+    if (!box) return;
+    const at = target.getBoundingClientRect();
+    const x = (point?.x ?? at.left + at.width / 2) - box.left;
+    const y = (point?.y ?? at.top + at.height / 2) - box.top;
+    const width = Math.min(320, box.width - 16);
+    setPopup({
+      kind,
+      id,
+      left: Math.max(8, Math.min(x - width / 2, box.width - width - 8)),
+      top: y + 14,
+    });
+    if (kind === "link") setActive(id);
+  }
 
   async function create(items: { guests: string[]; reason: string; host: string }[]) {
     const response = await send("POST", { items });
@@ -159,7 +199,7 @@ export function Links({ guests, initial }: { guests: Guest[]; initial: Link[] })
   }
 
   // The picture: guests on a circle, one line per pair inside a connection.
-  const size = { w: 1000, h: 760, r: 250 };
+  const size = { w: 1000, h: 1000, r: 290 };
   const spot = (id: string) => {
     const angle = (nodes.indexOf(id) / Math.max(nodes.length, 1)) * Math.PI * 2 - Math.PI / 2;
     return {
@@ -178,60 +218,177 @@ export function Links({ guests, initial }: { guests: Guest[]; initial: Link[] })
     <div className="feier-links">
       <p className="feier-list-lead">
         Wen ihr am Abend miteinander ins Gespräch bringen wollt. Jede Verknüpfung
-        hat einen Aufhänger und einen Gastgeber, der vorstellt. Abhaken, sobald
+        hat eine Begründung und einen Gastgeber, der vorstellt. Ein Klick auf
+        einen Gast oder eine Linie im Bild zeigt die Begründung. Abhaken, sobald
         es passiert ist.
       </p>
 
       {nodes.length > 0 && (
-        <svg
-          className="feier-links-map"
-          viewBox={`0 0 ${size.w} ${size.h}`}
-          role="img"
-          aria-label={`Netz aus ${links.length} Verknüpfungen zwischen ${nodes.length} Gästen. Die Liste darunter nennt jede einzeln.`}
-        >
-          {links.map((link, index) => {
-            const ids = link.guests.filter((id) => byId.has(id));
-            return ids.flatMap((a, i) =>
-              ids.slice(i + 1).map((b) => {
-                const from = spot(a);
-                const to = spot(b);
-                return (
-                  <path
-                    key={`${link.id}-${a}-${b}`}
-                    d={`M${from.x.toFixed(1)} ${from.y.toFixed(1)} Q${bend(from.x, to.x, size.w).toFixed(1)} ${bend(from.y, to.y, size.h).toFixed(1)} ${to.x.toFixed(1)} ${to.y.toFixed(1)}`}
-                    fill="none"
-                    stroke={colour(index)}
-                    strokeWidth={active === link.id ? 3.5 : 1.8}
-                    strokeDasharray={link.done ? "5 6" : undefined}
-                    opacity={active && active !== link.id ? 0.12 : 0.8}
-                  />
-                );
-              }),
-            );
-          })}
-          {nodes.map((id) => {
-            const guest = byId.get(id)!;
-            const { angle, x, y } = spot(id);
-            const left = Math.cos(angle) < 0;
-            const degrees = (angle * 180) / Math.PI + (left ? 180 : 0);
-            const faded = active !== null && !activeGuests.has(id);
-            return (
-              <g key={id} opacity={faded ? 0.3 : 1}>
-                <circle cx={x} cy={y} r={6} className={`feier-links-dot is-${guest.status}`} />
-                <text
-                  x={x + Math.cos(angle) * 14}
-                  y={y + Math.sin(angle) * 14}
-                  textAnchor={left ? "end" : "start"}
-                  dominantBaseline="middle"
-                  transform={`rotate(${degrees.toFixed(1)} ${(x + Math.cos(angle) * 14).toFixed(1)} ${(y + Math.sin(angle) * 14).toFixed(1)})`}
-                  className={`feier-links-name is-${guest.status}`}
+        <div className="feier-links-stage" ref={stage}>
+          <svg
+            className="feier-links-map"
+            viewBox={`0 0 ${size.w} ${size.h}`}
+            role="group"
+            aria-label={`Netz aus ${links.length} Verknüpfungen zwischen ${nodes.length} Gästen. Ein Gast oder eine Linie öffnet die Begründung; die Liste darunter nennt jede Verknüpfung einzeln.`}
+            onClick={() => {
+              setPopup(null);
+              setActive(null);
+            }}
+          >
+            {links.map((link, index) => {
+              const ids = link.guests.filter((id) => byId.has(id));
+              return ids.flatMap((a, i) =>
+                ids.slice(i + 1).map((b) => {
+                  const from = spot(a);
+                  const to = spot(b);
+                  const d = `M${from.x.toFixed(1)} ${from.y.toFixed(1)} Q${bend(from.x, to.x, size.w).toFixed(1)} ${bend(from.y, to.y, size.h).toFixed(1)} ${to.x.toFixed(1)} ${to.y.toFixed(1)}`;
+                  return (
+                    <g
+                      key={`${link.id}-${a}-${b}`}
+                      className="feier-links-line"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        show("link", link.id, event.currentTarget, { x: event.clientX, y: event.clientY });
+                      }}
+                    >
+                      <path
+                        d={d}
+                        fill="none"
+                        stroke={colour(index)}
+                        strokeWidth={active === link.id ? 3.5 : 1.8}
+                        strokeDasharray={link.done ? "5 6" : undefined}
+                        opacity={active && active !== link.id ? 0.12 : 0.8}
+                      />
+                      {/* A wide invisible line, so the thin one is easy to hit. */}
+                      <path d={d} fill="none" stroke="transparent" strokeWidth={16} />
+                    </g>
+                  );
+                }),
+              );
+            })}
+            {nodes.map((id) => {
+              const guest = byId.get(id)!;
+              const { angle, x, y } = spot(id);
+              const left = Math.cos(angle) < 0;
+              const degrees = (angle * 180) / Math.PI + (left ? 180 : 0);
+              const faded = active !== null && !activeGuests.has(id);
+              const open = (target: Element) => show("guest", id, target);
+              return (
+                <g
+                  key={id}
+                  className={`feier-links-guest${linked.has(id) ? "" : " is-loose"}`}
+                  opacity={faded ? 0.3 : 1}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`${guest.name}: Begründungen anzeigen`}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setActive(null);
+                    open(event.currentTarget.querySelector("circle")!);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key !== "Enter" && event.key !== " ") return;
+                    event.preventDefault();
+                    setActive(null);
+                    open(event.currentTarget.querySelector("circle")!);
+                  }}
                 >
-                  {guest.name}
-                </text>
-              </g>
-            );
-          })}
-        </svg>
+                  <circle cx={x} cy={y} r={6} className={`feier-links-dot is-${guest.status}`} />
+                  <text
+                    x={x + Math.cos(angle) * 14}
+                    y={y + Math.sin(angle) * 14}
+                    textAnchor={left ? "end" : "start"}
+                    dominantBaseline="middle"
+                    transform={`rotate(${degrees.toFixed(1)} ${(x + Math.cos(angle) * 14).toFixed(1)} ${(y + Math.sin(angle) * 14).toFixed(1)})`}
+                    className={`feier-links-name is-${guest.status}`}
+                  >
+                    {guest.name}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+
+          {popup && (
+            <div
+              className="feier-links-popup"
+              role="dialog"
+              aria-label="Begründung"
+              style={{ left: popup.left, top: popup.top }}
+            >
+              <button
+                type="button"
+                className="feier-links-popup-close"
+                onClick={() => {
+                  setPopup(null);
+                  setActive(null);
+                }}
+                aria-label="Schließen"
+              >
+                ×
+              </button>
+              {popup.kind === "link"
+                ? (() => {
+                    const link = links.find((entry) => entry.id === popup.id);
+                    if (!link) return <p>Diese Verknüpfung gibt es nicht mehr.</p>;
+                    return (
+                      <>
+                        <strong>
+                          {link.guests
+                            .filter((id) => byId.has(id))
+                            .map((id) => byId.get(id)!.name)
+                            .join(" · ")}
+                        </strong>
+                        <p>{link.reason || "Noch keine Begründung eingetragen."}</p>
+                        {link.host && <small>Stellt vor: {link.host}</small>}
+                        {link.done && <small>Schon vorgestellt.</small>}
+                      </>
+                    );
+                  })()
+                : (() => {
+                    const guest = byId.get(popup.id);
+                    if (!guest) return <p>Diesen Gast gibt es nicht mehr.</p>;
+                    const own = links.filter((link) => link.guests.includes(guest.id));
+                    return (
+                      <>
+                        <strong>{guest.name}</strong>
+                        {guest.note && <p className="feier-links-popup-note">{guest.note}</p>}
+                        {own.length === 0 ? (
+                          <p>Noch mit niemandem verknüpft.</p>
+                        ) : (
+                          <ul>
+                            {own.map((link) => (
+                              <li key={link.id}>
+                                <b>
+                                  {link.guests
+                                    .filter((id) => id !== guest.id && byId.has(id))
+                                    .map((id) => byId.get(id)!.name)
+                                    .join(", ")}
+                                </b>
+                                {link.reason && <span>{link.reason}</span>}
+                                {link.host && <small>Stellt vor: {link.host}</small>}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                        <button
+                          type="button"
+                          className="feier-links-popup-add"
+                          disabled={picked.includes(guest.id) || picked.length >= 8}
+                          onClick={() => {
+                            setPicked([...picked, guest.id]);
+                            setPopup(null);
+                            form.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+                          }}
+                        >
+                          Neue Verknüpfung mit {guest.name}
+                        </button>
+                      </>
+                    );
+                  })()}
+            </div>
+          )}
+        </div>
       )}
 
       {error && (
@@ -284,7 +441,7 @@ export function Links({ guests, initial }: { guests: Guest[]; initial: Link[] })
         </ol>
       )}
 
-      <form className="feier-add" onSubmit={add}>
+      <form className="feier-add" onSubmit={add} ref={form}>
         <strong>Neue Verknüpfung</strong>
         <label>
           <span>Gast hinzufügen</span>
@@ -304,7 +461,7 @@ export function Links({ guests, initial }: { guests: Guest[]; initial: Link[] })
           </select>
         </label>
         <label className="feier-add-note">
-          <span>Aufhänger (optional)</span>
+          <span>Begründung</span>
           <input
             maxLength={300}
             placeholder="Worüber sollten sie sprechen?"
