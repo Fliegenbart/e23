@@ -7,7 +7,7 @@ const palette = ["#ff6a3d", "#00e08f", "#6aa8ff", "#ffcb52", "#c58bff", "#ff7aa8
 const colour = (index: number) => palette[index % palette.length];
 const size = { w: 1100, h: 1100, r: 300 };
 /** How long the spotlight stays on one connection, and how often data is fetched. */
-const STAY = 5000;
+const STAY = 8000;
 const REFRESH = 15000;
 
 /** The circle on the big screen: everyone's name, who should meet whom. */
@@ -189,6 +189,7 @@ export function KreisScreen({ initial }: { initial: Kreis }) {
             {litLink.guests.map((id) => (
               <strong key={id}>{byId.get(id)?.name}</strong>
             ))}
+            {litLink.reason && <p>{litLink.reason}</p>}
           </>
         ) : (
           <>

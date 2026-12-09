@@ -126,7 +126,7 @@
   left: 50%;
   display: grid;
   gap: 0.6vh;
-  width: min(34vh, 34vw);
+  width: min(40vh, 40vw);
   translate: -50% -50%;
   text-align: center;
   animation: kreis-center 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
@@ -140,9 +140,21 @@
 }
 .kreis-center strong {
   font-family: var(--serif);
-  font-size: clamp(20px, 3.6vh, 54px);
+  font-size: clamp(18px, 3vh, 46px);
   font-weight: 400;
   line-height: 1.1;
+}
+/* The topic the hosts expect these guests to share. */
+.kreis-center p {
+  display: -webkit-box;
+  margin: 1.4vh 0 0;
+  overflow: hidden;
+  font-size: clamp(12px, 1.9vh, 28px);
+  line-height: 1.35;
+  color: #cfd1c8;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  line-clamp: 6;
 }
 @keyframes kreis-center {
   from {

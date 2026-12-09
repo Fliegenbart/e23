@@ -2,13 +2,13 @@ import "server-only";
 import { listAnmeldungen, listVerknuepfungen } from "@/lib/feier-db";
 
 /**
- * What the big screen at the party may show: names and who is connected to
- * whom. No e-mail addresses, notes, reasons or who is unsure; guests who
- * declined are left out.
+ * What the big screen at the party may show: names, who is connected to whom
+ * and the topic the hosts wrote for that connection. No e-mail addresses,
+ * guest notes or who is unsure; guests who declined are left out.
  */
 export type Kreis = {
   guests: { id: string; name: string }[];
-  links: { id: string; guests: string[]; done: boolean }[];
+  links: { id: string; guests: string[]; reason: string; done: boolean }[];
 };
 
 export async function loadKreis(): Promise<Kreis> {
@@ -23,6 +23,7 @@ export async function loadKreis(): Promise<Kreis> {
       .map((link) => ({
         id: link.id,
         guests: link.guests.filter((id) => there.has(id)),
+        reason: link.reason,
         done: link.done,
       }))
       .filter((link) => link.guests.length >= 2),
