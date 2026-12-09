@@ -1,53 +1,95 @@
-/* The circle on the big screen: one dark page, nothing to scroll or click. */
-:root:has(.kreis) {
+/*
+ * The circle for the big screen. The frame is either the whole page or a
+ * 16:9 box in the guest page's tab; everything inside is sized relative to
+ * the frame, so both look the same.
+ */
+:root:has(.kreis-frame.is-page) {
   overflow: hidden;
   background: #171a16;
 }
-.kreis {
+.kreis-frame {
+  container-type: size;
+  background: #171a16;
+}
+.kreis-frame.is-page {
   position: fixed;
+  inset: 0;
+  cursor: none;
+}
+.kreis-frame.is-embedded {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  margin-top: 30px;
+  overflow: hidden;
+  border-radius: 14px;
+}
+.kreis-frame.is-embedded:fullscreen {
+  border-radius: 0;
+  cursor: none;
+}
+.kreis {
+  position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
   background: radial-gradient(circle at 50% 50%, #23271f 0%, #171a16 70%);
+  font-family: inherit;
   color: #f3f0e8;
-  cursor: none;
+}
+.kreis-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+  margin-top: 16px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.kreis-tools button {
+  padding: 9px 16px;
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+  background: var(--ink);
+  font-weight: 600;
+  color: var(--paper, #fff);
 }
 .kreis-map {
-  width: min(100vw, 100vh);
-  height: min(100vw, 100vh);
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
 }
 .kreis-head,
 .kreis-count,
 .kreis-hint {
   position: absolute;
   margin: 0;
-  font-size: clamp(14px, 1.5vh, 22px);
+  font-size: clamp(14px, 1.5cqh, 22px);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: #a9aca2;
 }
 .kreis-head {
-  top: 4vh;
-  left: 4vh;
+  top: 4cqh;
+  left: 4cqh;
   display: grid;
   gap: 4px;
 }
 .kreis-head strong {
-  font-size: clamp(18px, 2.4vh, 34px);
+  font-size: clamp(18px, 2.4cqh, 34px);
   letter-spacing: 0.04em;
   color: #f3f0e8;
 }
 .kreis-count {
-  top: 4vh;
-  right: 4vh;
+  top: 4cqh;
+  right: 4cqh;
   text-align: right;
 }
 .kreis-count b {
   color: #ff6a3d;
 }
 .kreis-hint {
-  bottom: 4vh;
-  left: 4vh;
+  bottom: 4cqh;
+  left: 4cqh;
 }
 .kreis-track {
   fill: none;
@@ -125,31 +167,31 @@
   top: 50%;
   left: 50%;
   display: grid;
-  gap: 0.6vh;
-  width: min(40vh, 40vw);
+  gap: 0.6cqh;
+  width: min(40cqh, 40cqw);
   translate: -50% -50%;
   text-align: center;
   animation: kreis-center 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 .kreis-center small {
-  margin-bottom: 1vh;
-  font-size: clamp(11px, 1.5vh, 20px);
+  margin-bottom: 1cqh;
+  font-size: clamp(11px, 1.5cqh, 20px);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: #ff6a3d;
 }
 .kreis-center strong {
   font-family: var(--serif);
-  font-size: clamp(18px, 3vh, 46px);
+  font-size: clamp(18px, 3cqh, 46px);
   font-weight: 400;
   line-height: 1.1;
 }
 /* The topic the hosts expect these guests to share. */
 .kreis-center p {
   display: -webkit-box;
-  margin: 1.4vh 0 0;
+  margin: 1.4cqh 0 0;
   overflow: hidden;
-  font-size: clamp(12px, 1.9vh, 28px);
+  font-size: clamp(12px, 1.9cqh, 28px);
   line-height: 1.35;
   color: #cfd1c8;
   -webkit-box-orient: vertical;
@@ -165,39 +207,39 @@
 /* Faces of the guests in the spotlight, left and right of the circle. */
 .kreis-faces figure {
   position: absolute;
-  top: calc(50% + (var(--row) - (var(--rows) - 1) / 2) * 30vh);
+  top: calc(50% + (var(--row) - (var(--rows) - 1) / 2) * 30cqh);
   display: grid;
   justify-items: center;
-  gap: 1.4vh;
-  width: 22vh;
+  gap: 1.4cqh;
+  width: 22cqh;
   margin: 0;
   translate: 0 -50%;
   animation: kreis-face 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 .kreis-faces .is-left {
-  left: max(3vw, calc(50vw - 50vh - 26vh));
+  left: max(3cqw, calc(50cqw - 50cqh - 26cqh));
 }
 .kreis-faces .is-right {
-  right: max(3vw, calc(50vw - 50vh - 26vh));
+  right: max(3cqw, calc(50cqw - 50cqh - 26cqh));
 }
 .kreis-faces img,
 .kreis-faces span {
-  width: 18vh;
-  height: 18vh;
-  border: 0.4vh solid var(--c);
+  width: 18cqh;
+  height: 18cqh;
+  border: 0.4cqh solid var(--c);
   border-radius: 50%;
   object-fit: cover;
-  box-shadow: 0 0 6vh color-mix(in srgb, var(--c) 35%, transparent);
+  box-shadow: 0 0 6cqh color-mix(in srgb, var(--c) 35%, transparent);
 }
 .kreis-faces span {
   display: grid;
   place-items: center;
   font-family: var(--serif);
-  font-size: 6vh;
+  font-size: 6cqh;
   color: #a9aca2;
 }
 .kreis-faces figcaption {
-  font-size: clamp(13px, 2vh, 28px);
+  font-size: clamp(13px, 2cqh, 28px);
   text-align: center;
 }
 @keyframes kreis-face {
@@ -207,7 +249,7 @@
   }
 }
 /* Narrow or upright screens have no room beside the circle. */
-@media (max-aspect-ratio: 3 / 2) {
+@container (max-aspect-ratio: 3 / 2) {
   .kreis-faces {
     display: none;
   }
