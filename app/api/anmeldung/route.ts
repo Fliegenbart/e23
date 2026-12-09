@@ -9,6 +9,7 @@ import {
   manualAnswers,
   saveAnmeldung,
   setAttended,
+  setName,
   setAnswer,
 } from "@/lib/feier-db";
 
@@ -44,6 +45,7 @@ export async function POST(req: NextRequest) {
 const change = z.union([
   z.object({ id: z.uuid(), attended: z.boolean() }),
   z.object({ id: z.uuid(), answer: z.enum(answers) }),
+  z.object({ id: z.uuid(), name: z.string().trim().min(1).max(80) }),
 ]);
 
 /** Internal: mark who actually came, or move an entry to zugesagt, unsicher or abgesagt. Needs the site session. */
@@ -57,6 +59,10 @@ export async function PATCH(req: NextRequest) {
     if ("attended" in parsed.data)
       return (await setAttended(parsed.data.id, parsed.data.attended))
         ? json({ ok: true })
+        : json({ error: "missing" }, 404);
+    if ("name" in parsed.data)
+      return (await setName(parsed.data.id, parsed.data.name))
+        ? json({ ok: true, name: parsed.data.name })
         : json({ error: "missing" }, 404);
     const status = await setAnswer(parsed.data.id, parsed.data.answer);
     return status ? json({ ok: true, status }) : json({ error: "missing" }, 404);

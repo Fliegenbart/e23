@@ -12,8 +12,8 @@ export type Link = {
 
 const login = "/?next=weihnachtsfeier/anmeldungen";
 const hosts = ["David", "Daniel", "Stefan"];
-/** One colour per connection, repeated when there are more connections. */
-const palette = ["#ed592f", "#2f7d5b", "#3b6fb6", "#b0862f", "#8a4fa3", "#c2436b", "#2f8f9d", "#6b6f2a"];
+/** One colour per connection, repeated when there are more; bright, for the dark picture. */
+const palette = ["#ff6a3d", "#00e08f", "#6aa8ff", "#ffcb52", "#c58bff", "#ff7aa8", "#4fd8e0", "#c5e063"];
 const colour = (index: number) => palette[index % palette.length];
 const plain = (value: string) =>
   value.toLowerCase().normalize("NFKD").replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim();
@@ -41,7 +41,16 @@ function match(name: string, guests: Guest[]) {
 }
 
 /** Who should talk to whom: a picture of the connections, the list, and a form. */
-export function Links({ guests, initial }: { guests: Guest[]; initial: Link[] }) {
+export function Links({
+  guests,
+  initial,
+  visible = true,
+}: {
+  guests: Guest[];
+  initial: Link[];
+  /** False while another tab is in front: the picture waits and starts afresh. */
+  visible?: boolean;
+}) {
   const [links, setLinks] = useState(initial);
   const [active, setActive] = useState<string | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
@@ -53,7 +62,7 @@ export function Links({ guests, initial }: { guests: Guest[]; initial: Link[] })
   const [report, setReport] = useState("");
   /** The popup on the picture: one connection or one guest, and where it sits. */
   const [popup, setPopup] = useState<
-    { kind: "link" | "guest"; id: string; left: number; top: number } | null
+    { kind: "link" | "guest"; id: string } | null
   >(null);
   /** The connection the spotlight is on while nobody is pointing at anything. */
   const [auto, setAuto] = useState<string | null>(null);
@@ -74,7 +83,7 @@ export function Links({ guests, initial }: { guests: Guest[]; initial: Link[] })
   const byId = useMemo(() => new Map(guests.map((guest) => [guest.id, guest])), [guests]);
   // The spotlight moves from one open connection to the next. It rests while
   // someone points at the picture, has a popup open or prefers less motion.
-  const resting = !running || hovering || popup !== null || active !== null;
+  const resting = !visible || !running || hovering || popup !== null || active !== null;
   useEffect(() => {
     if (resting || links.length === 0) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -119,20 +128,10 @@ export function Links({ guests, initial }: { guests: Guest[]; initial: Link[] })
   );
 
   /** Opens the popup next to where the picture was clicked or focused. */
-  function show(kind: "link" | "guest", id: string, target: Element, point?: { x: number; y: number }) {
-    const box = stage.current?.getBoundingClientRect();
-    if (!box) return;
-    const at = target.getBoundingClientRect();
-    const x = (point?.x ?? at.left + at.width / 2) - box.left;
-    const y = (point?.y ?? at.top + at.height / 2) - box.top;
-    const width = Math.min(320, box.width - 16);
-    setPopup({
-      kind,
-      id,
-      left: Math.max(8, Math.min(x - width / 2, box.width - width - 8)),
-      top: y + 14,
-    });
-    if (kind === "link") setActive(id);
+  /** Opens the panel in the middle of the circle for a connection or a guest. */
+  function show(kind: "link" | "guest", id: string) {
+    setPopup({ kind, id });
+    setActive(kind === "link" ? id : null);
   }
 
   async function create(items: { guests: string[]; reason: string; host: string }[]) {
@@ -242,13 +241,47 @@ export function Links({ guests, initial }: { guests: Guest[]; initial: Link[] })
       y: size.h / 2 + Math.sin(angle) * size.r,
     };
   };
-  // Lines bow towards the middle: halfway between the straight line and the centre.
-  const bend = (from: number, to: number, extent: number) =>
-    ((from + to) / 2 + extent / 2) / 2;
-  /** What is highlighted: what someone points at, otherwise the spotlight. */
-  const lit = active ?? auto;
+  /**
+   * A line between two guests. Neighbours get a shallow arc, guests far apart
+   * a deep one towards the middle, so the lines do not pile up at the rim.
+   */
+  const curve = (a: string, b: string) => {
+    const from = spot(a);
+    const to = spot(b);
+    const reach = Math.hypot(to.x - from.x, to.y - from.y) / (size.r * 2);
+    const pull = 0.4 + 0.42 * reach;
+    const cx = (from.x + to.x) / 2 + (size.w / 2 - (from.x + to.x) / 2) * pull;
+    const cy = (from.y + to.y) / 2 + (size.h / 2 - (from.y + to.y) / 2) * pull;
+    return `M${from.x.toFixed(1)} ${from.y.toFixed(1)} Q${cx.toFixed(1)} ${cy.toFixed(1)} ${to.x.toFixed(1)} ${to.y.toFixed(1)}`;
+  };
+  /**
+   * What is highlighted. A guest whose popup is open lights up all of their
+   * connections; otherwise it is what someone points at, or the spotlight.
+   */
+  const focus = popup?.kind === "guest" ? popup.id : null;
+  const lit = focus ? null : (active ?? auto);
   const litLink = links.find((link) => link.id === lit);
-  const activeGuests = new Set(litLink?.guests);
+  const litIds = new Set(
+    focus
+      ? links.filter((link) => link.guests.includes(focus)).map((link) => link.id)
+      : lit
+        ? [lit]
+        : [],
+  );
+  const dimming = focus !== null || litIds.size > 0;
+  const activeGuests = new Set(
+    links.filter((link) => litIds.has(link.id)).flatMap((link) => link.guests),
+  );
+  if (focus) activeGuests.add(focus);
+  /** For each guest: the colour of their first connection and how many they have. */
+  const ties = new Map<string, { colour: string; count: number }>();
+  links.forEach((link, index) => {
+    for (const id of link.guests) {
+      const tie = ties.get(id);
+      if (tie) tie.count += 1;
+      else ties.set(id, { colour: colour(index), count: 1 });
+    }
+  });
   const open = guests.filter((guest) => !picked.includes(guest.id));
 
   return (
@@ -260,7 +293,7 @@ export function Links({ guests, initial }: { guests: Guest[]; initial: Link[] })
         darunter lässt sich aufklappen; dort hakt ihr ab, sobald es passiert ist.
       </p>
 
-      {nodes.length > 0 && (
+      {visible && nodes.length > 0 && (
         <div
           className="feier-links-stage"
           ref={stage}
@@ -277,28 +310,33 @@ export function Links({ guests, initial }: { guests: Guest[]; initial: Link[] })
               setActive(null);
             }}
           >
+            <circle
+              cx={size.w / 2}
+              cy={size.h / 2}
+              r={size.r}
+              className="feier-links-track"
+            />
             {links.map((link, index) => {
               const ids = link.guests.filter((id) => byId.has(id));
               return ids.flatMap((a, i) =>
                 ids.slice(i + 1).map((b) => {
-                  const from = spot(a);
-                  const to = spot(b);
-                  const d = `M${from.x.toFixed(1)} ${from.y.toFixed(1)} Q${bend(from.x, to.x, size.w).toFixed(1)} ${bend(from.y, to.y, size.h).toFixed(1)} ${to.x.toFixed(1)} ${to.y.toFixed(1)}`;
+                  const d = curve(a, b);
+                  const shining = litIds.has(link.id);
                   return (
                     <g
                       key={`${link.id}-${a}-${b}`}
                       className="feier-links-line"
                       onClick={(event) => {
                         event.stopPropagation();
-                        show("link", link.id, event.currentTarget, { x: event.clientX, y: event.clientY });
+                        show("link", link.id);
                       }}
                     >
                       <path
                         d={d}
                         fill="none"
                         stroke={colour(index)}
-                        strokeWidth={lit === link.id ? 3.5 : 1.8}
-                        opacity={lit && lit !== link.id ? 0.12 : 0.8}
+                        strokeWidth={shining ? 3.5 : 1.8}
+                        opacity={dimming && !shining ? 0.2 : 0.9}
                         // Open connections draw themselves in, one after the other.
                         {...(link.done
                           ? { strokeDasharray: "5 6" }
@@ -308,7 +346,7 @@ export function Links({ guests, initial }: { guests: Guest[]; initial: Link[] })
                               style: { "--d": `${0.5 + index * 0.14}s` } as React.CSSProperties,
                             })}
                       />
-                      {lit === link.id && (
+                      {shining && (
                         <circle r={4.5} fill={colour(index)} className="feier-links-pulse">
                           <animateMotion dur="2.2s" repeatCount="indefinite" path={d} />
                         </circle>
@@ -325,38 +363,60 @@ export function Links({ guests, initial }: { guests: Guest[]; initial: Link[] })
               const { angle, x, y } = spot(id);
               const left = Math.cos(angle) < 0;
               const degrees = (angle * 180) / Math.PI + (left ? 180 : 0);
-              const faded = lit !== null && !activeGuests.has(id);
-              const shining = lit !== null && activeGuests.has(id);
-              const open = (target: Element) => show("guest", id, target);
+              const faded = dimming && !activeGuests.has(id);
+              const shining = dimming && activeGuests.has(id);
+              const tie = ties.get(id);
+              // Guests with more connections get a bigger dot, in the colour of their first one.
+              const radius = tie ? Math.min(5 + tie.count * 1.5, 10) : 4;
+              const hollow = guest.status === "vielleicht";
+              const open = () => show("guest", id);
               return (
                 <g
                   key={id}
                   className={`feier-links-guest${linked.has(id) ? "" : " is-loose"}${shining ? " is-lit" : ""}`}
-                  opacity={faded ? 0.3 : 1}
+                  opacity={faded ? 0.45 : 1}
                   style={{ "--d": `${(nodes.indexOf(id) * 0.018).toFixed(3)}s` } as React.CSSProperties}
                   role="button"
                   tabIndex={0}
                   aria-label={`${guest.name}: Begründungen anzeigen`}
                   onClick={(event) => {
                     event.stopPropagation();
-                    setActive(null);
-                    open(event.currentTarget.querySelector("circle")!);
+                    open();
                   }}
                   onKeyDown={(event) => {
                     if (event.key !== "Enter" && event.key !== " ") return;
                     event.preventDefault();
-                    setActive(null);
-                    open(event.currentTarget.querySelector("circle")!);
+                    open();
                   }}
                 >
-                  {shining && <circle cx={x} cy={y} r={6} className="feier-links-halo" />}
-                  <circle cx={x} cy={y} r={6} className={`feier-links-dot is-${guest.status}`} />
+                  {shining && (
+                    <circle
+                      cx={x}
+                      cy={y}
+                      r={radius}
+                      className="feier-links-halo"
+                      style={tie ? { stroke: tie.colour } : undefined}
+                    />
+                  )}
+                  <circle
+                    cx={x}
+                    cy={y}
+                    r={radius}
+                    className={`feier-links-dot is-${guest.status}`}
+                    style={
+                      tie && guest.status !== "abgesagt"
+                        ? hollow
+                          ? { stroke: tie.colour }
+                          : { fill: tie.colour }
+                        : undefined
+                    }
+                  />
                   <text
-                    x={x + Math.cos(angle) * 14}
-                    y={y + Math.sin(angle) * 14}
+                    x={x + Math.cos(angle) * 18}
+                    y={y + Math.sin(angle) * 18}
                     textAnchor={left ? "end" : "start"}
                     dominantBaseline="middle"
-                    transform={`rotate(${degrees.toFixed(1)} ${(x + Math.cos(angle) * 14).toFixed(1)} ${(y + Math.sin(angle) * 14).toFixed(1)})`}
+                    transform={`rotate(${degrees.toFixed(1)} ${(x + Math.cos(angle) * 18).toFixed(1)} ${(y + Math.sin(angle) * 18).toFixed(1)})`}
                     className={`feier-links-name is-${guest.status}`}
                   >
                     {guest.name}
@@ -378,6 +438,13 @@ export function Links({ guests, initial }: { guests: Guest[]; initial: Link[] })
               {litLink.host && <small>Stellt vor: {litLink.host}</small>}
             </div>
           )}
+          {!dimming && !popup && (
+            <div className="feier-links-center is-idle" aria-hidden="true">
+              <b>{links.length}</b>
+              <span>{links.length === 1 ? "Verknüpfung" : "Verknüpfungen"}</span>
+              <small>zwischen {nodes.filter((id) => linked.has(id)).length} von {nodes.length} Gästen</small>
+            </div>
+          )}
           {links.length > 1 && (
             <button
               type="button"
@@ -397,7 +464,6 @@ export function Links({ guests, initial }: { guests: Guest[]; initial: Link[] })
               className="feier-links-popup"
               role="dialog"
               aria-label="Begründung"
-              style={{ left: popup.left, top: popup.top }}
             >
               <button
                 type="button"

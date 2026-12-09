@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type Status = "angemeldet" | "sicher" | "vielleicht" | "abgesagt";
 type Answer = "zugesagt" | "unsicher" | "abgesagt";
@@ -44,12 +44,24 @@ async function send(method: string, body: object) {
 }
 
 /** Who signed up, who the hosts added by hand, and a tick for who actually came. */
-export function GuestList({ initial }: { initial: Guest[] }) {
+export function GuestList({
+  initial,
+  onChange,
+}: {
+  initial: Guest[];
+  /** Told about every change, so the connections show the same guests. */
+  onChange?: (rows: Guest[]) => void;
+}) {
   const [rows, setRows] = useState(initial);
+  useEffect(() => {
+    onChange?.(rows);
+  }, [rows, onChange]);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState<(typeof filters)[number]["id"]>("alle");
   const [draft, setDraft] = useState(empty);
   const [adding, setAdding] = useState(false);
+  /** The row whose name is being corrected. */
+  const [editing, setEditing] = useState<string | null>(null);
 
   const patch = (id: string, change: Partial<Guest>) =>
     setRows((list) =>
@@ -91,6 +103,20 @@ export function GuestList({ initial }: { initial: Guest[] }) {
     } catch {}
     patch(row.id, { status: row.status });
     setError("Der Status wurde nicht gespeichert. Bitte versuche es erneut.");
+  }
+
+  async function rename(row: Guest, value: string) {
+    const name = value.trim();
+    setEditing(null);
+    if (!name || name === row.name) return;
+    patch(row.id, { name });
+    setError("");
+    try {
+      const response = await send("PATCH", { id: row.id, name });
+      if (response.ok || response.status === 401) return;
+    } catch {}
+    patch(row.id, { name: row.name });
+    setError("Der Name wurde nicht gespeichert. Bitte versuche es erneut.");
   }
 
   async function remove(row: Guest) {
@@ -294,7 +320,35 @@ export function GuestList({ initial }: { initial: Guest[] }) {
                       aria-label={`${row.name} war da`}
                     />
                   </td>
-                  <td>{row.name}</td>
+                  <td>
+                    {editing === row.id ? (
+                      <input
+                        className="feier-name-input"
+                        defaultValue={row.name}
+                        maxLength={80}
+                        autoFocus
+                        aria-label={`Name von ${row.name}`}
+                        onBlur={(event) => rename(row, event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") event.currentTarget.blur();
+                          if (event.key === "Escape") {
+                            // Leaving with the old name saves nothing.
+                            event.currentTarget.value = row.name;
+                            event.currentTarget.blur();
+                          }
+                        }}
+                      />
+                    ) : (
+                      <button
+                        type="button"
+                        className="feier-name"
+                        title="Namen ändern"
+                        onClick={() => setEditing(row.id)}
+                      >
+                        {row.name}
+                      </button>
+                    )}
+                  </td>
                   <td>
                     <select
                       className={`feier-status is-${answerOf(row.status)}`}

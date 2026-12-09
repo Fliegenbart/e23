@@ -104,6 +104,14 @@ export async function listAnmeldungen(): Promise<Anmeldung[]> {
   return (await sql`SELECT * FROM e23_feier_anmeldungen ORDER BY created_at`) as Anmeldung[];
 }
 
+/** Correct a guest's name, e.g. when someone signed up with a first name only. */
+export async function setName(id: string, name: string) {
+  await schema();
+  const sql = db();
+  const rows = await sql`UPDATE e23_feier_anmeldungen SET name=${name}, updated_at=now() WHERE id=${id} RETURNING id`;
+  return rows.length > 0;
+}
+
 /** Tick off who actually came. Returns false if the entry no longer exists. */
 export async function setAttended(id: string, attended: boolean) {
   await schema();

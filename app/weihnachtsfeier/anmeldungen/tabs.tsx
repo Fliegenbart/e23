@@ -14,6 +14,8 @@ const tabs = [
  */
 export function Tabs({ guests, links }: { guests: Guest[]; links: Link[] | null }) {
   const [tab, setTab] = useState<(typeof tabs)[number]["id"]>("liste");
+  // The list owns the guests; the connections follow what it shows.
+  const [current, setCurrent] = useState(guests);
   return (
     <>
       <div className="feier-tabs" role="tablist" aria-label="Ansicht">
@@ -32,13 +34,13 @@ export function Tabs({ guests, links }: { guests: Guest[]; links: Link[] | null 
         ))}
       </div>
       <div role="tabpanel" id="feier-panel-liste" aria-labelledby="feier-tab-liste" hidden={tab !== "liste"}>
-        <GuestList initial={guests} />
+        <GuestList initial={guests} onChange={setCurrent} />
       </div>
       <div role="tabpanel" id="feier-panel-links" aria-labelledby="feier-tab-links" hidden={tab !== "links"}>
         {links === null ? (
           <p>Die Verknüpfungen sind gerade nicht erreichbar.</p>
         ) : (
-          <Links guests={guests} initial={links} />
+          <Links guests={current} initial={links} visible={tab === "links"} />
         )}
       </div>
     </>
