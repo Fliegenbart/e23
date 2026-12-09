@@ -290,7 +290,10 @@ export function Links({
         Wen ihr am Abend miteinander ins Gespräch bringen wollt. Jede Verknüpfung
         hat eine Begründung und einen Gastgeber, der vorstellt. Ein Klick auf
         einen Gast oder eine Linie im Bild zeigt die Begründung. Die Liste
-        darunter lässt sich aufklappen; dort hakt ihr ab, sobald es passiert ist.
+        darunter lässt sich aufklappen; dort hakt ihr ab, sobald es passiert ist.{" "}
+        <a href="/weihnachtsfeier/kreis" target="_blank" rel="noreferrer">
+          Ansicht für den Fernseher öffnen
+        </a>
       </p>
 
       {visible && nodes.length > 0 && (
