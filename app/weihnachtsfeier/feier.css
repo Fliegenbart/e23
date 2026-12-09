@@ -209,6 +209,183 @@
 .feier-list-error {
   color: var(--orange);
 }
+/* Tabs above the guest list, and the connections between guests. */
+.feier-tabs {
+  display: flex;
+  gap: 28px;
+  margin-top: 36px;
+  border-bottom: 1px solid var(--line);
+}
+.feier-tabs button {
+  margin-bottom: -1px;
+  padding: 0 0 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.feier-tabs button[aria-selected="true"] {
+  border-bottom-color: var(--orange);
+  color: var(--ink);
+}
+.feier-links {
+  margin-top: 30px;
+}
+.feier-links-map {
+  display: block;
+  width: 100%;
+  max-width: 900px;
+  margin: 10px auto 30px;
+}
+.feier-links-dot {
+  fill: var(--ink);
+}
+.feier-links-dot.is-vielleicht {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.feier-links-dot.is-abgesagt {
+  fill: var(--line);
+}
+.feier-links-name {
+  font-size: 15px;
+  fill: var(--ink);
+}
+.feier-links-name.is-vielleicht {
+  fill: var(--muted);
+}
+.feier-links-name.is-abgesagt {
+  fill: var(--muted);
+  text-decoration: line-through;
+}
+.feier-links-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.feier-links-list li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
+  gap: 18px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-left: 5px solid var(--line);
+  border-radius: 12px;
+}
+.feier-links-list li.is-done {
+  opacity: 0.6;
+}
+.feier-links-list p {
+  margin: 0;
+}
+.feier-links-done {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.feier-links-done input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--orange);
+}
+.feier-links-people,
+.feier-links-picked {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.feier-links-picked {
+  flex-basis: 100%;
+  margin: 0;
+}
+.feier-chip {
+  padding: 4px 12px;
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+  background: none;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.feier-chip small {
+  font-weight: 400;
+  color: var(--muted);
+}
+.feier-chip.is-vielleicht {
+  border-style: dashed;
+}
+.feier-chip.is-abgesagt {
+  border-color: var(--line);
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.feier-add button.feier-chip {
+  padding: 4px 12px;
+  border: 1px solid var(--ink);
+  background: none;
+  font-size: 14px;
+  color: var(--ink);
+}
+.feier-links-reason {
+  margin-top: 8px !important;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.feier-links-host {
+  margin-top: 4px !important;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.feier-links-import {
+  margin-top: 26px;
+  font-size: 14px;
+}
+.feier-links-import summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.feier-links-import textarea {
+  display: block;
+  width: 100%;
+  margin: 10px 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  font: inherit;
+  color: var(--ink);
+}
+.feier-links-import button {
+  padding: 9px 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--paper);
+}
+.feier-links-import button:disabled {
+  opacity: 0.5;
+}
+@media (max-width: 620px) {
+  .feier-links-list li {
+    grid-template-columns: auto 1fr;
+  }
+  .feier-links-list .feier-delete {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
 /* Guests the hosts add by hand, and the filter above the table. */
 .feier-add {
   display: flex;

@@ -119,3 +119,68 @@ export async function deleteAnmeldung(id: string) {
   const rows = await sql`DELETE FROM e23_feier_anmeldungen WHERE id=${id} RETURNING id`;
   return rows.length > 0;
 }
+
+/** Guests the hosts want to bring into conversation with each other. */
+export type Verknuepfung = {
+  id: string;
+  /** Ids of the guests; entries of deleted guests are left out when read. */
+  guests: string[];
+  /** What they could talk about. */
+  reason: string;
+  /** Which host introduces them. */
+  host: string;
+  /** Ticked on the evening once they have been introduced. */
+  done: boolean;
+  created_at: string;
+};
+const LINK_LIMIT = 200;
+
+let linksReady: Promise<unknown> | null = null;
+function linkSchema() {
+  linksReady ??= schema()
+    .then(
+      () =>
+        db()`CREATE TABLE IF NOT EXISTS e23_feier_verknuepfungen (id uuid PRIMARY KEY, guests uuid[] NOT NULL CHECK(cardinality(guests) BETWEEN 2 AND 8), reason varchar(300) NOT NULL DEFAULT '', host varchar(80) NOT NULL DEFAULT '', done boolean NOT NULL DEFAULT false, created_at timestamptz NOT NULL DEFAULT now())`,
+    )
+    .catch((error) => {
+      linksReady = null;
+      throw error;
+    });
+  return linksReady;
+}
+
+/** All connections; guests that were deleted since are dropped from each one. */
+export async function listVerknuepfungen(): Promise<Verknuepfung[]> {
+  await linkSchema();
+  const sql = db();
+  return (await sql`SELECT v.id, COALESCE((SELECT json_agg(g.id ORDER BY u.pos) FROM unnest(v.guests) WITH ORDINALITY AS u(id, pos) JOIN e23_feier_anmeldungen g ON g.id=u.id), '[]'::json) AS guests, v.reason, v.host, v.done, v.created_at FROM e23_feier_verknuepfungen v ORDER BY v.created_at, v.id`) as Verknuepfung[];
+}
+
+/**
+ * Connect two to eight guests. Unknown ids are ignored; returns null when
+ * fewer than two real guests remain or the table is full.
+ */
+export async function addVerknuepfung(input: {
+  guests: string[];
+  reason: string;
+  host: string;
+}): Promise<Verknuepfung | null> {
+  await linkSchema();
+  const sql = db();
+  const rows = (await sql`WITH wanted AS (SELECT DISTINCT ON (g.id) g.id, w.pos FROM jsonb_array_elements_text(${JSON.stringify(input.guests)}::jsonb) WITH ORDINALITY AS w(id, pos) JOIN e23_feier_anmeldungen g ON g.id=w.id::uuid ORDER BY g.id, w.pos), ids AS (SELECT array_agg(id ORDER BY pos) AS guests FROM wanted) INSERT INTO e23_feier_verknuepfungen (id, guests, reason, host) SELECT ${randomUUID()}, ids.guests, ${input.reason}, ${input.host} FROM ids WHERE cardinality(ids.guests) BETWEEN 2 AND 8 AND (SELECT count(*) FROM e23_feier_verknuepfungen) < ${LINK_LIMIT} RETURNING id, to_json(guests) AS guests, reason, host, done, created_at`) as Verknuepfung[];
+  return rows[0] ?? null;
+}
+
+/** Tick off a connection once the guests have been introduced. */
+export async function setVerknuepfungDone(id: string, done: boolean) {
+  await linkSchema();
+  const sql = db();
+  const rows = await sql`UPDATE e23_feier_verknuepfungen SET done=${done} WHERE id=${id} RETURNING id`;
+  return rows.length > 0;
+}
+
+export async function deleteVerknuepfung(id: string) {
+  await linkSchema();
+  const sql = db();
+  await sql`DELETE FROM e23_feier_verknuepfungen WHERE id=${id}`;
+}
