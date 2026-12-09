@@ -1,0 +1,166 @@
+/* The circle on the big screen: one dark page, nothing to scroll or click. */
+:root:has(.kreis) {
+  overflow: hidden;
+  background: #171a16;
+}
+.kreis {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 50% 50%, #23271f 0%, #171a16 70%);
+  color: #f3f0e8;
+  cursor: none;
+}
+.kreis-map {
+  width: min(100vw, 100vh);
+  height: min(100vw, 100vh);
+}
+.kreis-head,
+.kreis-count,
+.kreis-hint {
+  position: absolute;
+  margin: 0;
+  font-size: clamp(14px, 1.5vh, 22px);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #a9aca2;
+}
+.kreis-head {
+  top: 4vh;
+  left: 4vh;
+  display: grid;
+  gap: 4px;
+}
+.kreis-head strong {
+  font-size: clamp(18px, 2.4vh, 34px);
+  letter-spacing: 0.04em;
+  color: #f3f0e8;
+}
+.kreis-count {
+  top: 4vh;
+  right: 4vh;
+  text-align: right;
+}
+.kreis-count b {
+  color: #ff6a3d;
+}
+.kreis-hint {
+  bottom: 4vh;
+  left: 4vh;
+}
+.kreis-track {
+  fill: none;
+  stroke: #ffffff1a;
+  stroke-width: 1;
+}
+.kreis-line {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: kreis-draw 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) var(--d, 0s) forwards;
+  transition:
+    opacity 0.6s,
+    stroke-width 0.4s;
+}
+/* Connections that already happened are drawn calmly and thinner. */
+.kreis-line.is-done {
+  stroke-dasharray: 0.02 0.03;
+  stroke-dashoffset: 0;
+  animation: none;
+}
+@keyframes kreis-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.kreis-guest {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: kreis-pop 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) var(--d, 0s) backwards;
+  transition: opacity 0.6s;
+}
+@keyframes kreis-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+.kreis-dot {
+  fill: #6d7068;
+}
+.kreis-name {
+  font-size: 19px;
+  fill: #f3f0e8;
+}
+.kreis-guest.is-loose .kreis-name {
+  fill: #9a9d93;
+}
+.kreis-guest.is-lit .kreis-name {
+  font-weight: 700;
+  fill: #fff;
+}
+.kreis-halo {
+  fill: none;
+  stroke: #ff6a3d;
+  stroke-width: 2.5;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: kreis-halo 1.6s ease-out infinite;
+}
+@keyframes kreis-halo {
+  from {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(3.4);
+  }
+}
+.kreis-pulse {
+  filter: drop-shadow(0 0 8px #ffffffaa);
+}
+.kreis-center {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  gap: 0.6vh;
+  width: min(34vh, 34vw);
+  translate: -50% -50%;
+  text-align: center;
+  animation: kreis-center 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.kreis-center small {
+  margin-bottom: 1vh;
+  font-size: clamp(11px, 1.5vh, 20px);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #ff6a3d;
+}
+.kreis-center strong {
+  font-family: var(--serif);
+  font-size: clamp(20px, 3.6vh, 54px);
+  font-weight: 400;
+  line-height: 1.1;
+}
+@keyframes kreis-center {
+  from {
+    opacity: 0;
+    translate: -50% calc(-50% + 12px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kreis-line {
+    stroke-dashoffset: 0;
+    animation: none;
+  }
+  .kreis-guest,
+  .kreis-center {
+    animation: none;
+  }
+  .kreis-halo,
+  .kreis-pulse {
+    display: none;
+  }
+}
