@@ -238,6 +238,89 @@
   width: 100%;
   max-width: 900px;
   margin: 10px auto 30px;
+  overflow: visible;
+}
+.feier-links-stage {
+  position: relative;
+}
+.feier-links-line,
+.feier-links-guest {
+  cursor: pointer;
+}
+.feier-links-guest:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 2px;
+}
+.feier-links-guest.is-loose .feier-links-name {
+  fill: var(--muted);
+}
+.feier-links-guest:hover .feier-links-name {
+  fill: var(--orange);
+}
+.feier-links-popup {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  gap: 8px;
+  width: min(320px, calc(100% - 16px));
+  padding: 16px 40px 16px 18px;
+  border: 1px solid var(--ink);
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow: 0 18px 40px -18px #22251f88;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.feier-links-popup p,
+.feier-links-popup ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.feier-links-popup ul {
+  display: grid;
+  gap: 10px;
+}
+.feier-links-popup li {
+  display: grid;
+  gap: 2px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.feier-links-popup small {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.feier-links-popup-note {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.feier-links-popup-close {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  padding: 4px 8px;
+  border: 0;
+  background: none;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--ink);
+}
+.feier-links-popup-add {
+  justify-self: start;
+  margin-top: 4px;
+  padding: 0 0 2px;
+  border: 0;
+  border-bottom: 1px solid var(--orange);
+  background: none;
+  font-size: 13px;
+  text-align: left;
+  color: var(--ink);
+}
+.feier-links-popup-add:disabled {
+  opacity: 0.5;
 }
 .feier-links-dot {
   fill: var(--ink);
