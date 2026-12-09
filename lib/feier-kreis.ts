@@ -2,12 +2,12 @@ import "server-only";
 import { listAnmeldungen, listVerknuepfungen } from "@/lib/feier-db";
 
 /**
- * What the big screen at the party may show: names, who is connected to whom
- * and the topic the hosts wrote for that connection. No e-mail addresses,
+ * What the big screen at the party may show: names, portraits the hosts
+ * uploaded, who is connected to whom and the topic of that connection. No e-mail addresses,
  * guest notes or who is unsure; guests who declined are left out.
  */
 export type Kreis = {
-  guests: { id: string; name: string }[];
+  guests: { id: string; name: string; photo: string | null }[];
   links: { id: string; guests: string[]; reason: string; done: boolean }[];
 };
 
@@ -15,7 +15,7 @@ export async function loadKreis(): Promise<Kreis> {
   const [rows, links] = await Promise.all([listAnmeldungen(), listVerknuepfungen()]);
   const guests = rows
     .filter((row) => row.status !== "abgesagt")
-    .map((row) => ({ id: row.id, name: row.name }));
+    .map((row) => ({ id: row.id, name: row.name, photo: row.photo ?? null }));
   const there = new Set(guests.map((guest) => guest.id));
   return {
     guests,

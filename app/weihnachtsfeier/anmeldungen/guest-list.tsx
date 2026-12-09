@@ -16,6 +16,8 @@ export type Guest = {
   status: Status;
   attended: boolean;
   when: string;
+  /** Version of the portrait, or null without one. */
+  photo: string | null;
 };
 
 const plural = (n: number, one: string, many: string) =>
@@ -33,8 +35,25 @@ const filters = [
 ] as const;
 const empty = { name: "", guests: 1, answer: "zugesagt" as Answer, note: "" };
 
-async function send(method: string, body: object) {
-  const response = await fetch("/api/anmeldung", {
+/** Portraits are cut square and small in the browser before they are sent. */
+const FACE = 360;
+async function shrink(file: File): Promise<string> {
+  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  const side = Math.min(bitmap.width, bitmap.height);
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = FACE;
+  canvas
+    .getContext("2d")!
+    // Faces sit in the upper part of most portraits.
+    .drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) * 0.3, side, side, 0, 0, FACE, FACE);
+  bitmap.close();
+  return canvas.toDataURL("image/jpeg", 0.82);
+}
+export const faceUrl = (id: string, version: string) =>
+  `/api/anmeldung/foto?id=${id}&v=${version}`;
+
+async function send(method: string, body: object, path = "/api/anmeldung") {
+  const response = await fetch(path, {
     method,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -119,6 +138,35 @@ export function GuestList({
     setError("Der Name wurde nicht gespeichert. Bitte versuche es erneut.");
   }
 
+  async function portrait(row: Guest, file: File | undefined) {
+    if (!file) return;
+    setError("");
+    try {
+      const response = await send("PUT", { id: row.id, image: await shrink(file) }, "/api/anmeldung/foto");
+      if (response.ok) {
+        const saved = (await response.json()) as { photo: string };
+        patch(row.id, { photo: saved.photo });
+        return;
+      }
+      if (response.status === 401) return;
+    } catch {}
+    setError("Das Foto wurde nicht gespeichert. Bitte ein JPG oder PNG versuchen.");
+  }
+
+  async function unportrait(row: Guest) {
+    if (!window.confirm(`Foto von ${row.name} entfernen?`)) return;
+    setError("");
+    try {
+      const response = await send("DELETE", { id: row.id }, "/api/anmeldung/foto");
+      if (response.ok) {
+        patch(row.id, { photo: null });
+        return;
+      }
+      if (response.status === 401) return;
+    } catch {}
+    setError("Das Foto wurde nicht entfernt. Bitte versuche es erneut.");
+  }
+
   async function remove(row: Guest) {
     if (!window.confirm(`Eintrag von ${row.name} endgültig löschen?`)) return;
     setError("");
@@ -157,6 +205,7 @@ export function GuestList({
             id: saved.id,
             email: null,
             attended: false,
+            photo: null,
             when: when.format(new Date(saved.created_at)),
           },
         ]);
@@ -293,6 +342,7 @@ export function GuestList({
             <thead>
               <tr>
                 <th>War da</th>
+                <th>Foto</th>
                 <th>Name</th>
                 <th>Status</th>
                 <th>E-Mail</th>
@@ -319,6 +369,40 @@ export function GuestList({
                       onChange={(event) => toggle(row.id, event.target.checked)}
                       aria-label={`${row.name} war da`}
                     />
+                  </td>
+                  <td>
+                    <span className="feier-face-cell">
+                      <label
+                        className="feier-face-pick"
+                        title={row.photo ? "Foto ersetzen" : "Foto hochladen"}
+                      >
+                        {row.photo ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={faceUrl(row.id, row.photo)} alt="" width={36} height={36} />
+                        ) : (
+                          <span aria-hidden>+</span>
+                        )}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          aria-label={`Foto von ${row.name} hochladen`}
+                          onChange={(event) => {
+                            portrait(row, event.target.files?.[0]);
+                            event.target.value = "";
+                          }}
+                        />
+                      </label>
+                      {row.photo && (
+                        <button
+                          type="button"
+                          className="feier-face-off"
+                          onClick={() => unportrait(row)}
+                          aria-label={`Foto von ${row.name} entfernen`}
+                        >
+                          ×
+                        </button>
+                      )}
+                    </span>
                   </td>
                   <td>
                     {editing === row.id ? (

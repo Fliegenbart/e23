@@ -14,6 +14,8 @@ export type Anmeldung = {
   attended: boolean;
   created_at: string;
   updated_at: string;
+  /** Changes whenever the portrait changes; empty without a portrait. */
+  photo?: string | null;
 };
 
 /**
@@ -36,6 +38,8 @@ function schema() {
   ready ??= (async () => {
     const sql = db();
     await sql`CREATE TABLE IF NOT EXISTS e23_feier_anmeldungen (id uuid PRIMARY KEY, name varchar(80) NOT NULL, email varchar(200) UNIQUE, guests integer NOT NULL CHECK(guests BETWEEN 1 AND 5), note varchar(500) NOT NULL DEFAULT '', lang text NOT NULL DEFAULT 'de', status text NOT NULL DEFAULT 'angemeldet' CONSTRAINT e23_feier_anmeldungen_status_check CHECK(status IN ('angemeldet','sicher','vielleicht','abgesagt')), attended boolean NOT NULL DEFAULT false, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now())`;
+    // Portraits live in their own table, so reading the list stays small.
+    await sql`CREATE TABLE IF NOT EXISTS e23_feier_fotos (guest uuid PRIMARY KEY REFERENCES e23_feier_anmeldungen(id) ON DELETE CASCADE, mime text NOT NULL CHECK(mime IN ('image/jpeg','image/webp')), image text NOT NULL CHECK(length(image) <= 120000), updated_at timestamptz NOT NULL DEFAULT now())`;
     // Older tables: add the status, allow an entry without an e-mail address
     // and allow "abgesagt". Only widens; no entry is rewritten.
     const [state] = (await sql`SELECT (SELECT count(*)::int FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='e23_feier_anmeldungen' AND column_name='email' AND is_nullable='YES') AS email, (SELECT count(*)::int FROM pg_constraint WHERE conrelid='e23_feier_anmeldungen'::regclass AND conname='e23_feier_anmeldungen_status_check' AND pg_get_constraintdef(oid) LIKE '%abgesagt%') AS status`) as {
@@ -101,7 +105,7 @@ export async function setAnswer(id: string, answer: Answer): Promise<Status | nu
 export async function listAnmeldungen(): Promise<Anmeldung[]> {
   await schema();
   const sql = db();
-  return (await sql`SELECT * FROM e23_feier_anmeldungen ORDER BY created_at`) as Anmeldung[];
+  return (await sql`SELECT a.*, (SELECT floor(extract(epoch FROM f.updated_at) * 1000)::bigint::text FROM e23_feier_fotos f WHERE f.guest=a.id) AS photo FROM e23_feier_anmeldungen a ORDER BY a.created_at`) as Anmeldung[];
 }
 
 /** Correct a guest's name, e.g. when someone signed up with a first name only. */
@@ -110,6 +114,30 @@ export async function setName(id: string, name: string) {
   const sql = db();
   const rows = await sql`UPDATE e23_feier_anmeldungen SET name=${name}, updated_at=now() WHERE id=${id} RETURNING id`;
   return rows.length > 0;
+}
+
+/**
+ * Store a guest's portrait (base64, already cut small in the browser).
+ * Returns the new version stamp, or null if the guest no longer exists.
+ */
+export async function setFoto(id: string, mime: "image/jpeg" | "image/webp", image: string) {
+  await schema();
+  const sql = db();
+  const rows = (await sql`INSERT INTO e23_feier_fotos (guest, mime, image) SELECT id, ${mime}, ${image} FROM e23_feier_anmeldungen WHERE id=${id} ON CONFLICT (guest) DO UPDATE SET mime=EXCLUDED.mime, image=EXCLUDED.image, updated_at=now() RETURNING floor(extract(epoch FROM updated_at) * 1000)::bigint::text AS photo`) as { photo: string }[];
+  return rows[0]?.photo ?? null;
+}
+
+export async function getFoto(id: string) {
+  await schema();
+  const sql = db();
+  const rows = (await sql`SELECT mime, image FROM e23_feier_fotos WHERE guest=${id}`) as { mime: string; image: string }[];
+  return rows[0] ?? null;
+}
+
+export async function deleteFoto(id: string) {
+  await schema();
+  const sql = db();
+  await sql`DELETE FROM e23_feier_fotos WHERE guest=${id}`;
 }
 
 /** Tick off who actually came. Returns false if the entry no longer exists. */

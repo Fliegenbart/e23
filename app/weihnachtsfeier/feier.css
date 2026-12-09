@@ -612,6 +612,50 @@
 .feier-name:focus-visible {
   border-bottom-color: var(--muted);
 }
+/* A guest's portrait in the list: click to upload or replace. */
+.feier-face-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.feier-face-pick {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  overflow: hidden;
+  border: 1px dashed var(--line);
+  border-radius: 50%;
+  color: var(--muted);
+  cursor: pointer;
+}
+.feier-face-pick:hover,
+.feier-face-pick:focus-within {
+  border-color: var(--orange);
+  color: var(--orange);
+}
+.feier-face-pick img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.feier-face-pick input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.feier-face-off {
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--muted);
+}
+.feier-face-off:hover {
+  color: var(--orange);
+}
 .feier-name-input {
   width: 100%;
   min-width: 140px;
