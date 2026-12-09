@@ -139,6 +139,9 @@ export default async function Page({
           <a className="header-link" href="/blog">
             Blog <Arrow diagonal />
           </a>
+          <a className="header-link" href="/wand">
+            Die Wand <Arrow diagonal />
+          </a>
           <a className="header-link" href="/weihnachtsfeier/anmeldungen">
             Weihnachtsfeier <Arrow diagonal />
           </a>

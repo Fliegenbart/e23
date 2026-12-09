@@ -8,6 +8,7 @@ const links = () => [
   { href: "/projekte", label: "Projekte & Ideen" },
   { href: "/zeitstrahl", label: "Zeitstrahl" },
   { href: "/blog", label: "Blog" },
+  { href: "/wand", label: "Die Wand" },
   { href: "/weihnachtsfeier/anmeldungen", label: "Weihnachtsfeier" },
   // Only while the internal demo is configured for this build.
   ...(getDemoConfig() ? [{ href: "/ki-demo", label: "KI-Demo" }] : []),
