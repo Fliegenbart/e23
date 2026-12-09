@@ -55,6 +55,10 @@ export function Links({ guests, initial }: { guests: Guest[]; initial: Link[] })
   const [popup, setPopup] = useState<
     { kind: "link" | "guest"; id: string; left: number; top: number } | null
   >(null);
+  /** The connection the spotlight is on while nobody is pointing at anything. */
+  const [auto, setAuto] = useState<string | null>(null);
+  const [running, setRunning] = useState(true);
+  const [hovering, setHovering] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
   const form = useRef<HTMLFormElement>(null);
 
@@ -68,6 +72,36 @@ export function Links({ guests, initial }: { guests: Guest[]; initial: Link[] })
   }, [popup]);
 
   const byId = useMemo(() => new Map(guests.map((guest) => [guest.id, guest])), [guests]);
+  // The spotlight moves from one open connection to the next. It rests while
+  // someone points at the picture, has a popup open or prefers less motion.
+  const resting = !running || hovering || popup !== null || active !== null;
+  useEffect(() => {
+    if (resting || links.length === 0) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const next = () =>
+      setAuto((current) => {
+        const open = links.filter((link) => !link.done);
+        const pool = open.length ? open : links;
+        const at = pool.findIndex((link) => link.id === current);
+        return pool[(at + 1) % pool.length].id;
+      });
+    // The first one comes sooner, after that each stays for the same time.
+    let timer = 0;
+    const first = window.setTimeout(
+      () => {
+        next();
+        timer = window.setInterval(next, 3800);
+      },
+      auto ? 3800 : 1800,
+    );
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(timer);
+    };
+    // The spotlight itself must not restart its own timer.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resting, links]);
+
   /**
    * Everyone on the picture: first the guests the connections name, in that
    * order, then the rest. Guests who declined only appear if they are linked.
@@ -211,7 +245,10 @@ export function Links({ guests, initial }: { guests: Guest[]; initial: Link[] })
   // Lines bow towards the middle: halfway between the straight line and the centre.
   const bend = (from: number, to: number, extent: number) =>
     ((from + to) / 2 + extent / 2) / 2;
-  const activeGuests = new Set(links.find((link) => link.id === active)?.guests);
+  /** What is highlighted: what someone points at, otherwise the spotlight. */
+  const lit = active ?? auto;
+  const litLink = links.find((link) => link.id === lit);
+  const activeGuests = new Set(litLink?.guests);
   const open = guests.filter((guest) => !picked.includes(guest.id));
 
   return (
@@ -219,12 +256,17 @@ export function Links({ guests, initial }: { guests: Guest[]; initial: Link[] })
       <p className="feier-list-lead">
         Wen ihr am Abend miteinander ins Gespräch bringen wollt. Jede Verknüpfung
         hat eine Begründung und einen Gastgeber, der vorstellt. Ein Klick auf
-        einen Gast oder eine Linie im Bild zeigt die Begründung. Abhaken, sobald
-        es passiert ist.
+        einen Gast oder eine Linie im Bild zeigt die Begründung. Die Liste
+        darunter lässt sich aufklappen; dort hakt ihr ab, sobald es passiert ist.
       </p>
 
       {nodes.length > 0 && (
-        <div className="feier-links-stage" ref={stage}>
+        <div
+          className="feier-links-stage"
+          ref={stage}
+          onPointerEnter={() => setHovering(true)}
+          onPointerLeave={() => setHovering(false)}
+        >
           <svg
             className="feier-links-map"
             viewBox={`0 0 ${size.w} ${size.h}`}
@@ -255,10 +297,22 @@ export function Links({ guests, initial }: { guests: Guest[]; initial: Link[] })
                         d={d}
                         fill="none"
                         stroke={colour(index)}
-                        strokeWidth={active === link.id ? 3.5 : 1.8}
-                        strokeDasharray={link.done ? "5 6" : undefined}
-                        opacity={active && active !== link.id ? 0.12 : 0.8}
+                        strokeWidth={lit === link.id ? 3.5 : 1.8}
+                        opacity={lit && lit !== link.id ? 0.12 : 0.8}
+                        // Open connections draw themselves in, one after the other.
+                        {...(link.done
+                          ? { strokeDasharray: "5 6" }
+                          : {
+                              pathLength: 1,
+                              className: "feier-links-stroke",
+                              style: { "--d": `${0.5 + index * 0.14}s` } as React.CSSProperties,
+                            })}
                       />
+                      {lit === link.id && (
+                        <circle r={4.5} fill={colour(index)} className="feier-links-pulse">
+                          <animateMotion dur="2.2s" repeatCount="indefinite" path={d} />
+                        </circle>
+                      )}
                       {/* A wide invisible line, so the thin one is easy to hit. */}
                       <path d={d} fill="none" stroke="transparent" strokeWidth={16} />
                     </g>
@@ -271,13 +325,15 @@ export function Links({ guests, initial }: { guests: Guest[]; initial: Link[] })
               const { angle, x, y } = spot(id);
               const left = Math.cos(angle) < 0;
               const degrees = (angle * 180) / Math.PI + (left ? 180 : 0);
-              const faded = active !== null && !activeGuests.has(id);
+              const faded = lit !== null && !activeGuests.has(id);
+              const shining = lit !== null && activeGuests.has(id);
               const open = (target: Element) => show("guest", id, target);
               return (
                 <g
                   key={id}
-                  className={`feier-links-guest${linked.has(id) ? "" : " is-loose"}`}
+                  className={`feier-links-guest${linked.has(id) ? "" : " is-loose"}${shining ? " is-lit" : ""}`}
                   opacity={faded ? 0.3 : 1}
+                  style={{ "--d": `${(nodes.indexOf(id) * 0.018).toFixed(3)}s` } as React.CSSProperties}
                   role="button"
                   tabIndex={0}
                   aria-label={`${guest.name}: Begründungen anzeigen`}
@@ -293,6 +349,7 @@ export function Links({ guests, initial }: { guests: Guest[]; initial: Link[] })
                     open(event.currentTarget.querySelector("circle")!);
                   }}
                 >
+                  {shining && <circle cx={x} cy={y} r={6} className="feier-links-halo" />}
                   <circle cx={x} cy={y} r={6} className={`feier-links-dot is-${guest.status}`} />
                   <text
                     x={x + Math.cos(angle) * 14}
@@ -308,6 +365,32 @@ export function Links({ guests, initial }: { guests: Guest[]; initial: Link[] })
               );
             })}
           </svg>
+
+          {litLink && !popup && (
+            <div className="feier-links-center" key={litLink.id} aria-hidden="true">
+              <strong>
+                {litLink.guests
+                  .filter((id) => byId.has(id))
+                  .map((id) => byId.get(id)!.name)
+                  .join(" · ")}
+              </strong>
+              {litLink.reason && <p>{litLink.reason}</p>}
+              {litLink.host && <small>Stellt vor: {litLink.host}</small>}
+            </div>
+          )}
+          {links.length > 1 && (
+            <button
+              type="button"
+              className="feier-links-play"
+              aria-pressed={running}
+              onClick={() => {
+                setRunning(!running);
+                if (running) setAuto(null);
+              }}
+            >
+              {running ? "Spotlight anhalten" : "Spotlight starten"}
+            </button>
+          )}
 
           {popup && (
             <div
@@ -400,7 +483,11 @@ export function Links({ guests, initial }: { guests: Guest[]; initial: Link[] })
       {links.length === 0 ? (
         <p>Noch keine Verknüpfungen. Legt unten die erste an oder importiert Vorschläge.</p>
       ) : (
-        <ol className="feier-links-list">
+        <details className="feier-links-all">
+          <summary>
+            Alle Verknüpfungen <span>{links.length}</span>
+          </summary>
+          <ol className="feier-links-list">
           {links.map((link, index) => (
             <li
               key={link.id}
@@ -438,7 +525,8 @@ export function Links({ guests, initial }: { guests: Guest[]; initial: Link[] })
               </button>
             </li>
           ))}
-        </ol>
+          </ol>
+        </details>
       )}
 
       <form className="feier-add" onSubmit={add} ref={form}>
