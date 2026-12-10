@@ -13,9 +13,13 @@ export const dynamic = "force-dynamic";
 const link = z.object({
   guests: z.array(z.uuid()).min(2).max(8),
   reason: z.string().trim().max(300),
+  question: z.string().trim().max(200).default(""),
   host: z.string().trim().max(80),
 });
-/** One connection from the form, or several at once from the import. */
+/**
+ * One connection from the form, or several at once from the import. Guests
+ * that are connected already get their connection updated.
+ */
 const input = z.object({ items: z.array(link).min(1).max(30) });
 
 /** Internal: connect guests who should talk to each other. Needs the site session. */

@@ -51,9 +51,11 @@ export function Tabs({ guests, links }: { guests: Guest[]; links: Link[] | null 
           <KreisScreen
             embedded
             initial={{
-              guests: current
-                .filter((guest) => guest.status !== "abgesagt")
-                .map((guest) => ({ id: guest.id, name: guest.name, photo: guest.photo })),
+              guests: current.map((guest) => ({
+                id: guest.id,
+                name: guest.name,
+                photo: guest.photo,
+              })),
               // The latest connections are fetched as soon as the tab opens.
               links: [],
             }}

@@ -264,6 +264,7 @@ export function KreisScreen({
                   <strong key={id}>{byId.get(id)?.name}</strong>
                 ))}
                 {litLink.reason && <p>{litLink.reason}</p>}
+            {litLink.question && <q>{litLink.question}</q>}
               </>
             ) : (
               <>

@@ -163,6 +163,8 @@ export type Verknuepfung = {
   guests: string[];
   /** What they could talk about. */
   reason: string;
+  /** A question to get them talking. */
+  question: string;
   /** Which host introduces them. */
   host: string;
   /** Ticked on the evening once they have been introduced. */
@@ -178,6 +180,11 @@ function linkSchema() {
       () =>
         db()`CREATE TABLE IF NOT EXISTS e23_feier_verknuepfungen (id uuid PRIMARY KEY, guests uuid[] NOT NULL CHECK(cardinality(guests) BETWEEN 2 AND 8), reason varchar(300) NOT NULL DEFAULT '', host varchar(80) NOT NULL DEFAULT '', done boolean NOT NULL DEFAULT false, created_at timestamptz NOT NULL DEFAULT now())`,
     )
+    // Older tables have no icebreaker question yet.
+    .then(
+      () =>
+        db()`ALTER TABLE e23_feier_verknuepfungen ADD COLUMN IF NOT EXISTS question varchar(200) NOT NULL DEFAULT ''`,
+    )
     .catch((error) => {
       linksReady = null;
       throw error;
@@ -189,21 +196,26 @@ function linkSchema() {
 export async function listVerknuepfungen(): Promise<Verknuepfung[]> {
   await linkSchema();
   const sql = db();
-  return (await sql`SELECT v.id, COALESCE((SELECT json_agg(g.id ORDER BY u.pos) FROM unnest(v.guests) WITH ORDINALITY AS u(id, pos) JOIN e23_feier_anmeldungen g ON g.id=u.id), '[]'::json) AS guests, v.reason, v.host, v.done, v.created_at FROM e23_feier_verknuepfungen v ORDER BY v.created_at, v.id`) as Verknuepfung[];
+  return (await sql`SELECT v.id, COALESCE((SELECT json_agg(g.id ORDER BY u.pos) FROM unnest(v.guests) WITH ORDINALITY AS u(id, pos) JOIN e23_feier_anmeldungen g ON g.id=u.id), '[]'::json) AS guests, v.reason, v.question, v.host, v.done, v.created_at FROM e23_feier_verknuepfungen v ORDER BY v.created_at, v.id`) as Verknuepfung[];
 }
 
 /**
  * Connect two to eight guests. Unknown ids are ignored; returns null when
- * fewer than two real guests remain or the table is full.
+ * fewer than two real guests remain or the table is full. If exactly these
+ * guests are connected already, that connection is updated instead: fields
+ * that are given replace the old ones, empty ones keep what was there.
  */
 export async function addVerknuepfung(input: {
   guests: string[];
   reason: string;
+  question: string;
   host: string;
 }): Promise<Verknuepfung | null> {
   await linkSchema();
   const sql = db();
-  const rows = (await sql`WITH wanted AS (SELECT DISTINCT ON (g.id) g.id, w.pos FROM jsonb_array_elements_text(${JSON.stringify(input.guests)}::jsonb) WITH ORDINALITY AS w(id, pos) JOIN e23_feier_anmeldungen g ON g.id=w.id::uuid ORDER BY g.id, w.pos), ids AS (SELECT array_agg(id ORDER BY pos) AS guests FROM wanted) INSERT INTO e23_feier_verknuepfungen (id, guests, reason, host) SELECT ${randomUUID()}, ids.guests, ${input.reason}, ${input.host} FROM ids WHERE cardinality(ids.guests) BETWEEN 2 AND 8 AND (SELECT count(*) FROM e23_feier_verknuepfungen) < ${LINK_LIMIT} RETURNING id, to_json(guests) AS guests, reason, host, done, created_at`) as Verknuepfung[];
+  const updated = (await sql`WITH wanted AS (SELECT DISTINCT g.id FROM jsonb_array_elements_text(${JSON.stringify(input.guests)}::jsonb) AS w(id) JOIN e23_feier_anmeldungen g ON g.id=w.id::uuid), ids AS (SELECT array_agg(id ORDER BY id) AS sorted FROM wanted) UPDATE e23_feier_verknuepfungen v SET reason=CASE WHEN ${input.reason}='' THEN v.reason ELSE ${input.reason} END, question=CASE WHEN ${input.question}='' THEN v.question ELSE ${input.question} END, host=CASE WHEN ${input.host}='' THEN v.host ELSE ${input.host} END FROM ids WHERE v.id=(SELECT o.id FROM e23_feier_verknuepfungen o WHERE (SELECT array_agg(x ORDER BY x) FROM unnest(o.guests) AS x)=ids.sorted ORDER BY o.created_at, o.id LIMIT 1) RETURNING v.id, to_json(v.guests) AS guests, v.reason, v.question, v.host, v.done, v.created_at`) as Verknuepfung[];
+  if (updated[0]) return updated[0];
+  const rows = (await sql`WITH wanted AS (SELECT DISTINCT ON (g.id) g.id, w.pos FROM jsonb_array_elements_text(${JSON.stringify(input.guests)}::jsonb) WITH ORDINALITY AS w(id, pos) JOIN e23_feier_anmeldungen g ON g.id=w.id::uuid ORDER BY g.id, w.pos), ids AS (SELECT array_agg(id ORDER BY pos) AS guests FROM wanted) INSERT INTO e23_feier_verknuepfungen (id, guests, reason, question, host) SELECT ${randomUUID()}, ids.guests, ${input.reason}, ${input.question}, ${input.host} FROM ids WHERE cardinality(ids.guests) BETWEEN 2 AND 8 AND (SELECT count(*) FROM e23_feier_verknuepfungen) < ${LINK_LIMIT} RETURNING id, to_json(guests) AS guests, reason, question, host, done, created_at`) as Verknuepfung[];
   return rows[0] ?? null;
 }
 

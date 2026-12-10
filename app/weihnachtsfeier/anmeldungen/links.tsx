@@ -6,9 +6,12 @@ export type Link = {
   id: string;
   guests: string[];
   reason: string;
+  /** A question to get them talking; shown on the big screen. */
+  question: string;
   host: string;
   done: boolean;
 };
+type Draft = { guests: string[]; reason: string; question: string; host: string };
 
 const login = "/?next=weihnachtsfeier/anmeldungen";
 const hosts = ["David", "Daniel", "Stefan"];
@@ -55,6 +58,7 @@ export function Links({
   const [active, setActive] = useState<string | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [reason, setReason] = useState("");
+  const [question, setQuestion] = useState("");
   const [host, setHost] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -113,13 +117,13 @@ export function Links({
 
   /**
    * Everyone on the picture: first the guests the connections name, in that
-   * order, then the rest. Guests who declined only appear if they are linked.
+   * order, then the rest, including guests who declined.
    */
   const nodes = useMemo(() => {
     const seen = new Set<string>();
     for (const link of links)
       for (const id of link.guests) if (byId.has(id)) seen.add(id);
-    for (const guest of guests) if (guest.status !== "abgesagt") seen.add(guest.id);
+    for (const guest of guests) seen.add(guest.id);
     return [...seen];
   }, [links, guests, byId]);
   const linked = useMemo(
@@ -134,11 +138,20 @@ export function Links({
     setActive(kind === "link" ? id : null);
   }
 
-  async function create(items: { guests: string[]; reason: string; host: string }[]) {
+  async function create(items: Draft[]) {
     const response = await send("POST", { items });
     if (!response.ok) return null;
     const result = (await response.json()) as { saved: Link[] };
-    setLinks((list) => [...list, ...result.saved]);
+    // Guests that were connected already come back updated, under their old id.
+    setLinks((list) => {
+      const next = [...list];
+      for (const row of result.saved) {
+        const at = next.findIndex((entry) => entry.id === row.id);
+        if (at >= 0) next[at] = row;
+        else next.push(row);
+      }
+      return next;
+    });
     return result.saved.length;
   }
 
@@ -151,9 +164,10 @@ export function Links({
     setBusy(true);
     setError("");
     try {
-      if ((await create([{ guests: picked, reason: reason.trim(), host }])) !== null) {
+      if ((await create([{ guests: picked, reason: reason.trim(), question: question.trim(), host }])) !== null) {
         setPicked([]);
         setReason("");
+        setQuestion("");
         setHost("");
         setBusy(false);
         return;
@@ -163,13 +177,13 @@ export function Links({
     setError("Die Verknüpfung wurde nicht gespeichert. Bitte versuche es erneut.");
   }
 
-  /** Lines like "Anna Beispiel, Ben Muster | Worum es geht | Daniel". */
+  /** Lines like "Anna Beispiel, Ben Muster | Worum es geht | Daniel | Frage?". */
   async function importLines() {
     const lines = paste.split("\n").map((line) => line.trim()).filter(Boolean);
-    const items: { guests: string[]; reason: string; host: string }[] = [];
+    const items: Draft[] = [];
     const problems: string[] = [];
     for (const line of lines) {
-      const [names = "", why = "", who = ""] = line.split("|").map((part) => part.trim());
+      const [names = "", why = "", who = "", ask = ""] = line.split("|").map((part) => part.trim());
       const found: string[] = [];
       const missing: string[] = [];
       for (const name of names.split(",").map((part) => part.trim()).filter(Boolean)) {
@@ -180,7 +194,12 @@ export function Links({
       }
       if (missing.length) problems.push(`Nicht gefunden: ${missing.join(", ")}`);
       if (found.length >= 2)
-        items.push({ guests: found.slice(0, 8), reason: why.slice(0, 300), host: who.slice(0, 80) });
+        items.push({
+          guests: found.slice(0, 8),
+          reason: why.slice(0, 300),
+          question: ask.slice(0, 200),
+          host: who.slice(0, 80),
+        });
       else problems.push(`Übersprungen (weniger als zwei Gäste erkannt): ${names}`);
     }
     if (!items.length) {
@@ -193,7 +212,7 @@ export function Links({
       const saved = await create(items.slice(0, 30));
       if (saved !== null) {
         setReport(
-          [`${saved} ${saved === 1 ? "Verknüpfung" : "Verknüpfungen"} importiert.`, ...problems].join(" · "),
+          [`${saved} ${saved === 1 ? "Verknüpfung" : "Verknüpfungen"} importiert oder aktualisiert.`, ...problems].join(" · "),
         );
         setPaste("");
         setBusy(false);
@@ -436,6 +455,7 @@ export function Links({
                   .join(" · ")}
               </strong>
               {litLink.reason && <p>{litLink.reason}</p>}
+              {litLink.question && <p><em>„{litLink.question}“</em></p>}
               {litLink.host && <small>Stellt vor: {litLink.host}</small>}
             </div>
           )}
@@ -490,6 +510,7 @@ export function Links({
                             .join(" · ")}
                         </strong>
                         <p>{link.reason || "Noch keine Begründung eingetragen."}</p>
+                        {link.question && <p><em>„{link.question}“</em></p>}
                         {link.host && <small>Stellt vor: {link.host}</small>}
                         {link.done && <small>Schon vorgestellt.</small>}
                       </>
@@ -585,6 +606,11 @@ export function Links({
                     })}
                 </p>
                 {link.reason && <p className="feier-links-reason">{link.reason}</p>}
+                {link.question && (
+                  <p className="feier-links-reason">
+                    <em>„{link.question}“</em>
+                  </p>
+                )}
                 {link.host && <p className="feier-links-host">Stellt vor: {link.host}</p>}
               </div>
               <button type="button" className="feier-delete" onClick={() => remove(link)}>
@@ -624,6 +650,15 @@ export function Links({
             onChange={(event) => setReason(event.target.value)}
           />
         </label>
+        <label className="feier-add-note">
+          <span>Icebreaker-Frage (optional)</span>
+          <input
+            maxLength={200}
+            placeholder="Eine Frage, die beide ins Gespräch bringt"
+            value={question}
+            onChange={(event) => setQuestion(event.target.value)}
+          />
+        </label>
         <label>
           <span>Stellt vor</span>
           <select value={host} onChange={(event) => setHost(event.target.value)}>
@@ -657,8 +692,13 @@ export function Links({
         <summary>Vorschläge importieren</summary>
         <p>
           Eine Verknüpfung je Zeile: Namen mit Komma getrennt, dann Aufhänger,
-          dann wer vorstellt – getrennt mit senkrechtem Strich. Beispiel:{" "}
-          <code>Anna Beispiel, Ben Muster | Beide bauen Lernplattformen | Daniel</code>
+          dann wer vorstellt, dann die Icebreaker-Frage – getrennt mit
+          senkrechtem Strich. Sind genau diese Gäste schon verknüpft, wird die
+          bestehende Verknüpfung ergänzt statt doppelt angelegt. Beispiel:{" "}
+          <code>
+            Anna Beispiel, Ben Muster | Beide bauen Lernplattformen | Daniel | Was
+            hat euch zuletzt überrascht?
+          </code>
         </p>
         <textarea
           rows={6}
