@@ -13,6 +13,7 @@ import {
   hintKinds,
   maxLength,
   type AgentState,
+  type Feed,
   type Hint,
   type Link,
   type Note,
@@ -25,6 +26,7 @@ type Sheet =
   | { mode: "read"; note: Note; body: string | null }
   | { mode: "write"; note?: Note; body: string; x: number; y: number }
   | { mode: "hints" }
+  | { mode: "feeds" }
   | { mode: "help" };
 const kindLabel = Object.fromEntries(hintKinds.map((k) => [k.id, k.label]));
 const uploadTypes = ".pdf,.docx,.txt,.md,.markdown,.text";
@@ -34,6 +36,34 @@ const MIN = 0.03;
 const MAX = 2.5;
 const clamp = (k: number) => Math.min(MAX, Math.max(MIN, k));
 const title = (body: string) => body.split("\n", 1)[0].slice(0, 60);
+
+/** Pens on the wall: everyone writes in their own ink. */
+const inks = ["#1d1c19", "#1f3a5f", "#7a2e1d", "#2f4a36", "#4a3566", "#5a4a1c"];
+function hash(text: string) {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+/**
+ * How a text is written on the wall. A short line is scrawled big and a little
+ * crooked, a paragraph smaller, an essay or a news item set straight with a headline.
+ */
+function look(n: Note) {
+  const news = n.tags.includes("news");
+  const lines = n.body.split("\n");
+  const headed =
+    news || n.long || (lines.length > 2 && lines[1] === "" && lines[0].length <= 90);
+  const size = headed ? "essay" : n.body.length <= 90 ? "shout" : n.body.length <= 260 ? "say" : "plain";
+  const h = hash(n.id);
+  return {
+    news,
+    headed,
+    size,
+    width: size === "shout" ? 460 : size === "say" ? 400 : size === "essay" ? 360 : WIDTH,
+    turn: headed ? 0 : (((h % 1000) / 1000) * 2 - 1) * (size === "plain" ? 0.7 : 2.2),
+    ink: news ? "#55524a" : inks[n.author ? hash(n.author.toLowerCase()) % inks.length : 0],
+  };
+}
 
 async function api(url: string, options?: RequestInit) {
   const response = await fetch(url, { ...options, cache: "no-store" });
@@ -68,9 +98,20 @@ function Words({
     line.split(/(\*\*[^*\n]+\*\*)/).map((bold, j) => {
       const strong = bold.startsWith("**") && bold.endsWith("**") && bold.length > 4;
       const parts = (strong ? bold.slice(2, -2) : bold)
-        .split(/(?<![\p{L}\p{N}_#])(#[\p{L}\p{N}_-]{2,40})/u)
+        .split(/(?<![\p{L}\p{N}_#])(#[\p{L}\p{N}_-]{2,40}|https:\/\/[^\s<>"]+[^\s<>".,;:!?)\]])/u)
         .map((part, i) =>
-          i % 2 ? (
+          i % 2 && part.startsWith("https://") ? (
+            <a
+              key={i}
+              href={part}
+              target="_blank"
+              rel="noopener noreferrer"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
+            >
+              {part.replace(/^https:\/\/(www\.)?/, "").slice(0, 60)}
+            </a>
+          ) : i % 2 ? (
             <button
               key={i}
               type="button"
@@ -120,6 +161,8 @@ export function Wall() {
   const [links, setLinks] = useState<Link[]>([]);
   const [hints, setHints] = useState<Hint[]>([]);
   const [agent, setAgent] = useState<AgentState | null>(null);
+  const [feeds, setFeeds] = useState<Feed[]>([]);
+  const [hover, setHover] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
   const [view, setView] = useState<View>({ x: 0, y: 0, k: 1 });
@@ -153,6 +196,7 @@ export function Wall() {
       setLinks(data.links ?? []);
       setHints(data.hints ?? []);
       setAgent(data.agent ?? null);
+      setFeeds(data.feeds ?? []);
       setError("");
       return data.notes;
     } catch (e) {
@@ -491,6 +535,25 @@ export function Wall() {
     }
   }
 
+  async function feedAction(data: Record<string, unknown>, done?: string) {
+    if (busy) return false;
+    setBusy(true);
+    setError("");
+    if (data.action === "pull") setNotice("Die Feeds werden abgerufen …");
+    try {
+      const result = await post(data, "/api/wand/feeds");
+      await load();
+      setNotice(result.note ?? done ?? "");
+      return true;
+    } catch (e) {
+      setNotice("");
+      setError((e as Error).message);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const byId = useMemo(() => new Map(notes.map((n) => [n.id, n])), [notes]);
   const tags = useMemo(() => {
     const count = new Map<string, number>();
@@ -520,6 +583,16 @@ export function Wall() {
     <div
       ref={root}
       className={`wand ${level}${dragging ? " is-dragging" : ""}`}
+      style={(() => {
+        // A dot grid that moves with the surface, so its endlessness is visible.
+        let step = 48 * view.k;
+        while (step < 22) step *= 4;
+        return {
+          ["--gs" as string]: `${step}px`,
+          ["--gx" as string]: `${view.x}px`,
+          ["--gy" as string]: `${view.y}px`,
+        };
+      })()}
       onPointerDown={down}
       onPointerMove={move}
       onPointerUp={up}
@@ -552,59 +625,82 @@ export function Wall() {
           {lines.map((l) => {
             const a = byId.get(l.a)!;
             const b = byId.get(l.b)!;
+            const [x1, y1, x2, y2] = [a.x - 10, a.y + 14, b.x - 10, b.y + 14];
+            // A slight bow, like a line drawn by hand.
+            const bend = 0.12 * (hash(l.a + l.b) % 2 ? 1 : -1);
+            const cx = (x1 + x2) / 2 - (y2 - y1) * bend;
+            const cy = (y1 + y2) / 2 + (x2 - x1) * bend;
             return (
-              <line
+              <path
                 key={l.a + l.b}
-                x1={a.x - 8}
-                y1={a.y + 12}
-                x2={b.x - 8}
-                y2={b.y + 12}
+                d={`M${x1} ${y1} Q${cx} ${cy} ${x2} ${y2}`}
                 className={
-                  filtering && !(matches(a) && matches(b)) ? "is-dim" : undefined
+                  hover && (l.a === hover || l.b === hover)
+                    ? "is-hot"
+                    : filtering && !(matches(a) && matches(b))
+                      ? "is-dim"
+                      : undefined
                 }
               />
             );
           })}
         </svg>
-        {visible.map((n) => (
-          <article
-            key={n.id}
-            data-note={n.id}
-            className={`wand-note${filtering && !matches(n) ? " is-dim" : ""}${n.id === dragging ? " is-held" : ""}`}
-            style={{ left: n.x, top: n.y, width: WIDTH }}
-            title={level === "texts" ? undefined : title(n.body)}
-          >
-            {level === "texts" ? (
-              <>
-                <p>
-                  <Words text={n.body} pick={setTag} />
-                  {n.long && <span className="wand-more"> … weiterlesen</span>}
-                </p>
-                <footer>
-                  {n.author || "ohne Namen"} · {n.created}
-                  {n.source && ` · aus ${n.source}`}
-                </footer>
-              </>
-            ) : level === "titles" ? (
-              <p>{title(n.body)}</p>
-            ) : (
-              <i />
-            )}
-          </article>
-        ))}
+        {visible.map((n) => {
+          const style = look(n);
+          const head = style.headed ? n.body.split("\n", 1)[0] : "";
+          const rest = style.headed ? n.body.slice(head.length).replace(/^\n+/, "") : n.body;
+          return (
+            <article
+              key={n.id}
+              data-note={n.id}
+              className={`wand-note is-${style.size}${style.news ? " is-news" : ""}${filtering && !matches(n) ? " is-dim" : ""}${n.id === dragging ? " is-held" : ""}`}
+              style={{
+                left: n.x,
+                top: n.y,
+                width: style.width,
+                ["--turn" as string]: `${style.turn}deg`,
+                ["--ink" as string]: style.ink,
+              }}
+              title={level === "texts" ? undefined : title(n.body)}
+              onPointerEnter={() => setHover(n.id)}
+              onPointerLeave={() => setHover((h) => (h === n.id ? null : h))}
+            >
+              {level === "texts" ? (
+                <>
+                  {style.news && <span className="wand-label">Aus dem Netz</span>}
+                  {head && <h3>{head}</h3>}
+                  <p>
+                    <Words text={rest} pick={setTag} />
+                    {n.long && <span className="wand-more"> … weiterlesen</span>}
+                  </p>
+                  <footer>
+                    {n.author || "ohne Namen"} · {n.created}
+                    {n.source && ` · aus ${n.source}`}
+                  </footer>
+                </>
+              ) : level === "titles" ? (
+                <p>{title(n.body)}</p>
+              ) : (
+                <i />
+              )}
+            </article>
+          );
+        })}
       </div>
 
       <header className="wand-bar wand-top">
-        <a href="/">E23</a>
+        <a className="wand-home" href="/" aria-label="E23 – zum Manifest">
+          E23
+        </a>
         <strong>Die Wand</strong>
         <span>
           {notes.length} {notes.length === 1 ? "Text" : "Texte"}
         </span>
-        <button type="button" onClick={() => write()}>
+        <button type="button" className="wand-main" onClick={() => write()}>
           + schreiben
         </button>
         <button type="button" disabled={busy} onClick={() => fileInput.current?.click()}>
-          Dokument hochladen
+          hochladen
         </button>
         <input
           ref={fileInput}
@@ -618,7 +714,10 @@ export function Wall() {
           }}
         />
         <button type="button" onClick={() => setSheet({ mode: "hints" })}>
-          Hinweise der KI{hints.length ? ` (${hints.length})` : ""}
+          KI{hints.length ? ` · ${hints.length}` : ""}
+        </button>
+        <button type="button" onClick={() => setSheet({ mode: "feeds" })}>
+          Feeds
         </button>
         <button type="button" onClick={() => setSheet({ mode: "help" })}>
           wie das hier funktioniert
@@ -724,6 +823,7 @@ export function Wall() {
               read: "Text lesen",
               write: "Text schreiben",
               hints: "Hinweise der KI",
+              feeds: "Feeds",
               help: "Wie die Wand funktioniert",
             }[sheet.mode]
           }
@@ -733,12 +833,17 @@ export function Wall() {
         >
           {sheet.mode === "read" ? (
             <div className="wand-page">
+              {look(sheet.note).headed && <h1>{sheet.note.body.split("\n", 1)[0]}</h1>}
               <div className="wand-text">
                 {sheet.body === null ? (
                   "…"
                 ) : (
                   <Words
-                    text={sheet.body}
+                    text={
+                      look(sheet.note).headed
+                        ? sheet.body.slice(sheet.body.indexOf("\n") + 1).replace(/^\n+/, "")
+                        : sheet.body
+                    }
                     pick={(t) => {
                       setTag(t);
                       close();
@@ -902,6 +1007,75 @@ export function Wall() {
                 </article>
               ))}
             </div>
+          ) : sheet.mode === "feeds" ? (
+            <div className="wand-page">
+              <h1>Aus dem Netz</h1>
+              <p className="wand-text">
+                Die Wand holt sich einmal am Tag neue Artikel aus diesen Feeds und
+                hängt sie mit Titel, Anriss und Link auf. Die KI liest sie mit.
+              </p>
+              <p className="wand-actions">
+                <button
+                  type="button"
+                  disabled={busy || !feeds.length}
+                  onClick={() => void feedAction({ action: "pull" })}
+                >
+                  {busy ? "wird abgerufen …" : "jetzt abrufen"}
+                </button>
+                <button type="button" onClick={close}>
+                  schließen
+                </button>
+              </p>
+              {feeds.map((f) => (
+                <article className="wand-advice" key={f.id}>
+                  <h2>{f.title || f.url}</h2>
+                  <p className="wand-meta">
+                    {f.url}
+                    <br />
+                    {f.lastChecked ? `Zuletzt abgerufen: ${f.lastChecked}` : "Noch nicht abgerufen"}
+                    {f.lastError && ` · ${f.lastError}`}
+                  </p>
+                  <p className="wand-actions">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        window.confirm("Diesen Feed entfernen? Schon aufgehängte Artikel bleiben.") &&
+                        void feedAction({ action: "remove", id: f.id }, "Feed entfernt.")
+                      }
+                    >
+                      entfernen
+                    </button>
+                  </p>
+                </article>
+              ))}
+              <form
+                className="wand-advice"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const form = e.currentTarget;
+                  const url = String(new FormData(form).get("url") || "").trim();
+                  void feedAction({ action: "add", url }, "Feed hinzugefügt.").then(
+                    (ok) => ok && form.reset(),
+                  );
+                }}
+              >
+                <h2>Feed hinzufügen</h2>
+                <input
+                  name="url"
+                  type="url"
+                  required
+                  maxLength={300}
+                  placeholder="https://…/feed (RSS oder Atom)"
+                  aria-label="Adresse des Feeds"
+                />
+                <p className="wand-actions">
+                  <button type="submit" disabled={busy}>
+                    hinzufügen
+                  </button>
+                </p>
+              </form>
+            </div>
           ) : sheet.mode === "help" ? (
             <div className="wand-page">
               <h1>Eine digitale Klowand der Intelligenz</h1>
@@ -912,6 +1086,8 @@ export function Wall() {
 **Artikel einfügen.** Einen Text von woanders einfach hineinkopieren. Schreib dazu, woher er stammt.
 
 **Dokumente hochladen.** PDF, Word (.docx) oder Textdatei über „Dokument hochladen“ – oder die Datei auf die Wand ziehen. Die Wand liest den Text heraus und hängt ihn als eigenen Text auf. Die Datei selbst wird nicht gespeichert. Bilder und gescannte Seiten ohne Texterkennung kann sie nicht lesen.
+
+**Nachrichten von außen.** Unter „Feeds“ stehen RSS-Feeds, aus denen sich die Wand einmal am Tag neue Artikel holt. Sie hängen mit Titel, Anriss und Link an der Wand, markiert mit #news. Feeds kann jede und jeder hinzufügen oder entfernen.
 
 **Ordnen.** Texte lassen sich an eine andere Stelle ziehen; was zusammengehört, rückt zusammen. Mit #wort im Text gibst du ihm ein Thema. Rechts stehen alle Themen, oben die Suche über alle Texte.
 

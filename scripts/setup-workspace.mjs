@@ -17,6 +17,8 @@ await sql.transaction([
   sql`CREATE TABLE IF NOT EXISTS e23_wall_links (a uuid NOT NULL REFERENCES e23_wall(id) ON DELETE CASCADE, b uuid NOT NULL REFERENCES e23_wall(id) ON DELETE CASCADE, reason varchar(400) NOT NULL DEFAULT '', created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (a, b), CHECK (a < b))`,
   sql`CREATE TABLE IF NOT EXISTS e23_wall_hints (id uuid PRIMARY KEY, kind text NOT NULL CHECK(kind IN ('artikel','gedanke','produkt','service','grafik')), title varchar(200) NOT NULL, body text NOT NULL DEFAULT '', svg text NOT NULL DEFAULT '', sources uuid[] NOT NULL DEFAULT '{}', dismissed boolean NOT NULL DEFAULT false, created_at timestamptz NOT NULL DEFAULT now())`,
   sql`CREATE TABLE IF NOT EXISTS e23_wall_agent (id integer PRIMARY KEY CHECK (id = 1), running_until timestamptz, last_run timestamptz, last_note text NOT NULL DEFAULT '')`,
+  sql`CREATE TABLE IF NOT EXISTS e23_wall_feeds (id uuid PRIMARY KEY, url text NOT NULL UNIQUE, title varchar(120) NOT NULL DEFAULT '', lane double precision NOT NULL DEFAULT 0, last_checked timestamptz, last_error text NOT NULL DEFAULT '', created_at timestamptz NOT NULL DEFAULT now())`,
+  sql`CREATE TABLE IF NOT EXISTS e23_wall_feed_items (key text PRIMARY KEY, feed_id uuid NOT NULL REFERENCES e23_wall_feeds(id) ON DELETE CASCADE, note_id uuid, seen_at timestamptz NOT NULL DEFAULT now())`,
   sql`CREATE INDEX IF NOT EXISTS e23_tasks_item_idx ON e23_tasks(item_id)`,
   sql`CREATE INDEX IF NOT EXISTS e23_comments_item_idx ON e23_comments(item_id)`,
 ]);

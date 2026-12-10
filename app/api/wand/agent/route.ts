@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { authenticated } from "@/lib/auth";
 import { dismissHint, runAgent } from "@/lib/wall-agent";
+import { pullFeeds } from "@/lib/wall-feeds";
 
 export const dynamic = "force-dynamic";
 // Reading many long texts takes the model a while.
@@ -30,6 +31,10 @@ export async function GET(req: NextRequest) {
   const wanted = Buffer.from(`Bearer ${secret}`);
   if (!secret || given.length !== wanted.length || !timingSafeEqual(given, wanted))
     return json({ error: "Nicht erlaubt." }, 401);
+  // First fetch what is new outside, then let the AI read everything new.
+  await pullFeeds().catch((error) =>
+    console.error("wall feeds failed", error instanceof Error ? error.name : "unknown"),
+  );
   return run();
 }
 

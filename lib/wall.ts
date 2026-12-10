@@ -6,6 +6,7 @@ import { db } from "./workspace/db";
 import {
   maxLength,
   previewLength,
+  type Feed,
   type Hint,
   type Link,
   type Note,
@@ -98,6 +99,9 @@ export function ensureWall() {
     await sql`CREATE TABLE IF NOT EXISTS e23_wall_hints (id uuid PRIMARY KEY, kind text NOT NULL CHECK(kind IN ('artikel','gedanke','produkt','service','grafik')), title varchar(200) NOT NULL, body text NOT NULL DEFAULT '', svg text NOT NULL DEFAULT '', sources uuid[] NOT NULL DEFAULT '{}', dismissed boolean NOT NULL DEFAULT false, created_at timestamptz NOT NULL DEFAULT now())`;
     await sql`CREATE TABLE IF NOT EXISTS e23_wall_agent (id integer PRIMARY KEY CHECK (id = 1), running_until timestamptz, last_run timestamptz, last_note text NOT NULL DEFAULT '')`;
     await sql`INSERT INTO e23_wall_agent(id) VALUES(1) ON CONFLICT DO NOTHING`;
+    // Feeds the wall pulls articles from, and what it has already seen in them.
+    await sql`CREATE TABLE IF NOT EXISTS e23_wall_feeds (id uuid PRIMARY KEY, url text NOT NULL UNIQUE, title varchar(120) NOT NULL DEFAULT '', lane double precision NOT NULL DEFAULT 0, last_checked timestamptz, last_error text NOT NULL DEFAULT '', created_at timestamptz NOT NULL DEFAULT now())`;
+    await sql`CREATE TABLE IF NOT EXISTS e23_wall_feed_items (key text PRIMARY KEY, feed_id uuid NOT NULL REFERENCES e23_wall_feeds(id) ON DELETE CASCADE, note_id uuid, seen_at timestamptz NOT NULL DEFAULT now())`;
     await hangEssays();
   })().catch((error) => {
     ready = null;
@@ -125,11 +129,12 @@ export async function listNotes(): Promise<Note[]> {
 export async function readWall(): Promise<WallData> {
   const notes = await listNotes();
   const sql = db();
-  const [links, hints, state] = await sql.transaction(
+  const [links, hints, state, feeds] = await sql.transaction(
     [
       sql`SELECT a, b, reason FROM e23_wall_links`,
       sql`SELECT id, kind, title, body, svg, sources, to_char(created_at,'DD.MM.YYYY') AS created FROM e23_wall_hints WHERE NOT dismissed ORDER BY created_at DESC, id LIMIT 200`,
       sql`SELECT to_char(last_run AT TIME ZONE 'Europe/Berlin','DD.MM.YYYY HH24:MI') AS last_run, last_note, (SELECT count(*)::int FROM e23_wall WHERE scanned_version < version) AS pending FROM e23_wall_agent WHERE id = 1`,
+      sql`SELECT id, url, title, to_char(last_checked AT TIME ZONE 'Europe/Berlin','DD.MM.YYYY HH24:MI') AS "lastChecked", last_error AS "lastError" FROM e23_wall_feeds ORDER BY created_at, id`,
     ],
     { readOnly: true },
   );
@@ -140,6 +145,7 @@ export async function readWall(): Promise<WallData> {
     notes,
     links: links as Link[],
     hints: hints as Hint[],
+    feeds: feeds as Feed[],
     agent: {
       configured: !!process.env.ANTHROPIC_API_KEY,
       pending: row?.pending ?? 0,

@@ -48,10 +48,19 @@ export type AgentState = {
   lastRun: string | null;
   lastNote: string;
 };
+/** An RSS or Atom feed the wall pulls articles from. */
+export type Feed = {
+  id: string;
+  url: string;
+  title: string;
+  lastChecked: string | null;
+  lastError: string;
+};
 export type WallData = {
   notes: Note[];
   links: Link[];
   hints: Hint[];
+  feeds: Feed[];
   agent: AgentState;
 };
 /** How much of a text a list carries. */
