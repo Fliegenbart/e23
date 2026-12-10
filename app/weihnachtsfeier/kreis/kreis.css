@@ -265,6 +265,67 @@
     translate: -50% calc(-50% + 12px);
   }
 }
+/* Santa now and then, and a little snow. */
+.kreis-sleigh {
+  pointer-events: none;
+  filter: drop-shadow(0 0 6px #ffffff55);
+  animation: kreis-sleigh 5s ease-in-out both;
+}
+@keyframes kreis-sleigh {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  12%,
+  88% {
+    opacity: 1;
+  }
+}
+.kreis-antler,
+.kreis-leg {
+  fill: none;
+  stroke: #a8743f;
+  stroke-width: 1;
+  stroke-linecap: round;
+}
+.kreis-antler {
+  stroke: #d8c3a0;
+}
+.kreis-rein {
+  fill: none;
+  stroke: #ffcb52;
+  stroke-width: 0.6;
+}
+.kreis-runner {
+  fill: none;
+  stroke: #ffcb52;
+  stroke-width: 1.2;
+  stroke-linecap: round;
+}
+.kreis-nose {
+  filter: drop-shadow(0 0 2px #ff3b30);
+}
+.kreis-snow {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.kreis-snow i {
+  position: absolute;
+  top: -10px;
+  width: var(--s);
+  height: var(--s);
+  border-radius: 50%;
+  background: #fff;
+  opacity: 0.35;
+  animation: kreis-fall var(--t) linear infinite;
+}
+@keyframes kreis-fall {
+  to {
+    translate: var(--x) calc(100cqh + 20px);
+  }
+}
 /* A choice of questions, so nobody is stuck with one that does not fit. */
 .kreis-pick {
   margin-top: 2.4cqh;
@@ -391,7 +452,9 @@
     animation: none;
   }
   .kreis-halo,
-  .kreis-pulse {
+  .kreis-pulse,
+  .kreis-sleigh,
+  .kreis-snow {
     display: none;
   }
 }
