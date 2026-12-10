@@ -41,7 +41,10 @@ const post = (data: unknown) =>
     body: JSON.stringify(data),
   });
 
-/** Text with its #tags turned into buttons that filter the wall. */
+/**
+ * Text with the little Markdown the essays use: ## headings, > quotes,
+ * **emphasis**, and #tags turned into buttons that filter the wall.
+ */
 function Words({
   text,
   pick,
@@ -49,26 +52,53 @@ function Words({
   text: string;
   pick: (tag: string) => void;
 }) {
+  const inline = (line: string, key: number) =>
+    line.split(/(\*\*[^*\n]+\*\*)/).map((bold, j) => {
+      const strong = bold.startsWith("**") && bold.endsWith("**") && bold.length > 4;
+      const parts = (strong ? bold.slice(2, -2) : bold)
+        .split(/(?<![\p{L}\p{N}_#])(#[\p{L}\p{N}_-]{2,40})/u)
+        .map((part, i) =>
+          i % 2 ? (
+            <button
+              key={i}
+              type="button"
+              className="wand-tag"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                pick(part.slice(1).toLowerCase());
+              }}
+            >
+              {part}
+            </button>
+          ) : (
+            part
+          ),
+        );
+      return strong ? (
+        <strong key={`${key}-${j}`}>{parts}</strong>
+      ) : (
+        <span key={`${key}-${j}`}>{parts}</span>
+      );
+    });
   return (
     <>
-      {text.split(/(?<![\p{L}\p{N}_#])(#[\p{L}\p{N}_-]{2,40})/u).map((part, i) =>
-        i % 2 ? (
-          <button
-            key={i}
-            type="button"
-            className="wand-tag"
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={(e) => {
-              e.stopPropagation();
-              pick(part.slice(1).toLowerCase());
-            }}
-          >
-            {part}
-          </button>
-        ) : (
-          part
-        ),
-      )}
+      {text.split("\n").map((line, i) => {
+        const heading = line.match(/^#{2,3} (.*)$/);
+        const quote = line.match(/^> ?(.*)$/);
+        return (
+          <span key={i}>
+            {i > 0 && "\n"}
+            {heading ? (
+              <strong className="wand-heading">{inline(heading[1], i)}</strong>
+            ) : quote ? (
+              <em className="wand-quote">{inline(quote[1], i)}</em>
+            ) : (
+              inline(line, i)
+            )}
+          </span>
+        );
+      })}
     </>
   );
 }

@@ -45,22 +45,13 @@ The wall (`/wand`, API `/api/wand`, table `e23_wall`, created on first use) is a
 
 Provision an empty database once with `node scripts/setup-workspace.mjs`. The script creates tables/indexes without seeding content. For integration verification, run `TEST_BASE_URL=http://127.0.0.1:3010 node --test tests/*.test.mjs` against a running production build. The workspace test creates its own record and deletes only that UUID in a finally block. It checks auth, origin restrictions, validation, persistence, task progress, comments, stale-write conflicts and archive/restore.
 
-## Blog
+## Blog (jetzt auf der Wand)
 
-Interner Blog unter `/blog`, geschützt wie der Rest der Seite. Jeder Beitrag ist eine Markdown-Datei in `content/blog/<slug>.md`:
+Der Blog ist auf die Wand umgezogen (`/wand`). `/blog` und `/blog/<slug>` leiten dorthin weiter; alte Beitragslinks öffnen denselben Text an der Wand.
 
-```markdown
----
-title: Titel des Beitrags
-dek: Unterzeile, erscheint unter dem Titel und in der Übersicht
-date: 2026-09-30
----
+Die Markdown-Dateien in `content/blog/<slug>.md` (Front Matter `title`, `dek`, `date`) werden beim ersten Aufruf der Wand einmalig als Texte aufgehängt. Die Tabelle `e23_wall_seeds` merkt sich, was schon hängt. Danach ist die Wand die Quelle: Wer dort bearbeitet oder löscht, ändert nur die Wand, und eine spätere Änderung an der Datei kommt nicht mehr an. Eine neue Datei wird beim nächsten Aufruf nach dem Deployment aufgehängt.
 
-Absätze, `## Zwischenüberschriften`, `> Zitate` und **fett**.
-Ein Absatz, der komplett fett ist, wird als großer Kernsatz gesetzt.
-```
-
-Der Dateiname ergibt die URL (`/blog/<slug>`, nur Kleinbuchstaben, Ziffern und Bindestriche). Neue Beiträge erscheinen nach dem nächsten Deployment.
+Die Wand stellt `## Zwischenüberschriften`, `> Zitate` und `**fett**` dar; alles andere bleibt reiner Text.
 
 ## Weihnachtsfeier
 

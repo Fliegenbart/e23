@@ -71,6 +71,16 @@
   opacity: 0.6;
   cursor: grabbing;
 }
+.wand strong {
+  font-weight: bold;
+}
+.wand-quote {
+  font-style: italic;
+  color: #55524a;
+}
+.wand-page .wand-heading {
+  font-size: 1.15em;
+}
 .wand-more {
   color: #8a867b;
 }

@@ -1,9 +1,4 @@
 import { Arrow, Mark } from "../marks";
-import { SiteHeader } from "../site-header";
-
-export function BlogHeader() {
-  return <SiteHeader current="/blog" />;
-}
 
 export function BlogFooter() {
   return (

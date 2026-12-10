@@ -3,10 +3,11 @@ import type { NextConfig } from "next";
 const feierHost = [{ type: "host" as const, value: "e23-weihnachtsfeier.vercel.app" }];
 const config: NextConfig = {
   poweredByHeader: false,
-  // Blog posts are read from disk at request time.
+  // The essays in content/blog are read from disk when they are hung on the wall.
   outputFileTracingIncludes: {
-    "/blog": ["./content/blog/**/*"],
     "/blog/*": ["./content/blog/**/*"],
+    "/wand": ["./content/blog/**/*"],
+    "/api/wand": ["./content/blog/**/*"],
   },
   async rewrites() {
     return {
