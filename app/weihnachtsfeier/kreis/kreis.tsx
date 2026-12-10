@@ -23,7 +23,7 @@ const seat = (id: string) => {
 };
 const size = { w: 1100, h: 1100, r: 300 };
 /** How long the spotlight stays on one connection, and how often data is fetched. */
-const STAY = 8000;
+const STAY = 12000;
 const REFRESH = 15000;
 /** A tapped name lets go again by itself, and the pointer hides when idle. */
 const HOLD = 45000;
@@ -204,7 +204,7 @@ export function KreisScreen({
   );
   const dimming = Boolean(chosen || litLink);
   const met = data.links.filter((link) => link.done).length;
-  /** The guests in the spotlight, shown with their faces at the sides. */
+  /** The guests in the spotlight, shown with their faces if they have one. */
   const faces = [...litGuests].slice(0, 6).flatMap((id) => byId.get(id) ?? []);
   const toggle = (id: string) => setPicked((now) => (now === id ? null : id));
 
@@ -367,7 +367,23 @@ export function KreisScreen({
             })}
           </svg>
 
+          {/* Beside the circle on a wide screen, in its middle on a narrow one. */}
           <div className="kreis-center" key={chosen?.id ?? litLink?.id ?? "idle"}>
+            {faces.some((guest) => guest.photo) && (
+              <p className="kreis-faces">
+                {faces.map(
+                  (guest) =>
+                    guest.photo && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        key={guest.id}
+                        src={`/api/anmeldung/foto?id=${guest.id}&v=${guest.photo}`}
+                        alt=""
+                      />
+                    ),
+                )}
+              </p>
+            )}
             {chosen ? (
               <>
                 <small>
@@ -399,7 +415,9 @@ export function KreisScreen({
                           .map((id) => byId.get(id)?.name)
                           .join(" · ")}
                       </b>
-                      {link.question && <q>{link.question}</q>}
+                      {link.questions.slice(0, 2).map((ask) => (
+                        <q key={ask}>{ask}</q>
+                      ))}
                     </li>
                   ))}
                 </ul>
@@ -415,7 +433,22 @@ export function KreisScreen({
                 {litLink.guests.map((id) => (
                   <strong key={id}>{byId.get(id)?.name}</strong>
                 ))}
-                {litLink.question && <q>{litLink.question}</q>}
+                {litLink.questions.length > 0 && (
+                  <>
+                    <small className="kreis-pick">
+                      {litLink.questions.length > 1
+                        ? "Sucht euch eine Frage aus"
+                        : "Eure Frage"}
+                    </small>
+                    <ol className="kreis-asks">
+                      {litLink.questions.map((ask) => (
+                        <li key={ask}>
+                          <q>{ask}</q>
+                        </li>
+                      ))}
+                    </ol>
+                  </>
+                )}
               </>
             ) : (
               <>
@@ -424,45 +457,6 @@ export function KreisScreen({
               </>
             )}
           </div>
-
-          {faces.some((guest) => guest.photo) && (
-            <div className="kreis-faces" key={`faces-${chosen?.id ?? litLink?.id}`}>
-              {faces.map((guest, index) => (
-                <figure
-                  key={guest.id}
-                  className={index % 2 ? "is-right" : "is-left"}
-                  style={
-                    {
-                      "--row": Math.floor(index / 2),
-                      "--rows":
-                        index % 2
-                          ? Math.floor(faces.length / 2)
-                          : Math.ceil(faces.length / 2),
-                      "--c": GLOW,
-                    } as React.CSSProperties
-                  }
-                >
-                  {guest.photo ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={`/api/anmeldung/foto?id=${guest.id}&v=${guest.photo}`}
-                      alt=""
-                    />
-                  ) : (
-                    <span aria-hidden>
-                      {guest.name
-                        .split(/\s+/)
-                        .map((part) => part[0])
-                        .slice(0, 2)
-                        .join("")
-                        .toUpperCase()}
-                    </span>
-                  )}
-                  <figcaption>{guest.name}</figcaption>
-                </figure>
-              ))}
-            </div>
-          )}
         </Stage>
       </div>
       {embedded && (

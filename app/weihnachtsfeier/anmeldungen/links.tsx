@@ -11,6 +11,18 @@ export type Link = {
   host: string;
   done: boolean;
 };
+/** Up to three questions per connection, stored one per line. */
+const several = (asks: string[]) =>
+  asks
+    .map((ask) => ask.trim().slice(0, 190))
+    .filter(Boolean)
+    .slice(0, 3)
+    .join("\n");
+const quoted = (question: string) =>
+  question
+    .split("\n")
+    .map((ask) => `„${ask}“`)
+    .join("\n");
 type Draft = { guests: string[]; reason: string; question: string; host: string };
 
 const login = "/?next=weihnachtsfeier/anmeldungen";
@@ -164,7 +176,7 @@ export function Links({
     setBusy(true);
     setError("");
     try {
-      if ((await create([{ guests: picked, reason: reason.trim(), question: question.trim(), host }])) !== null) {
+      if ((await create([{ guests: picked, reason: reason.trim(), question: several(question.split(" / ")), host }])) !== null) {
         setPicked([]);
         setReason("");
         setQuestion("");
@@ -177,13 +189,13 @@ export function Links({
     setError("Die Verknüpfung wurde nicht gespeichert. Bitte versuche es erneut.");
   }
 
-  /** Lines like "Anna Beispiel, Ben Muster | Worum es geht | Daniel | Frage?". */
+  /** Lines like "Anna Beispiel, Ben Muster | Worum es geht | Daniel | Frage? | Noch eine?". */
   async function importLines() {
     const lines = paste.split("\n").map((line) => line.trim()).filter(Boolean);
     const items: Draft[] = [];
     const problems: string[] = [];
     for (const line of lines) {
-      const [names = "", why = "", who = "", ask = ""] = line.split("|").map((part) => part.trim());
+      const [names = "", why = "", who = "", ...asks] = line.split("|").map((part) => part.trim());
       const found: string[] = [];
       const missing: string[] = [];
       for (const name of names.split(",").map((part) => part.trim()).filter(Boolean)) {
@@ -197,7 +209,7 @@ export function Links({
         items.push({
           guests: found.slice(0, 8),
           reason: why.slice(0, 300),
-          question: ask.slice(0, 200),
+          question: several(asks),
           host: who.slice(0, 80),
         });
       else problems.push(`Übersprungen (weniger als zwei Gäste erkannt): ${names}`);
@@ -463,7 +475,7 @@ export function Links({
                   .map((id) => byId.get(id)!.name)
                   .join(" · ")}
               </strong>
-              {litLink.question && <p className="feier-links-ask">„{litLink.question}“</p>}
+              {litLink.question && <p className="feier-links-ask">{quoted(litLink.question)}</p>}
               {litLink.reason && <p>{litLink.reason}</p>}
               {litLink.host && <small>Stellt vor: {litLink.host}</small>}
             </div>
@@ -518,7 +530,7 @@ export function Links({
                             .map((id) => byId.get(id)!.name)
                             .join(" · ")}
                         </strong>
-                        {link.question && <p className="feier-links-ask">„{link.question}“</p>}
+                        {link.question && <p className="feier-links-ask">{quoted(link.question)}</p>}
                         <p>{link.reason || "Noch keine Begründung eingetragen."}</p>
                         {link.host && <small>Stellt vor: {link.host}</small>}
                         {link.done && <small>Schon vorgestellt.</small>}
@@ -616,8 +628,8 @@ export function Links({
                 </p>
                 {link.reason && <p className="feier-links-reason">{link.reason}</p>}
                 {link.question && (
-                  <p className="feier-links-reason">
-                    <em>„{link.question}“</em>
+                  <p className="feier-links-reason feier-links-asks">
+                    <em>{quoted(link.question)}</em>
                   </p>
                 )}
                 {link.host && <p className="feier-links-host">Stellt vor: {link.host}</p>}
@@ -660,10 +672,10 @@ export function Links({
           />
         </label>
         <label className="feier-add-note">
-          <span>Icebreaker-Frage (optional)</span>
+          <span>Icebreaker-Fragen (optional)</span>
           <input
-            maxLength={200}
-            placeholder="Eine Frage, die beide ins Gespräch bringt"
+            maxLength={590}
+            placeholder="Bis zu drei Fragen zur Auswahl, getrennt mit  / "
             value={question}
             onChange={(event) => setQuestion(event.target.value)}
           />
@@ -707,12 +719,12 @@ export function Links({
         <summary>Vorschläge importieren</summary>
         <p>
           Eine Verknüpfung je Zeile: Namen mit Komma getrennt, dann Aufhänger,
-          dann wer vorstellt, dann die Icebreaker-Frage – getrennt mit
-          senkrechtem Strich. Sind genau diese Gäste schon verknüpft, wird die
+          dann wer vorstellt, dann bis zu drei Icebreaker-Fragen zur Auswahl –
+          getrennt mit senkrechtem Strich. Sind genau diese Gäste schon verknüpft, wird die
           bestehende Verknüpfung ergänzt statt doppelt angelegt. Beispiel:{" "}
           <code>
             Anna Beispiel, Ben Muster | Beide bauen Lernplattformen | Daniel | Was
-            hat euch zuletzt überrascht?
+            hat euch zuletzt überrascht? | Was würdet ihr heute anders bauen?
           </code>
         </p>
         <textarea
