@@ -16,7 +16,13 @@ export type Anmeldung = {
   updated_at: string;
   /** Changes whenever the portrait changes; empty without a portrait. */
   photo?: string | null;
+  /** Which host knows this guest and can introduce them; empty if not set. */
+  host: Host | "";
 };
+
+/** The three hosts a guest can come from. */
+export const hosts = ["david", "daniel", "stefan"] as const;
+export type Host = (typeof hosts)[number];
 
 /**
  * "angemeldet": signed up on the page. "sicher": the hosts added them by hand.
@@ -40,6 +46,14 @@ function schema() {
     await sql`CREATE TABLE IF NOT EXISTS e23_feier_anmeldungen (id uuid PRIMARY KEY, name varchar(80) NOT NULL, email varchar(200) UNIQUE, guests integer NOT NULL CHECK(guests BETWEEN 1 AND 5), note varchar(500) NOT NULL DEFAULT '', lang text NOT NULL DEFAULT 'de', status text NOT NULL DEFAULT 'angemeldet' CONSTRAINT e23_feier_anmeldungen_status_check CHECK(status IN ('angemeldet','sicher','vielleicht','abgesagt')), attended boolean NOT NULL DEFAULT false, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now())`;
     // Portraits live in their own table, so reading the list stays small.
     await sql`CREATE TABLE IF NOT EXISTS e23_feier_fotos (guest uuid PRIMARY KEY REFERENCES e23_feier_anmeldungen(id) ON DELETE CASCADE, mime text NOT NULL CHECK(mime IN ('image/jpeg','image/webp')), image text NOT NULL CHECK(length(image) <= 120000), updated_at timestamptz NOT NULL DEFAULT now())`;
+    // Older tables: add whose contact a guest is. Filled once from notes such
+    // as "(von Daniel)"; after that only the hosts change it.
+    const [known] = (await sql`SELECT count(*)::int AS n FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='e23_feier_anmeldungen' AND column_name='host'`) as { n: number }[];
+    if (!known.n)
+      await sql.transaction([
+        sql`ALTER TABLE e23_feier_anmeldungen ADD COLUMN IF NOT EXISTS host text NOT NULL DEFAULT ''`,
+        sql`UPDATE e23_feier_anmeldungen SET host=lower(substring(note from '(?i)\\m(?:von|über|ueber|via|durch)\\s+(david|daniel|stefan)\\M')) WHERE host='' AND note ~* '\\m(von|über|ueber|via|durch)\\s+(david|daniel|stefan)\\M'`,
+      ]);
     // Older tables: add the status, allow an entry without an e-mail address
     // and allow "abgesagt". Only widens; no entry is rewritten.
     const [state] = (await sql`SELECT (SELECT count(*)::int FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='e23_feier_anmeldungen' AND column_name='email' AND is_nullable='YES') AS email, (SELECT count(*)::int FROM pg_constraint WHERE conrelid='e23_feier_anmeldungen'::regclass AND conname='e23_feier_anmeldungen_status_check' AND pg_get_constraintdef(oid) LIKE '%abgesagt%') AS status`) as {
@@ -106,6 +120,14 @@ export async function listAnmeldungen(): Promise<Anmeldung[]> {
   await schema();
   const sql = db();
   return (await sql`SELECT a.*, (SELECT floor(extract(epoch FROM f.updated_at) * 1000)::bigint::text FROM e23_feier_fotos f WHERE f.guest=a.id) AS photo FROM e23_feier_anmeldungen a ORDER BY a.created_at`) as Anmeldung[];
+}
+
+/** Record which host a guest comes from; empty clears it. */
+export async function setHost(id: string, host: Host | "") {
+  await schema();
+  const sql = db();
+  const rows = await sql`UPDATE e23_feier_anmeldungen SET host=${host} WHERE id=${id} RETURNING id`;
+  return rows.length > 0;
 }
 
 /** Correct a guest's name, e.g. when someone signed up with a first name only. */

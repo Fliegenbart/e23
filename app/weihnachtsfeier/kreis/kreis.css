@@ -89,6 +89,35 @@
 .kreis-count b {
   color: #ff6a3d;
 }
+.kreis-legend {
+  position: absolute;
+  bottom: 4cqh;
+  left: 4cqh;
+  display: flex;
+  align-items: center;
+  gap: 1.6cqh;
+  margin: 0;
+  font-size: clamp(13px, 1.5cqh, 22px);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #a9aca2;
+}
+.kreis-legend b {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7cqh;
+  font-weight: 600;
+  color: #f3f0e8;
+}
+.kreis-legend b::before {
+  content: "";
+  width: 1.4cqh;
+  height: 1.4cqh;
+  min-width: 10px;
+  min-height: 10px;
+  border-radius: 50%;
+  background: var(--c);
+}
 .kreis-track {
   fill: none;
   stroke: #ffffff1a;

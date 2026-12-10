@@ -3,18 +3,24 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Kreis } from "@/lib/feier-kreis";
 import "./kreis.css";
 
-/** One colour per connection, repeated when there are more connections. */
-const palette = [
-  "#ff6a3d",
-  "#00e08f",
-  "#6aa8ff",
-  "#ffcb52",
-  "#c58bff",
-  "#ff7aa8",
-  "#4fd8e0",
-  "#c5e063",
-];
-const colour = (index: number) => palette[index % palette.length];
+/** The dot shows which host a guest comes from, so people know whom to ask. */
+const hosts = [
+  { id: "david", name: "David", colour: "#ff6a3d" },
+  { id: "daniel", name: "Daniel", colour: "#00e08f" },
+  { id: "stefan", name: "Stefan", colour: "#6aa8ff" },
+] as const;
+const hostColour = (host: string) =>
+  hosts.find((entry) => entry.id === host)?.colour;
+/** Connections are plain; the ones in the spotlight glow. */
+const LINE = "#d9d6cc";
+const GLOW = "#ffcb52";
+/** A fixed number per guest, so everyone keeps their seat between reloads. */
+const seat = (id: string) => {
+  let hash = 2166136261;
+  for (let i = 0; i < id.length; i++)
+    hash = Math.imul(hash ^ id.charCodeAt(i), 16777619);
+  return hash >>> 0;
+};
 const size = { w: 1100, h: 1100, r: 300 };
 /** How long the spotlight stays on one connection, and how often data is fetched. */
 const STAY = 8000;
@@ -115,28 +121,55 @@ export function KreisScreen({
     () => new Map(data.guests.map((guest) => [guest.id, guest])),
     [data.guests],
   );
-  /** Connected guests first, in the order of their connections, then everyone else. */
+  /**
+   * Guests sit mixed around the circle, not next to the people they are
+   * connected with: that way the lines cross the middle instead of hugging
+   * the rim.
+   */
   const nodes = useMemo(() => {
-    const seen = new Set<string>();
-    for (const link of data.links) for (const id of link.guests) seen.add(id);
-    for (const guest of data.guests) seen.add(guest.id);
-    return [...seen].filter((id) => byId.has(id));
-  }, [data, byId]);
-  const ties = useMemo(() => {
-    const map = new Map<string, { colour: string; count: number }>();
-    data.links.forEach((link, index) => {
-      for (const id of link.guests) {
-        const tie = map.get(id);
-        if (tie) tie.count += 1;
-        else map.set(id, { colour: colour(index), count: 1 });
+    const order = data.guests
+      .map((guest) => guest.id)
+      .sort((a, b) => seat(a) - seat(b) || a.localeCompare(b));
+    const linked = new Set<string>();
+    for (const link of data.links)
+      for (const a of link.guests)
+        for (const b of link.guests) if (a !== b) linked.add(`${a} ${b}`);
+    const n = order.length;
+    const clash = (at: number, id: string) =>
+      linked.has(`${order[(at + n - 1) % n]} ${id}`) ||
+      linked.has(`${order[(at + 1) % n]} ${id}`);
+    // Where chance still put two connected guests side by side, one of them
+    // swaps seats with someone further round.
+    for (let i = 0; i < n; i++) {
+      if (!linked.has(`${order[i]} ${order[(i + 1) % n]}`)) continue;
+      const at = (i + 1) % n;
+      for (let step = 2; step < n - 1; step++) {
+        const other = (at + step) % n;
+        const [a, b] = [order[at], order[other]];
+        order[at] = b;
+        order[other] = a;
+        if (!clash(at, b) && !clash(other, a)) break;
+        order[at] = a;
+        order[other] = b;
       }
-    });
+    }
+    return order;
+  }, [data]);
+  /** How many connections each guest has. */
+  const ties = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const link of data.links)
+      for (const id of link.guests) map.set(id, (map.get(id) ?? 0) + 1);
     return map;
   }, [data.links]);
+  const seats = useMemo(
+    () => new Map(nodes.map((id, index) => [id, index])),
+    [nodes],
+  );
 
   const spot = (id: string) => {
     const angle =
-      (nodes.indexOf(id) / Math.max(nodes.length, 1)) * Math.PI * 2 -
+      ((seats.get(id) ?? 0) / Math.max(nodes.length, 1)) * Math.PI * 2 -
       Math.PI / 2;
     return {
       angle,
@@ -173,11 +206,6 @@ export function KreisScreen({
   const met = data.links.filter((link) => link.done).length;
   /** The guests in the spotlight, shown with their faces at the sides. */
   const faces = [...litGuests].slice(0, 6).flatMap((id) => byId.get(id) ?? []);
-  const litColour = chosen
-    ? (ties.get(chosen.id)?.colour ?? palette[0])
-    : litLink
-      ? colour(data.links.indexOf(litLink))
-      : palette[0];
   const toggle = (id: string) => setPicked((now) => (now === id ? null : id));
 
   const Stage = embedded ? "div" : "main";
@@ -204,6 +232,15 @@ export function KreisScreen({
             )}
           </p>
 
+          <p className="kreis-legend">
+            <span>Kontakt von</span>
+            {hosts.map((host) => (
+              <b key={host.id} style={{ "--c": host.colour } as React.CSSProperties}>
+                {host.name}
+              </b>
+            ))}
+          </p>
+
           <svg
             className="kreis-map"
             viewBox={`0 0 ${size.w} ${size.h}`}
@@ -226,9 +263,9 @@ export function KreisScreen({
                       <path
                         d={d}
                         fill="none"
-                        stroke={colour(index)}
-                        strokeWidth={shining ? 4.5 : 2}
-                        opacity={dimming && !shining ? 0.22 : 0.9}
+                        stroke={shining ? GLOW : LINE}
+                        strokeWidth={shining ? 4.5 : 1.6}
+                        opacity={shining ? 1 : dimming ? 0.16 : 0.5}
                         pathLength={1}
                         className={`kreis-line${link.done ? " is-done" : ""}`}
                         style={
@@ -240,7 +277,7 @@ export function KreisScreen({
                       {shining && (
                         <circle
                           r={6}
-                          fill={colour(index)}
+                          fill={GLOW}
                           className="kreis-pulse"
                         >
                           <animateMotion
@@ -260,8 +297,9 @@ export function KreisScreen({
               const { angle, x, y } = spot(id);
               const left = Math.cos(angle) < 0;
               const degrees = (angle * 180) / Math.PI + (left ? 180 : 0);
-              const tie = ties.get(id);
-              const radius = tie ? Math.min(6 + tie.count * 1.8, 12) : 4.5;
+              const tie = ties.get(id) ?? 0;
+              const from = hostColour(guest.host);
+              const radius = tie ? Math.min(6 + tie * 1.8, 12) : 5.5;
               const shining = litGuests.has(id);
               const tx = x + Math.cos(angle) * 22;
               const ty = y + Math.sin(angle) * 22;
@@ -304,14 +342,14 @@ export function KreisScreen({
                       cy={y}
                       r={radius}
                       className="kreis-halo"
-                      style={{ stroke: tie?.colour }}
+                      style={{ stroke: from ?? GLOW }}
                     />
                   )}
                   <circle
                     cx={x}
                     cy={y}
                     r={radius}
-                    style={tie ? { fill: tie.colour } : undefined}
+                    style={from ? { fill: from } : undefined}
                     className="kreis-dot"
                   />
                   <text
@@ -346,7 +384,12 @@ export function KreisScreen({
                       key={link.id}
                       style={
                         {
-                          "--c": colour(data.links.indexOf(link)),
+                          "--c":
+                            hostColour(
+                              byId.get(
+                                link.guests.find((id) => id !== chosen.id) ?? "",
+                              )?.host ?? "",
+                            ) ?? "#f3f0e8",
                         } as React.CSSProperties
                       }
                     >
@@ -395,7 +438,7 @@ export function KreisScreen({
                         index % 2
                           ? Math.floor(faces.length / 2)
                           : Math.ceil(faces.length / 2),
-                      "--c": litColour,
+                      "--c": GLOW,
                     } as React.CSSProperties
                   }
                 >
