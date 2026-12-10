@@ -182,24 +182,9 @@
   display: grid;
   gap: 0.6cqh;
   width: min(40cqh, 40cqw);
-  isolation: isolate;
   translate: -50% -50%;
   text-align: center;
   animation: kreis-center 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-/* A veil between the lines and the text: the lines stay visible, the text readable. */
-.kreis-center::before {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  z-index: -1;
-  width: min(50cqh, 50cqw);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, #171a16a6 74%, #171a1600);
-  backdrop-filter: blur(3px);
-  translate: -50% -50%;
-  content: "";
 }
 .kreis-center small {
   margin-bottom: 1cqh;
