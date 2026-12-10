@@ -382,7 +382,7 @@ export function KreisScreen({
             )}
           </div>
 
-          {faces.length > 0 && (
+          {faces.some((guest) => guest.photo) && (
             <div className="kreis-faces" key={`faces-${chosen?.id ?? litLink?.id}`}>
               {faces.map((guest, index) => (
                 <figure
