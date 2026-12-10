@@ -3,13 +3,13 @@ import { listAnmeldungen, listVerknuepfungen } from "@/lib/feier-db";
 
 /**
  * What the big screen at the party may show: names, portraits the hosts
- * uploaded, who is connected to whom and the topic of that connection. No
- * e-mail addresses, guest notes or status: everyone on the list is shown,
- * also guests who are unsure or declined.
+ * uploaded, who is connected to whom and the question for that connection.
+ * No e-mail addresses, guest notes, status or the hosts' topic notes:
+ * everyone on the list is shown, also guests who are unsure or declined.
  */
 export type Kreis = {
   guests: { id: string; name: string; photo: string | null }[];
-  links: { id: string; guests: string[]; reason: string; question: string; done: boolean }[];
+  links: { id: string; guests: string[]; question: string; done: boolean }[];
 };
 
 export async function loadKreis(): Promise<Kreis> {
@@ -29,7 +29,6 @@ export async function loadKreis(): Promise<Kreis> {
       .map((link) => ({
         id: link.id,
         guests: link.guests.filter((id) => there.has(id)),
-        reason: link.reason,
         question: link.question ?? "",
         done: link.done,
       }))

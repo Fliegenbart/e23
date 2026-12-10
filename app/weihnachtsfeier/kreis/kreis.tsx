@@ -356,11 +356,7 @@ export function KreisScreen({
                           .map((id) => byId.get(id)?.name)
                           .join(" · ")}
                       </b>
-                      {link.question ? (
-                        <q>{link.question}</q>
-                      ) : (
-                        link.reason && <span>{link.reason}</span>
-                      )}
+                      {link.question && <q>{link.question}</q>}
                     </li>
                   ))}
                 </ul>
@@ -377,7 +373,6 @@ export function KreisScreen({
                   <strong key={id}>{byId.get(id)?.name}</strong>
                 ))}
                 {litLink.question && <q>{litLink.question}</q>}
-                {litLink.reason && <p>{litLink.reason}</p>}
               </>
             ) : (
               <>
@@ -387,7 +382,7 @@ export function KreisScreen({
             )}
           </div>
 
-          {faces.some((guest) => guest.photo) && (
+          {faces.length > 0 && (
             <div className="kreis-faces" key={`faces-${chosen?.id ?? litLink?.id}`}>
               {faces.map((guest, index) => (
                 <figure
@@ -435,7 +430,7 @@ export function KreisScreen({
           >
             Vollbild für den Fernseher
           </button>
-          <span>Beenden mit Esc. Zeigt nur Namen, Fotos und Themen.</span>
+          <span>Beenden mit Esc. Zeigt nur Namen, Fotos und Fragen.</span>
           <a href="/weihnachtsfeier/kreis" target="_blank" rel="noreferrer">
             Als eigene Seite öffnen
           </a>
