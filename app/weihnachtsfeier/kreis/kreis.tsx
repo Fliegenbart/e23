@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Kreis } from "@/lib/feier-kreis";
 import "./kreis.css";
 
@@ -14,6 +14,49 @@ const hostColour = (host: string) =>
 /** Connections are plain; the ones in the spotlight glow. */
 const LINE = "#d9d6cc";
 const GLOW = "#ffcb52";
+/** Now and then Santa's sleigh flies along one of the lines. */
+const SLEIGH_FIRST = 12000;
+const SLEIGH_EVERY = 40000;
+const SLEIGH_TIME = 5000;
+/** A few slow snowflakes; fixed values so the page renders the same everywhere. */
+const flakes = Array.from({ length: 22 }, (_, i) => ({
+  left: (i * 47) % 100,
+  size: 2 + ((i * 7) % 3),
+  time: 16 + ((i * 11) % 14),
+  delay: -((i * 13) % 30),
+  drift: ((i * 29) % 40) - 20,
+}));
+
+/** Santa, two reindeer and the sleigh, drawn facing right, about 70 by 30. */
+function Sleigh() {
+  const deer = (x: number) => (
+    <g transform={`translate(${x} 0)`}>
+      <path d="M-2 7 l-1.5 -4 M-2 6 l-3 -1.5 M0 7 l1 -4.5 M0 6 l2.5 -2" className="kreis-antler" />
+      <ellipse cx="-7" cy="14" rx="7" ry="3.4" fill="#a8743f" />
+      <path d="M-3 12 L0 8" stroke="#a8743f" strokeWidth="2.6" strokeLinecap="round" />
+      <circle cx="0.5" cy="8.5" r="2.6" fill="#a8743f" />
+      <path d="M-11 16 l-2 6 M-9 16 l1 6 M-4 16 l-1 6 M-2 16 l2 6" className="kreis-leg" />
+    </g>
+  );
+  return (
+    <g transform="translate(-35 -14) scale(1.5)">
+      <path d="M22 14 L46 12.5 M22 15 L62 12.5" className="kreis-rein" />
+      {deer(48)}
+      {deer(66)}
+      <circle cx="68.6" cy="8.6" r="1.2" fill="#ff3b30" className="kreis-nose" />
+      <circle cx="5.5" cy="9.5" r="4.2" fill="#7a4e26" />
+      <circle cx="12" cy="9" r="5" fill="#d62d2d" />
+      <circle cx="13.2" cy="3.2" r="2.6" fill="#f3c9a8" />
+      <circle cx="14.4" cy="5.2" r="2" fill="#fff" />
+      <path d="M10.6 2.4 Q13 -3 15.6 1.8 Z" fill="#d62d2d" />
+      <circle cx="15.8" cy="-0.6" r="0.9" fill="#fff" />
+      <path d="M1 12 H22 Q25 12 25 16 V19 H4 Q1 19 1 15 Z" fill="#c62828" />
+      <path d="M2 13.5 H22" stroke="#ffcb52" strokeWidth="0.8" />
+      <path d="M6 19 V23 M19 19 V23 M-1 23.5 H24 Q28 23.5 28 20" className="kreis-runner" />
+    </g>
+  );
+}
+
 /** A fixed number per guest, so everyone keeps their seat between reloads. */
 const seat = (id: string) => {
   let hash = 2166136261;
@@ -206,6 +249,40 @@ export function KreisScreen({
   const met = data.links.filter((link) => link.done).length;
   /** The guests in the spotlight, shown with their faces if they have one. */
   const faces = [...litGuests].slice(0, 6).flatMap((id) => byId.get(id) ?? []);
+  // Santa picks a line every so often and flies along it from left to right.
+  const [sleigh, setSleigh] = useState<{ key: number; a: string; b: string } | null>(null);
+  const links = useRef(data.links);
+  links.current = data.links;
+  useEffect(() => {
+    let away = 0;
+    const fly = () => {
+      const pool = links.current;
+      if (!pool.length) return;
+      const link = pool[Math.floor(Math.random() * pool.length)];
+      const [a, b] = link.guests;
+      setSleigh({ key: Date.now(), a, b });
+      window.clearTimeout(away);
+      away = window.setTimeout(() => setSleigh(null), SLEIGH_TIME + 200);
+    };
+    const first = window.setTimeout(fly, SLEIGH_FIRST);
+    const timer = window.setInterval(fly, SLEIGH_EVERY);
+    return () => {
+      window.clearTimeout(first);
+      window.clearTimeout(away);
+      window.clearInterval(timer);
+    };
+  }, []);
+  /** Starts the flight once, when a new sleigh appears; stable so re-renders do not restart it. */
+  const launch = useCallback((motion: SVGElement | null) => {
+    (motion as SVGAnimationElement | null)?.beginElement();
+  }, []);
+  const flight =
+    sleigh && byId.has(sleigh.a) && byId.has(sleigh.b)
+      ? spot(sleigh.a).x <= spot(sleigh.b).x
+        ? curve(sleigh.a, sleigh.b)
+        : curve(sleigh.b, sleigh.a)
+      : null;
+
   const toggle = (id: string) => setPicked((now) => (now === id ? null : id));
 
   const Stage = embedded ? "div" : "main";
@@ -240,6 +317,23 @@ export function KreisScreen({
               </b>
             ))}
           </p>
+
+          <div className="kreis-snow" aria-hidden>
+            {flakes.map((flake, i) => (
+              <i
+                key={i}
+                style={
+                  {
+                    left: `${flake.left}%`,
+                    "--s": `${flake.size}px`,
+                    "--t": `${flake.time}s`,
+                    "--x": `${flake.drift}px`,
+                    animationDelay: `${flake.delay}s`,
+                  } as React.CSSProperties
+                }
+              />
+            ))}
+          </div>
 
           <svg
             className="kreis-map"
@@ -365,6 +459,18 @@ export function KreisScreen({
                 </g>
               );
             })}
+            {flight && (
+              <g key={sleigh!.key} className="kreis-sleigh" aria-hidden>
+                <animateMotion
+                  ref={launch}
+                  begin="indefinite"
+                  dur={`${SLEIGH_TIME / 1000}s`}
+                  fill="freeze"
+                  path={flight}
+                />
+                <Sleigh />
+              </g>
+            )}
           </svg>
 
           {/* Beside the circle on a wide screen, in its middle on a narrow one. */}
