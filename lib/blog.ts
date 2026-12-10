@@ -96,6 +96,28 @@ export async function listPosts(): Promise<PostMeta[]> {
     .sort((a, b) => b.date.localeCompare(a.date));
 }
 
+/** Every post as written: its front matter and the untouched Markdown body. */
+export async function readSources(): Promise<
+  { slug: string; title: string; dek: string; date: string; body: string }[]
+> {
+  const files = (await readdir(dir)).filter((f) => f.endsWith(".md")).sort();
+  return Promise.all(
+    files.map(async (file) => {
+      const slug = file.slice(0, -3);
+      const source = await readFile(path.join(dir, file), "utf8");
+      const match = source.match(/^---\n([\s\S]*?)\n---\n/);
+      const post = parse(slug, source);
+      return {
+        slug,
+        title: post.title,
+        dek: post.dek,
+        date: post.date,
+        body: (match ? source.slice(match[0].length) : source).trim(),
+      };
+    }),
+  );
+}
+
 export function formatDate(date: string) {
   const d = new Date(`${date}T12:00:00Z`);
   return Number.isNaN(d.getTime())

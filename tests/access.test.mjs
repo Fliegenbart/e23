@@ -69,14 +69,15 @@ test("manifest never appears in client JavaScript", () => {
       !readFileSync(`.next/static/chunks/${file}`, "utf8").includes(phrase),
     );
 });
-test("blog is protected and returns to the requested post after sign-in", async () => {
+test("the former blog is protected and leads to the wall after sign-in", async () => {
   const slug = "wenn-intelligenz-zur-commodity-wird";
-  const article = "Reproduzierbare Intelligenz verliert ihren Knappheitswert";
-  for (const path of ["/blog", `/blog/${slug}`]) {
+  const article = "Souveränität bedeutet Handlungsfähigkeit";
+  for (const path of ["/blog", `/blog/${slug}`, "/wand"]) {
     const r = await fetch(`${base}${path}`, { redirect: "manual" });
     assert.notEqual(r.status, 200);
     assert(!(await r.text()).includes(article));
   }
+  assert.equal((await fetch(`${base}/api/wand`)).status, 401);
   const login = await fetch(`${base}/api/login`, {
     method: "POST",
     headers: {
@@ -91,8 +92,14 @@ test("blog is protected and returns to the requested post after sign-in", async 
   });
   assert.equal(new URL(login.headers.get("location")).pathname, `/blog/${slug}`);
   const cookie = login.headers.get("set-cookie").split(";")[0];
-  const page = await fetch(`${base}/blog/${slug}`, { headers: { Cookie: cookie } });
-  assert((await page.text()).includes(article));
+  for (const path of ["/blog", `/blog/${slug}`]) {
+    const r = await fetch(`${base}${path}`, {
+      headers: { Cookie: cookie },
+      redirect: "manual",
+    });
+    assert(r.status >= 300 && r.status < 400);
+    assert.equal(new URL(r.headers.get("location"), base).pathname, "/wand");
+  }
   const evil = await post("/api/login", process.env.SITE_PASSWORD);
   assert.equal(new URL(evil.headers.get("location")).pathname, "/");
 });
