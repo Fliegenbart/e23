@@ -1,3 +1,11 @@
 {
-  "regions": ["fra1"]
+  "regions": [
+    "fra1"
+  ],
+  "crons": [
+    {
+      "path": "/api/wand/agent",
+      "schedule": "23 3 * * *"
+    }
+  ]
 }

@@ -252,3 +252,95 @@
     font-size: 17px;
   }
 }
+
+/* What the AI adds: connections as hairlines, its reading, its hints. */
+.wand-lines {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+.wand-lines line {
+  stroke: #b9a48f;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.wand-lines line.is-dim {
+  opacity: 0.15;
+}
+.wand-notice {
+  top: 46px;
+  left: 0;
+  color: #55524a;
+}
+.wand-page h1 {
+  margin: 0 0 18px;
+  font-size: 26px;
+  line-height: 1.25;
+  font-weight: normal;
+  font-style: italic;
+}
+.wand-page h2 {
+  margin: 0 0 6px;
+  font-size: 1em;
+  font-weight: bold;
+}
+.wand-page .wand-text p {
+  margin: 0 0 1em;
+}
+.wand-ai {
+  margin-top: 30px;
+  padding-top: 18px;
+  border-top: 1px solid #d9d4c6;
+  font-size: 15px;
+}
+.wand-ai h2 {
+  font-size: 13px;
+  font-weight: normal;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #8a867b;
+}
+.wand-ai p {
+  margin: 0 0 8px;
+}
+.wand-ai ul {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.wand-ai li {
+  margin-bottom: 8px;
+}
+.wand-ai li span {
+  color: #55524a;
+}
+.wand-ai .wand-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0 0 8px;
+}
+.wand-advice {
+  margin-top: 34px;
+  padding-top: 20px;
+  border-top: 1px solid #d9d4c6;
+}
+.wand-advice .wand-meta {
+  margin: 0 0 6px;
+}
+.wand-advice img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 16px;
+}
+@media (max-width: 700px) {
+  .wand-top {
+    gap: 4px 14px;
+    font-size: 13px;
+  }
+}

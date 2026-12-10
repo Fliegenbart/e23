@@ -9,13 +9,25 @@ import {
   type FormEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import type { Note } from "@/lib/wall-shared";
+import {
+  hintKinds,
+  maxLength,
+  type AgentState,
+  type Hint,
+  type Link,
+  type Note,
+  type WallData,
+} from "@/lib/wall-shared";
 
 /** screen = world * k + (x, y) */
 type View = { x: number; y: number; k: number };
 type Sheet =
   | { mode: "read"; note: Note; body: string | null }
-  | { mode: "write"; note?: Note; body: string; x: number; y: number };
+  | { mode: "write"; note?: Note; body: string; x: number; y: number }
+  | { mode: "hints" }
+  | { mode: "help" };
+const kindLabel = Object.fromEntries(hintKinds.map((k) => [k.id, k.label]));
+const uploadTypes = ".pdf,.docx,.txt,.md,.markdown,.text";
 
 const WIDTH = 320;
 const MIN = 0.03;
@@ -34,8 +46,8 @@ async function api(url: string, options?: RequestInit) {
     );
   return body;
 }
-const post = (data: unknown) =>
-  api("/api/wand", {
+const post = (data: unknown, url = "/api/wand") =>
+  api(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
@@ -105,6 +117,11 @@ function Words({
 
 export function Wall() {
   const [notes, setNotes] = useState<Note[]>([]);
+  const [links, setLinks] = useState<Link[]>([]);
+  const [hints, setHints] = useState<Hint[]>([]);
+  const [agent, setAgent] = useState<AgentState | null>(null);
+  const [notice, setNotice] = useState("");
+  const fileInput = useRef<HTMLInputElement>(null);
   const [view, setView] = useState<View>({ x: 0, y: 0, k: 1 });
   const [size, setSize] = useState({ w: 1200, h: 800 });
   const [loaded, setLoaded] = useState(false);
@@ -131,10 +148,13 @@ export function Wall() {
 
   const load = useCallback(async () => {
     try {
-      const data = await api("/api/wand");
+      const data = (await api("/api/wand")) as WallData;
       setNotes(data.notes);
+      setLinks(data.links ?? []);
+      setHints(data.hints ?? []);
+      setAgent(data.agent ?? null);
       setError("");
-      return data.notes as Note[];
+      return data.notes;
     } catch (e) {
       setError((e as Error).message);
       return null;
@@ -262,7 +282,7 @@ export function Wall() {
 
   function down(e: ReactPointerEvent<HTMLDivElement>) {
     const target = e.target as HTMLElement;
-    if (target.closest(".wand-sheet, .wand-bar")) return;
+    if (target.closest(".wand-sheet, .wand-bar, .wand-notice")) return;
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     e.currentTarget.setPointerCapture(e.pointerId);
     const points = [...pointers.current.values()];
@@ -347,6 +367,17 @@ export function Wall() {
     setSheet(null);
     history.replaceState(null, "", "/wand");
   }
+  // Escape closes whatever is open, wherever the focus happens to be.
+  const closeRef = useRef(close);
+  closeRef.current = close;
+  useEffect(() => {
+    if (!sheet) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeRef.current();
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [sheet]);
   /** A free spot near the given point, so new texts never land on old ones. */
   function freeSpot(x: number, y: number) {
     for (let i = 0; i < 400; i++) {
@@ -406,6 +437,61 @@ export function Wall() {
     }
   }
 
+  /** A document becomes a text: the server reads its words and hangs them up. */
+  async function upload(file: File, at?: { x: number; y: number }) {
+    if (busy) return;
+    const center = toWorld(size.w / 2 - (WIDTH / 2) * view.k, size.h / 3);
+    const spot = at ?? freeSpot(center.x, center.y);
+    const form = new FormData();
+    form.set("file", file);
+    form.set("author", author);
+    form.set("x", String(spot.x));
+    form.set("y", String(spot.y));
+    setBusy(true);
+    setError("");
+    setNotice(`„${file.name}“ wird gelesen …`);
+    try {
+      const made = await api("/api/wand/upload", { method: "POST", body: form });
+      const list = await load();
+      const note = list?.find((n) => n.id === made.id);
+      if (note) flyTo(note);
+      setNotice(`„${file.name}“ hängt an der Wand.`);
+    } catch (e) {
+      setNotice("");
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function readNow() {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    setNotice("Die KI liest … das kann ein paar Minuten dauern.");
+    try {
+      const result = await post({ action: "run" }, "/api/wand/agent");
+      await load();
+      setNotice(
+        result.note + (result.waiting ? ` ${result.waiting} warten noch.` : ""),
+      );
+    } catch (e) {
+      setNotice("");
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function dismiss(hint: Hint) {
+    setHints((list) => list.filter((h) => h.id !== hint.id));
+    try {
+      await post({ action: "dismiss", id: hint.id }, "/api/wand/agent");
+    } catch (e) {
+      setError((e as Error).message);
+      void load();
+    }
+  }
+
+  const byId = useMemo(() => new Map(notes.map((n) => [n.id, n])), [notes]);
   const tags = useMemo(() => {
     const count = new Map<string, number>();
     for (const n of notes) for (const t of n.tags) count.set(t, (count.get(t) || 0) + 1);
@@ -425,6 +511,10 @@ export function Wall() {
     (n) => n.id === dragging || (n.x > left && n.x < right && n.y > top && n.y < bottom),
   );
   const level = view.k < 0.12 ? "dots" : view.k < 0.4 ? "titles" : "texts";
+  const shown = new Set(visible.map((n) => n.id));
+  const lines = links
+    .filter((l) => (shown.has(l.a) || shown.has(l.b)) && byId.has(l.a) && byId.has(l.b))
+    .slice(0, 3000);
 
   return (
     <div
@@ -434,9 +524,19 @@ export function Wall() {
       onPointerMove={move}
       onPointerUp={up}
       onPointerCancel={up}
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes("Files")) e.preventDefault();
+      }}
+      onDrop={(e) => {
+        const file = e.dataTransfer.files[0];
+        if (!file) return;
+        e.preventDefault();
+        const p = toWorld(e.clientX, e.clientY);
+        void upload(file, { x: Math.round(p.x), y: Math.round(p.y) });
+      }}
       onDoubleClick={(e) => {
         const target = e.target as HTMLElement;
-        if (target.closest("[data-note], .wand-sheet, .wand-bar")) return;
+        if (target.closest("[data-note], .wand-sheet, .wand-bar, .wand-notice")) return;
         const p = toWorld(e.clientX, e.clientY);
         write({ x: Math.round(p.x), y: Math.round(p.y) });
       }}
@@ -448,6 +548,24 @@ export function Wall() {
           ["--k" as string]: view.k,
         }}
       >
+        <svg className="wand-lines" aria-hidden="true">
+          {lines.map((l) => {
+            const a = byId.get(l.a)!;
+            const b = byId.get(l.b)!;
+            return (
+              <line
+                key={l.a + l.b}
+                x1={a.x - 8}
+                y1={a.y + 12}
+                x2={b.x - 8}
+                y2={b.y + 12}
+                className={
+                  filtering && !(matches(a) && matches(b)) ? "is-dim" : undefined
+                }
+              />
+            );
+          })}
+        </svg>
         {visible.map((n) => (
           <article
             key={n.id}
@@ -464,6 +582,7 @@ export function Wall() {
                 </p>
                 <footer>
                   {n.author || "ohne Namen"} · {n.created}
+                  {n.source && ` · aus ${n.source}`}
                 </footer>
               </>
             ) : level === "titles" ? (
@@ -483,6 +602,26 @@ export function Wall() {
         </span>
         <button type="button" onClick={() => write()}>
           + schreiben
+        </button>
+        <button type="button" disabled={busy} onClick={() => fileInput.current?.click()}>
+          Dokument hochladen
+        </button>
+        <input
+          ref={fileInput}
+          type="file"
+          accept={uploadTypes}
+          hidden
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (file) void upload(file);
+          }}
+        />
+        <button type="button" onClick={() => setSheet({ mode: "hints" })}>
+          Hinweise der KI{hints.length ? ` (${hints.length})` : ""}
+        </button>
+        <button type="button" onClick={() => setSheet({ mode: "help" })}>
+          wie das hier funktioniert
         </button>
         <input
           type="search"
@@ -560,10 +699,18 @@ export function Wall() {
           </button>
         </p>
       )}
+      {notice && !error && (
+        <p className="wand-bar wand-notice" role="status">
+          {notice}{" "}
+          <button type="button" onClick={() => setNotice("")}>
+            schließen
+          </button>
+        </p>
+      )}
       {loaded && !notes.length && !sheet && !error && (
         <p className="wand-empty">
           Die Wand ist noch leer. Doppelklick auf eine beliebige Stelle, und der
-          erste Gedanke steht da.
+          erste Gedanke steht da. Oder zieh ein Dokument hierher.
         </p>
       )}
 
@@ -572,10 +719,14 @@ export function Wall() {
           className="wand-sheet"
           role="dialog"
           aria-modal="true"
-          aria-label={sheet.mode === "read" ? "Text lesen" : "Text schreiben"}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") close();
-          }}
+          aria-label={
+            {
+              read: "Text lesen",
+              write: "Text schreiben",
+              hints: "Hinweise der KI",
+              help: "Wie die Wand funktioniert",
+            }[sheet.mode]
+          }
           onPointerDown={(e) => {
             if (e.target === e.currentTarget) close();
           }}
@@ -597,7 +748,59 @@ export function Wall() {
               </div>
               <p className="wand-meta">
                 {sheet.note.author || "ohne Namen"} · {sheet.note.created}
+                {sheet.note.source && ` · aus ${sheet.note.source}`}
               </p>
+              {(() => {
+                const note = byId.get(sheet.note.id) ?? sheet.note;
+                const near = links
+                  .filter((l) => l.a === note.id || l.b === note.id)
+                  .map((l) => ({
+                    other: byId.get(l.a === note.id ? l.b : l.a),
+                    reason: l.reason,
+                  }))
+                  .filter((l) => l.other);
+                if (!note.digest && !near.length) return null;
+                return (
+                  <aside className="wand-ai">
+                    <h2>Was die KI darin sieht</h2>
+                    {note.digest && <p>{note.digest}</p>}
+                    {note.keywords.length > 0 && (
+                      <p className="wand-meta">
+                        {note.keywords.map((k) => (
+                          <button
+                            key={k}
+                            type="button"
+                            onClick={() => {
+                              setQuery(k);
+                              close();
+                            }}
+                          >
+                            {k}
+                          </button>
+                        ))}
+                      </p>
+                    )}
+                    {near.length > 0 && (
+                      <ul>
+                        {near.map(({ other, reason }) => (
+                          <li key={other!.id}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                flyTo(other!);
+                                open(other!);
+                              }}
+                            >
+                              {title(other!.body)}
+                            </button>
+                            {reason && <span> — {reason}</span>}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </aside>
+                );
+              })()}
               <p className="wand-actions">
                 <button type="button" onClick={close} autoFocus>
                   schließen
@@ -633,16 +836,117 @@ export function Wall() {
                 </button>
               </p>
             </div>
+          ) : sheet.mode === "hints" ? (
+            <div className="wand-page">
+              <h1>Hinweise der KI</h1>
+              <p className="wand-meta">
+                {!agent
+                  ? ""
+                  : !agent.configured
+                    ? "Die KI ist auf dem Server noch nicht eingerichtet."
+                    : `${agent.pending} ${agent.pending === 1 ? "Text wartet" : "Texte warten"} aufs Lesen.${agent.lastRun ? ` Zuletzt gelesen: ${agent.lastRun}.` : ""}${agent.lastNote ? ` ${agent.lastNote}` : ""}`}
+              </p>
+              <p className="wand-actions">
+                <button
+                  type="button"
+                  disabled={busy || !agent?.configured}
+                  onClick={() => void readNow()}
+                >
+                  {busy ? "die KI liest …" : "KI jetzt lesen lassen"}
+                </button>
+                <button type="button" onClick={close} autoFocus>
+                  schließen
+                </button>
+              </p>
+              {!hints.length && (
+                <p className="wand-meta">
+                  Noch keine Hinweise. Sie entstehen, wenn die KI neue Texte
+                  gelesen hat.
+                </p>
+              )}
+              {hints.map((h) => (
+                <article className="wand-advice" key={h.id}>
+                  <p className="wand-meta">
+                    {kindLabel[h.kind]} · {h.created}
+                  </p>
+                  <h2>{h.title}</h2>
+                  <p className="wand-text">{h.body}</p>
+                  {h.svg && (
+                    // An image cannot run scripts or load anything, whatever the markup says.
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      alt={`Skizze: ${h.title}`}
+                      src={"data:image/svg+xml;utf8," + encodeURIComponent(h.svg)}
+                    />
+                  )}
+                  <p className="wand-actions">
+                    {h.sources
+                      .map((id) => byId.get(id))
+                      .filter((n): n is Note => !!n)
+                      .map((n) => (
+                        <button
+                          key={n.id}
+                          type="button"
+                          onClick={() => {
+                            flyTo(n);
+                            open(n);
+                          }}
+                        >
+                          {title(n.body)}
+                        </button>
+                      ))}
+                    <button type="button" onClick={() => void dismiss(h)}>
+                      erledigt
+                    </button>
+                  </p>
+                </article>
+              ))}
+            </div>
+          ) : sheet.mode === "help" ? (
+            <div className="wand-page">
+              <h1>Eine digitale Klowand der Intelligenz</h1>
+              <div className="wand-text">{`Hier schreibt jede und jeder aus dem Kreis von E23 hin, was ihr oder ihm zu KI durch den Kopf geht – und was sie mit uns Menschen macht. Ein Satz, ein Aphorismus, ein Widerspruch, ein ganzer Aufsatz. Nichts muss fertig sein.
+
+**Hinschreiben.** Doppelklick auf eine freie Stelle oder „+ schreiben“. Die erste Zeile ist die Überschrift, wenn man weit herauszoomt.
+
+**Artikel einfügen.** Einen Text von woanders einfach hineinkopieren. Schreib dazu, woher er stammt.
+
+**Dokumente hochladen.** PDF, Word (.docx) oder Textdatei über „Dokument hochladen“ – oder die Datei auf die Wand ziehen. Die Wand liest den Text heraus und hängt ihn als eigenen Text auf. Die Datei selbst wird nicht gespeichert. Bilder und gescannte Seiten ohne Texterkennung kann sie nicht lesen.
+
+**Ordnen.** Texte lassen sich an eine andere Stelle ziehen; was zusammengehört, rückt zusammen. Mit #wort im Text gibst du ihm ein Thema. Rechts stehen alle Themen, oben die Suche über alle Texte.
+
+**Was die KI tut.** Einmal am Tag – und jederzeit auf Knopfdruck unter „Hinweise der KI“ – liest eine KI alles, was neu ist oder geändert wurde. Sie
+
+– notiert zu jedem Text die Kernaussage und Stichwörter,
+– zieht Verbindungen zwischen Texten, die einander stützen, widersprechen oder weiterführen. Das sind die Linien auf der Wand; im geöffneten Text steht, warum,
+– schlägt vor, was daraus folgen könnte: ein Artikel, der noch fehlt, ein Gedanke, der offen ist, ein Produkt, ein Service,
+– entwirft gelegentlich eine Skizze, die einen Zusammenhang sichtbar macht.
+
+Die KI ändert keinen Text und löscht nichts. Ihre Hinweise sind Vorschläge; was nicht taugt, hakt ihr mit „erledigt“ ab.
+
+**Gut zu wissen.** Alles an der Wand sehen alle, die das Passwort von E23 haben, und alle können alles bearbeiten und löschen. Zum Lesen gehen die Texte an den KI-Dienst Claude von Anthropic. Schreib hier nichts hin, was dort nicht hin soll.`
+                .split("\n\n")
+                .map((para, i) => (
+                  <p key={i}>
+                    <Words text={para} pick={() => {}} />
+                  </p>
+                ))}</div>
+              <p className="wand-actions">
+                <button type="button" onClick={close}>
+                  schließen
+                </button>
+              </p>
+            </div>
           ) : (
             <form className="wand-page" onSubmit={save}>
               <textarea
                 name="body"
                 defaultValue={sheet.body}
                 required
-                maxLength={20000}
+                maxLength={maxLength}
                 autoFocus
                 placeholder={
-                  "Ein Satz, ein Aphorismus, ein ganzer Aufsatz.\n\nDie erste Zeile ist die Überschrift, wenn man weit herauszoomt. Mit #wort ordnest du den Text einem Thema zu."
+                  "Ein Satz, ein Aphorismus, ein ganzer Aufsatz – oder ein Artikel, den du hier einfügst.\n\nDie erste Zeile ist die Überschrift, wenn man weit herauszoomt. Mit #wort ordnest du den Text einem Thema zu."
                 }
               />
               <input

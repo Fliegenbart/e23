@@ -5,7 +5,7 @@ import { authenticated } from "@/lib/auth";
 import {
   ensureWall,
   getNoteBody,
-  listNotes,
+  readWall,
   searchNotes,
   wallMutation,
 } from "@/lib/wall";
@@ -52,7 +52,7 @@ export async function GET(req: NextRequest) {
     }
     const query = req.nextUrl.searchParams.get("q")?.trim().slice(0, 100);
     if (query) return json({ ids: await searchNotes(query) });
-    return json({ notes: await listNotes() });
+    return json(await readWall());
   } catch (error) {
     return failure(error);
   }
@@ -71,7 +71,7 @@ export async function POST(req: NextRequest) {
   if (!req.headers.get("content-type")?.includes("application/json"))
     return json({ error: "Ungültiges Format." }, 415);
   const raw = await req.text();
-  if (raw.length > 60000) return json({ error: "Der Text ist zu lang." }, 413);
+  if (raw.length > 400000) return json({ error: "Der Text ist zu lang." }, 413);
   let input: unknown;
   try {
     input = JSON.parse(raw);

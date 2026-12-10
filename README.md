@@ -43,6 +43,10 @@ Leads and contacts live in `e23_contacts` (`/projekte?ansicht=kontakte`, API `/a
 
 The wall (`/wand`, API `/api/wand`, table `e23_wall`, created on first use) is an endless pannable surface of plain texts about AI. Each text has a position; `#tags` in the text group them. Lists carry only the first 700 characters of a text, the full text is fetched when it is opened, and search runs on the server.
 
+**The wall's AI reader** (`lib/wall-agent.ts`, `/api/wand/agent`): once a day (Vercel Cron in `vercel.json`, 03:23 UTC) and on demand from the wall, Claude reads the texts that are new or changed, stores a one-line core and keywords per text, draws connections between texts (`e23_wall_links`) and writes hints for new articles, thoughts, products, services and sketches (`e23_wall_hints`). It never edits a text. A run takes whole texts up to about 400,000 characters; the rest waits for the next run. It needs two more environment variables on the server: `ANTHROPIC_API_KEY` (without it the reader reports that it is not set up) and `CRON_SECRET` (without it the daily run is refused; the button on the wall still works). Texts are sent to Anthropic's API for reading.
+
+**Documents on the wall** (`/api/wand/upload`): PDF, Word (.docx) and text files up to 4 MB. The server reads the text out (`unpdf`, `mammoth`) and stores it as a text of up to 100,000 characters; the file itself is not kept. Scanned pages without a text layer cannot be read.
+
 Provision an empty database once with `node scripts/setup-workspace.mjs`. The script creates tables/indexes without seeding content. For integration verification, run `TEST_BASE_URL=http://127.0.0.1:3010 node --test tests/*.test.mjs` against a running production build. The workspace test creates its own record and deletes only that UUID in a finally block. It checks auth, origin restrictions, validation, persistence, task progress, comments, stale-write conflicts and archive/restore.
 
 ## Blog (jetzt auf der Wand)
