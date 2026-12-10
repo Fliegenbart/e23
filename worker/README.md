@@ -1,0 +1,49 @@
+# Die KI der Wand auf dem Mac Studio
+
+Das Skript `e23-wand-worker.py` lässt die Texte der Wand von einem lokalen
+Qwen-Modell (Ollama) lesen. Die Wand ruft den Mac nie auf. Der Mac fragt alle
+zehn Minuten selbst nach, deshalb muss er von außen nicht erreichbar sein.
+
+## Einrichten
+
+1. Ollama läuft, und das Modell ist geladen: `ollama pull qwen3.8:27b-q8_0`.
+   Die MLX-Varianten können sich nicht an ein JSON-Schema halten. Das Skript
+   braucht das zwar nicht unbedingt, die GGUF-Variante (`-q8_0`) ist aber
+   erprobt.
+2. `sh worker/install.sh` ausführen. Das Skript kopiert sich nach
+   `~/Library/Application Support/E23 Wand/`, legt dort einmalig eine
+   `config.json` mit einem neuen Schlüssel an und meldet sich bei launchd an
+   (`de.e23.wand-worker`).
+3. Den Schlüssel bei Vercel als `WALL_WORKER_KEY` (Production) eintragen und
+   neu deployen. Den passenden Befehl, der den Schlüssel in die Zwischenablage
+   legt, gibt `install.sh` aus.
+
+## Konfiguration (`config.json`)
+
+| Feld | Standard | Bedeutung |
+| --- | --- | --- |
+| `wand_url` | `https://e23-mu.vercel.app` | Adresse der Wand |
+| `key` | – | Schlüssel, gleich `WALL_WORKER_KEY` bei Vercel |
+| `ollama_url` | `http://127.0.0.1:11434` | Ollama auf diesem Mac |
+| `model` | `qwen3.8:27b-q8_0` | Modellname wie in `ollama list` |
+| `think` | `true` | Das Modell denkt vor der Antwort nach (langsamer, besser) |
+| `format` | `free` | `free`: Schema im Prompt, Antwort wird hier geprüft. `schema`: Ollama erzwingt das Schema; dabei brechen Texte an geraden Anführungszeichen ab. |
+| `num_ctx` | `65536` | Kontextlänge |
+| `max_chars` / `index_chars` | `60000` / `30000` | Wie viel Text und Verzeichnis ein Durchgang höchstens holt |
+| `rounds` | `5` | Durchgänge pro Start, solange Arbeit wartet |
+
+Der Abstand zwischen zwei Starts steht in der launchd-Datei. Ändern lässt er
+sich mit `E23_WAND_INTERVAL=300 sh worker/install.sh`.
+
+## Was es tut
+
+Pro Durchgang holt das Skript einen Auftrag, schickt ihn an Ollama, prüft die
+Antwort streng (Form, Kürzel, Längen, höchstens fünf Hinweise, SVG nach
+derselben Regel wie die Wand) und schickt das Ergebnis zurück. Ist die Antwort
+unbrauchbar, fragt es das Modell ein zweites Mal. Scheitert auch das, meldet es
+der Wand den Grund, und die Arbeit wird wieder frei. Die Texte selbst speichert
+das Skript nicht, und es schreibt sie auch nicht ins Protokoll.
+
+Protokoll: `~/Library/Logs/e23-wand-worker.log`. Sofort starten:
+`launchctl kickstart gui/$(id -u)/de.e23.wand-worker`. Abschalten:
+`launchctl bootout gui/$(id -u)/de.e23.wand-worker`.

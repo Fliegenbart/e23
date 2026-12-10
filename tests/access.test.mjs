@@ -174,3 +174,39 @@ test("goals API requires a session and validates input", async () => {
   assert.equal((await send({ ...valid, due: "2027-02-31" })).status, 400);
   assert.equal((await send({ action: "toggle", id: "x", version: 1, done: true })).status, 400);
 });
+test("the AI worker door opens only with its own key, never with the site password or a session", async () => {
+  const url = `${base}/api/wand/worker`;
+  const take = (headers) =>
+    fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...headers },
+      body: JSON.stringify({ action: "take" }),
+    });
+  assert.equal((await fetch(url)).status, 405);
+  const closed = process.env.WALL_WORKER_KEY ? 401 : 503;
+  assert.equal((await take({})).status, closed);
+  assert.equal(
+    (await take({ Authorization: `Bearer ${process.env.SITE_PASSWORD}` })).status,
+    closed,
+  );
+  const login = await fetch(`${base}/api/login`, {
+    method: "POST",
+    redirect: "manual",
+    headers: { Origin: base, "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ password: process.env.SITE_PASSWORD }),
+  });
+  const cookie = login.headers.get("set-cookie")?.split(";")[0];
+  assert(cookie);
+  assert.equal((await take({ Cookie: cookie })).status, closed);
+  // The wall's own button needs a session, and only asks for a reading.
+  assert.equal(
+    (
+      await fetch(`${base}/api/wand/agent`, {
+        method: "POST",
+        headers: { Origin: base, "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "run" }),
+      })
+    ).status,
+    401,
+  );
+});

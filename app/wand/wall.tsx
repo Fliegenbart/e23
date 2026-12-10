@@ -9,19 +9,61 @@ import {
   type FormEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import type { Note } from "@/lib/wall-shared";
+import {
+  hintKinds,
+  maxLength,
+  type AgentState,
+  type Feed,
+  type Hint,
+  type Link,
+  type Note,
+  type WallData,
+} from "@/lib/wall-shared";
 
 /** screen = world * k + (x, y) */
 type View = { x: number; y: number; k: number };
 type Sheet =
   | { mode: "read"; note: Note; body: string | null }
-  | { mode: "write"; note?: Note; body: string; x: number; y: number };
+  | { mode: "write"; note?: Note; body: string; x: number; y: number }
+  | { mode: "hints" }
+  | { mode: "feeds" }
+  | { mode: "help" };
+const kindLabel = Object.fromEntries(hintKinds.map((k) => [k.id, k.label]));
+const uploadTypes = ".pdf,.docx,.txt,.md,.markdown,.text";
 
 const WIDTH = 320;
 const MIN = 0.03;
 const MAX = 2.5;
 const clamp = (k: number) => Math.min(MAX, Math.max(MIN, k));
 const title = (body: string) => body.split("\n", 1)[0].slice(0, 60);
+
+/** Pens on the wall: everyone writes in their own ink. */
+const inks = ["#1d1c19", "#1f3a5f", "#7a2e1d", "#2f4a36", "#4a3566", "#5a4a1c"];
+function hash(text: string) {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+/**
+ * How a text is written on the wall. A short line is scrawled big and a little
+ * crooked, a paragraph smaller, an essay or a news item set straight with a headline.
+ */
+function look(n: Note) {
+  const news = n.tags.includes("news");
+  const lines = n.body.split("\n");
+  const headed =
+    news || n.long || (lines.length > 2 && lines[1] === "" && lines[0].length <= 90);
+  const size = headed ? "essay" : n.body.length <= 90 ? "shout" : n.body.length <= 260 ? "say" : "plain";
+  const h = hash(n.id);
+  return {
+    news,
+    headed,
+    size,
+    width: size === "shout" ? 460 : size === "say" ? 400 : size === "essay" ? 360 : WIDTH,
+    turn: headed ? 0 : (((h % 1000) / 1000) * 2 - 1) * (size === "plain" ? 0.7 : 2.2),
+    ink: news ? "#55524a" : inks[n.author ? hash(n.author.toLowerCase()) % inks.length : 0],
+  };
+}
 
 async function api(url: string, options?: RequestInit) {
   const response = await fetch(url, { ...options, cache: "no-store" });
@@ -34,8 +76,8 @@ async function api(url: string, options?: RequestInit) {
     );
   return body;
 }
-const post = (data: unknown) =>
-  api("/api/wand", {
+const post = (data: unknown, url = "/api/wand") =>
+  api(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
@@ -56,9 +98,20 @@ function Words({
     line.split(/(\*\*[^*\n]+\*\*)/).map((bold, j) => {
       const strong = bold.startsWith("**") && bold.endsWith("**") && bold.length > 4;
       const parts = (strong ? bold.slice(2, -2) : bold)
-        .split(/(?<![\p{L}\p{N}_#])(#[\p{L}\p{N}_-]{2,40})/u)
+        .split(/(?<![\p{L}\p{N}_#])(#[\p{L}\p{N}_-]{2,40}|https:\/\/[^\s<>"]+[^\s<>".,;:!?)\]])/u)
         .map((part, i) =>
-          i % 2 ? (
+          i % 2 && part.startsWith("https://") ? (
+            <a
+              key={i}
+              href={part}
+              target="_blank"
+              rel="noopener noreferrer"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
+            >
+              {part.replace(/^https:\/\/(www\.)?/, "").slice(0, 60)}
+            </a>
+          ) : i % 2 ? (
             <button
               key={i}
               type="button"
@@ -105,6 +158,13 @@ function Words({
 
 export function Wall() {
   const [notes, setNotes] = useState<Note[]>([]);
+  const [links, setLinks] = useState<Link[]>([]);
+  const [hints, setHints] = useState<Hint[]>([]);
+  const [agent, setAgent] = useState<AgentState | null>(null);
+  const [feeds, setFeeds] = useState<Feed[]>([]);
+  const [hover, setHover] = useState<string | null>(null);
+  const [notice, setNotice] = useState("");
+  const fileInput = useRef<HTMLInputElement>(null);
   const [view, setView] = useState<View>({ x: 0, y: 0, k: 1 });
   const [size, setSize] = useState({ w: 1200, h: 800 });
   const [loaded, setLoaded] = useState(false);
@@ -131,10 +191,14 @@ export function Wall() {
 
   const load = useCallback(async () => {
     try {
-      const data = await api("/api/wand");
+      const data = (await api("/api/wand")) as WallData;
       setNotes(data.notes);
+      setLinks(data.links ?? []);
+      setHints(data.hints ?? []);
+      setAgent(data.agent ?? null);
+      setFeeds(data.feeds ?? []);
       setError("");
-      return data.notes as Note[];
+      return data.notes;
     } catch (e) {
       setError((e as Error).message);
       return null;
@@ -262,7 +326,7 @@ export function Wall() {
 
   function down(e: ReactPointerEvent<HTMLDivElement>) {
     const target = e.target as HTMLElement;
-    if (target.closest(".wand-sheet, .wand-bar")) return;
+    if (target.closest(".wand-sheet, .wand-bar, .wand-notice")) return;
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     e.currentTarget.setPointerCapture(e.pointerId);
     const points = [...pointers.current.values()];
@@ -347,6 +411,17 @@ export function Wall() {
     setSheet(null);
     history.replaceState(null, "", "/wand");
   }
+  // Escape closes whatever is open, wherever the focus happens to be.
+  const closeRef = useRef(close);
+  closeRef.current = close;
+  useEffect(() => {
+    if (!sheet) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeRef.current();
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [sheet]);
   /** A free spot near the given point, so new texts never land on old ones. */
   function freeSpot(x: number, y: number) {
     for (let i = 0; i < 400; i++) {
@@ -406,6 +481,77 @@ export function Wall() {
     }
   }
 
+  /** A document becomes a text: the server reads its words and hangs them up. */
+  async function upload(file: File, at?: { x: number; y: number }) {
+    if (busy) return;
+    const center = toWorld(size.w / 2 - (WIDTH / 2) * view.k, size.h / 3);
+    const spot = at ?? freeSpot(center.x, center.y);
+    const form = new FormData();
+    form.set("file", file);
+    form.set("author", author);
+    form.set("x", String(spot.x));
+    form.set("y", String(spot.y));
+    setBusy(true);
+    setError("");
+    setNotice(`„${file.name}“ wird gelesen …`);
+    try {
+      const made = await api("/api/wand/upload", { method: "POST", body: form });
+      const list = await load();
+      const note = list?.find((n) => n.id === made.id);
+      if (note) flyTo(note);
+      setNotice(`„${file.name}“ hängt an der Wand.`);
+    } catch (e) {
+      setNotice("");
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function readNow() {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const result = await post({ action: "run" }, "/api/wand/agent");
+      await load();
+      setNotice(result.note);
+    } catch (e) {
+      setNotice("");
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function dismiss(hint: Hint) {
+    setHints((list) => list.filter((h) => h.id !== hint.id));
+    try {
+      await post({ action: "dismiss", id: hint.id }, "/api/wand/agent");
+    } catch (e) {
+      setError((e as Error).message);
+      void load();
+    }
+  }
+
+  async function feedAction(data: Record<string, unknown>, done?: string) {
+    if (busy) return false;
+    setBusy(true);
+    setError("");
+    if (data.action === "pull") setNotice("Die Feeds werden abgerufen …");
+    try {
+      const result = await post(data, "/api/wand/feeds");
+      await load();
+      setNotice(result.note ?? done ?? "");
+      return true;
+    } catch (e) {
+      setNotice("");
+      setError((e as Error).message);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const byId = useMemo(() => new Map(notes.map((n) => [n.id, n])), [notes]);
   const tags = useMemo(() => {
     const count = new Map<string, number>();
     for (const n of notes) for (const t of n.tags) count.set(t, (count.get(t) || 0) + 1);
@@ -425,18 +571,42 @@ export function Wall() {
     (n) => n.id === dragging || (n.x > left && n.x < right && n.y > top && n.y < bottom),
   );
   const level = view.k < 0.12 ? "dots" : view.k < 0.4 ? "titles" : "texts";
+  const shown = new Set(visible.map((n) => n.id));
+  const lines = links
+    .filter((l) => (shown.has(l.a) || shown.has(l.b)) && byId.has(l.a) && byId.has(l.b))
+    .slice(0, 3000);
 
   return (
     <div
       ref={root}
       className={`wand ${level}${dragging ? " is-dragging" : ""}`}
+      style={(() => {
+        // A dot grid that moves with the surface, so its endlessness is visible.
+        let step = 48 * view.k;
+        while (step < 22) step *= 4;
+        return {
+          ["--gs" as string]: `${step}px`,
+          ["--gx" as string]: `${view.x}px`,
+          ["--gy" as string]: `${view.y}px`,
+        };
+      })()}
       onPointerDown={down}
       onPointerMove={move}
       onPointerUp={up}
       onPointerCancel={up}
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes("Files")) e.preventDefault();
+      }}
+      onDrop={(e) => {
+        const file = e.dataTransfer.files[0];
+        if (!file) return;
+        e.preventDefault();
+        const p = toWorld(e.clientX, e.clientY);
+        void upload(file, { x: Math.round(p.x), y: Math.round(p.y) });
+      }}
       onDoubleClick={(e) => {
         const target = e.target as HTMLElement;
-        if (target.closest("[data-note], .wand-sheet, .wand-bar")) return;
+        if (target.closest("[data-note], .wand-sheet, .wand-bar, .wand-notice")) return;
         const p = toWorld(e.clientX, e.clientY);
         write({ x: Math.round(p.x), y: Math.round(p.y) });
       }}
@@ -448,41 +618,106 @@ export function Wall() {
           ["--k" as string]: view.k,
         }}
       >
-        {visible.map((n) => (
-          <article
-            key={n.id}
-            data-note={n.id}
-            className={`wand-note${filtering && !matches(n) ? " is-dim" : ""}${n.id === dragging ? " is-held" : ""}`}
-            style={{ left: n.x, top: n.y, width: WIDTH }}
-            title={level === "texts" ? undefined : title(n.body)}
-          >
-            {level === "texts" ? (
-              <>
-                <p>
-                  <Words text={n.body} pick={setTag} />
-                  {n.long && <span className="wand-more"> … weiterlesen</span>}
-                </p>
-                <footer>
-                  {n.author || "ohne Namen"} · {n.created}
-                </footer>
-              </>
-            ) : level === "titles" ? (
-              <p>{title(n.body)}</p>
-            ) : (
-              <i />
-            )}
-          </article>
-        ))}
+        <svg className="wand-lines" aria-hidden="true">
+          {lines.map((l) => {
+            const a = byId.get(l.a)!;
+            const b = byId.get(l.b)!;
+            const [x1, y1, x2, y2] = [a.x - 10, a.y + 14, b.x - 10, b.y + 14];
+            // A slight bow, like a line drawn by hand.
+            const bend = 0.12 * (hash(l.a + l.b) % 2 ? 1 : -1);
+            const cx = (x1 + x2) / 2 - (y2 - y1) * bend;
+            const cy = (y1 + y2) / 2 + (x2 - x1) * bend;
+            return (
+              <path
+                key={l.a + l.b}
+                d={`M${x1} ${y1} Q${cx} ${cy} ${x2} ${y2}`}
+                className={
+                  hover && (l.a === hover || l.b === hover)
+                    ? "is-hot"
+                    : filtering && !(matches(a) && matches(b))
+                      ? "is-dim"
+                      : undefined
+                }
+              />
+            );
+          })}
+        </svg>
+        {visible.map((n) => {
+          const style = look(n);
+          const head = style.headed ? n.body.split("\n", 1)[0] : "";
+          const rest = style.headed ? n.body.slice(head.length).replace(/^\n+/, "") : n.body;
+          return (
+            <article
+              key={n.id}
+              data-note={n.id}
+              className={`wand-note is-${style.size}${style.news ? " is-news" : ""}${filtering && !matches(n) ? " is-dim" : ""}${n.id === dragging ? " is-held" : ""}`}
+              style={{
+                left: n.x,
+                top: n.y,
+                width: style.width,
+                ["--turn" as string]: `${style.turn}deg`,
+                ["--ink" as string]: style.ink,
+              }}
+              title={level === "texts" ? undefined : title(n.body)}
+              onPointerEnter={() => setHover(n.id)}
+              onPointerLeave={() => setHover((h) => (h === n.id ? null : h))}
+            >
+              {level === "texts" ? (
+                <>
+                  {style.news && <span className="wand-label">Aus dem Netz</span>}
+                  {head && <h3>{head}</h3>}
+                  <p>
+                    <Words text={rest} pick={setTag} />
+                    {n.long && <span className="wand-more"> … weiterlesen</span>}
+                  </p>
+                  <footer>
+                    {n.author || "ohne Namen"} · {n.created}
+                    {n.source && ` · aus ${n.source}`}
+                  </footer>
+                </>
+              ) : level === "titles" ? (
+                <p>{title(n.body)}</p>
+              ) : (
+                <i />
+              )}
+            </article>
+          );
+        })}
       </div>
 
       <header className="wand-bar wand-top">
-        <a href="/">E23</a>
+        <a className="wand-home" href="/" aria-label="E23 – zum Manifest">
+          E23
+        </a>
         <strong>Die Wand</strong>
         <span>
           {notes.length} {notes.length === 1 ? "Text" : "Texte"}
         </span>
-        <button type="button" onClick={() => write()}>
+        <button type="button" className="wand-main" onClick={() => write()}>
           + schreiben
+        </button>
+        <button type="button" disabled={busy} onClick={() => fileInput.current?.click()}>
+          hochladen
+        </button>
+        <input
+          ref={fileInput}
+          type="file"
+          accept={uploadTypes}
+          hidden
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (file) void upload(file);
+          }}
+        />
+        <button type="button" onClick={() => setSheet({ mode: "hints" })}>
+          KI{hints.length ? ` · ${hints.length}` : ""}
+        </button>
+        <button type="button" onClick={() => setSheet({ mode: "feeds" })}>
+          Feeds
+        </button>
+        <button type="button" onClick={() => setSheet({ mode: "help" })}>
+          wie das hier funktioniert
         </button>
         <input
           type="search"
@@ -560,10 +795,18 @@ export function Wall() {
           </button>
         </p>
       )}
+      {notice && !error && (
+        <p className="wand-bar wand-notice" role="status">
+          {notice}{" "}
+          <button type="button" onClick={() => setNotice("")}>
+            schließen
+          </button>
+        </p>
+      )}
       {loaded && !notes.length && !sheet && !error && (
         <p className="wand-empty">
           Die Wand ist noch leer. Doppelklick auf eine beliebige Stelle, und der
-          erste Gedanke steht da.
+          erste Gedanke steht da. Oder zieh ein Dokument hierher.
         </p>
       )}
 
@@ -572,22 +815,32 @@ export function Wall() {
           className="wand-sheet"
           role="dialog"
           aria-modal="true"
-          aria-label={sheet.mode === "read" ? "Text lesen" : "Text schreiben"}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") close();
-          }}
+          aria-label={
+            {
+              read: "Text lesen",
+              write: "Text schreiben",
+              hints: "Hinweise der KI",
+              feeds: "Feeds",
+              help: "Wie die Wand funktioniert",
+            }[sheet.mode]
+          }
           onPointerDown={(e) => {
             if (e.target === e.currentTarget) close();
           }}
         >
           {sheet.mode === "read" ? (
             <div className="wand-page">
+              {look(sheet.note).headed && <h1>{sheet.note.body.split("\n", 1)[0]}</h1>}
               <div className="wand-text">
                 {sheet.body === null ? (
                   "…"
                 ) : (
                   <Words
-                    text={sheet.body}
+                    text={
+                      look(sheet.note).headed
+                        ? sheet.body.slice(sheet.body.indexOf("\n") + 1).replace(/^\n+/, "")
+                        : sheet.body
+                    }
                     pick={(t) => {
                       setTag(t);
                       close();
@@ -597,7 +850,59 @@ export function Wall() {
               </div>
               <p className="wand-meta">
                 {sheet.note.author || "ohne Namen"} · {sheet.note.created}
+                {sheet.note.source && ` · aus ${sheet.note.source}`}
               </p>
+              {(() => {
+                const note = byId.get(sheet.note.id) ?? sheet.note;
+                const near = links
+                  .filter((l) => l.a === note.id || l.b === note.id)
+                  .map((l) => ({
+                    other: byId.get(l.a === note.id ? l.b : l.a),
+                    reason: l.reason,
+                  }))
+                  .filter((l) => l.other);
+                if (!note.digest && !near.length) return null;
+                return (
+                  <aside className="wand-ai">
+                    <h2>Was die KI darin sieht</h2>
+                    {note.digest && <p>{note.digest}</p>}
+                    {note.keywords.length > 0 && (
+                      <p className="wand-meta">
+                        {note.keywords.map((k) => (
+                          <button
+                            key={k}
+                            type="button"
+                            onClick={() => {
+                              setQuery(k);
+                              close();
+                            }}
+                          >
+                            {k}
+                          </button>
+                        ))}
+                      </p>
+                    )}
+                    {near.length > 0 && (
+                      <ul>
+                        {near.map(({ other, reason }) => (
+                          <li key={other!.id}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                flyTo(other!);
+                                open(other!);
+                              }}
+                            >
+                              {title(other!.body)}
+                            </button>
+                            {reason && <span> — {reason}</span>}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </aside>
+                );
+              })()}
               <p className="wand-actions">
                 <button type="button" onClick={close} autoFocus>
                   schließen
@@ -633,16 +938,216 @@ export function Wall() {
                 </button>
               </p>
             </div>
+          ) : sheet.mode === "hints" ? (
+            <div className="wand-page">
+              <h1>Hinweise der KI</h1>
+              <p className="wand-meta">
+                {!agent
+                  ? ""
+                  : !agent.configured
+                    ? "Die KI ist auf dem Server noch nicht eingerichtet."
+                    : [
+                        `${agent.pending} ${agent.pending === 1 ? "Text wartet" : "Texte warten"} aufs Lesen.`,
+                        agent.running
+                          ? "Die KI liest gerade."
+                          : agent.requested
+                            ? "Lesen ist angefragt; der Rechner mit der KI holt die Texte beim nächsten Nachfragen ab."
+                            : "",
+                        agent.lastRun ? `Zuletzt gelesen: ${agent.lastRun}.` : "",
+                        agent.lastNote,
+                        agent.workerAway
+                          ? agent.workerSeen
+                            ? `Der Rechner mit der KI hat sich seit ${agent.workerSeen} nicht gemeldet.`
+                            : "Der Rechner mit der KI hat sich noch nie gemeldet."
+                          : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" ")}
+              </p>
+              <p className="wand-actions">
+                <button
+                  type="button"
+                  disabled={
+                    busy ||
+                    !agent?.configured ||
+                    agent.requested ||
+                    agent.running ||
+                    !agent.pending
+                  }
+                  onClick={() => void readNow()}
+                >
+                  {agent?.running
+                    ? "die KI liest …"
+                    : agent?.requested
+                      ? "angefragt"
+                      : "KI jetzt lesen lassen"}
+                </button>
+                <button type="button" onClick={close} autoFocus>
+                  schließen
+                </button>
+              </p>
+              {!hints.length && (
+                <p className="wand-meta">
+                  Noch keine Hinweise. Sie entstehen, wenn die KI neue Texte
+                  gelesen hat.
+                </p>
+              )}
+              {hints.map((h) => (
+                <article className="wand-advice" key={h.id}>
+                  <p className="wand-meta">
+                    {kindLabel[h.kind]} · {h.created}
+                  </p>
+                  <h2>{h.title}</h2>
+                  <p className="wand-text">{h.body}</p>
+                  {h.svg && (
+                    // An image cannot run scripts or load anything, whatever the markup says.
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      alt={`Skizze: ${h.title}`}
+                      src={"data:image/svg+xml;utf8," + encodeURIComponent(h.svg)}
+                    />
+                  )}
+                  <p className="wand-actions">
+                    {h.sources
+                      .map((id) => byId.get(id))
+                      .filter((n): n is Note => !!n)
+                      .map((n) => (
+                        <button
+                          key={n.id}
+                          type="button"
+                          onClick={() => {
+                            flyTo(n);
+                            open(n);
+                          }}
+                        >
+                          {title(n.body)}
+                        </button>
+                      ))}
+                    <button type="button" onClick={() => void dismiss(h)}>
+                      erledigt
+                    </button>
+                  </p>
+                </article>
+              ))}
+            </div>
+          ) : sheet.mode === "feeds" ? (
+            <div className="wand-page">
+              <h1>Aus dem Netz</h1>
+              <p className="wand-text">
+                Die Wand holt sich einmal am Tag neue Artikel aus diesen Feeds und
+                hängt sie mit Titel, Anriss und Link auf. Die KI liest sie mit.
+              </p>
+              <p className="wand-actions">
+                <button
+                  type="button"
+                  disabled={busy || !feeds.length}
+                  onClick={() => void feedAction({ action: "pull" })}
+                >
+                  {busy ? "wird abgerufen …" : "jetzt abrufen"}
+                </button>
+                <button type="button" onClick={close}>
+                  schließen
+                </button>
+              </p>
+              {feeds.map((f) => (
+                <article className="wand-advice" key={f.id}>
+                  <h2>{f.title || f.url}</h2>
+                  <p className="wand-meta">
+                    {f.url}
+                    <br />
+                    {f.lastChecked ? `Zuletzt abgerufen: ${f.lastChecked}` : "Noch nicht abgerufen"}
+                    {f.lastError && ` · ${f.lastError}`}
+                  </p>
+                  <p className="wand-actions">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        window.confirm("Diesen Feed entfernen? Schon aufgehängte Artikel bleiben.") &&
+                        void feedAction({ action: "remove", id: f.id }, "Feed entfernt.")
+                      }
+                    >
+                      entfernen
+                    </button>
+                  </p>
+                </article>
+              ))}
+              <form
+                className="wand-advice"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const form = e.currentTarget;
+                  const url = String(new FormData(form).get("url") || "").trim();
+                  void feedAction({ action: "add", url }, "Feed hinzugefügt.").then(
+                    (ok) => ok && form.reset(),
+                  );
+                }}
+              >
+                <h2>Feed hinzufügen</h2>
+                <input
+                  name="url"
+                  type="url"
+                  required
+                  maxLength={300}
+                  placeholder="https://…/feed (RSS oder Atom)"
+                  aria-label="Adresse des Feeds"
+                />
+                <p className="wand-actions">
+                  <button type="submit" disabled={busy}>
+                    hinzufügen
+                  </button>
+                </p>
+              </form>
+            </div>
+          ) : sheet.mode === "help" ? (
+            <div className="wand-page">
+              <h1>Eine digitale Klowand der Intelligenz</h1>
+              <div className="wand-text">{`Hier schreibt jede und jeder aus dem Kreis von E23 hin, was ihr oder ihm zu KI durch den Kopf geht – und was sie mit uns Menschen macht. Ein Satz, ein Aphorismus, ein Widerspruch, ein ganzer Aufsatz. Nichts muss fertig sein.
+
+**Hinschreiben.** Doppelklick auf eine freie Stelle oder „+ schreiben“. Die erste Zeile ist die Überschrift, wenn man weit herauszoomt.
+
+**Artikel einfügen.** Einen Text von woanders einfach hineinkopieren. Schreib dazu, woher er stammt.
+
+**Dokumente hochladen.** PDF, Word (.docx) oder Textdatei über „Dokument hochladen“ – oder die Datei auf die Wand ziehen. Die Wand liest den Text heraus und hängt ihn als eigenen Text auf. Die Datei selbst wird nicht gespeichert. Bilder und gescannte Seiten ohne Texterkennung kann sie nicht lesen.
+
+**Nachrichten von außen.** Unter „Feeds“ stehen RSS-Feeds, aus denen sich die Wand einmal am Tag neue Artikel holt. Sie hängen mit Titel, Anriss und Link an der Wand, markiert mit #news. Feeds kann jede und jeder hinzufügen oder entfernen.
+
+**Ordnen.** Texte lassen sich an eine andere Stelle ziehen; was zusammengehört, rückt zusammen. Mit #wort im Text gibst du ihm ein Thema. Rechts stehen alle Themen, oben die Suche über alle Texte.
+
+**Was die KI tut.** Eine KI liest alles, was neu ist oder geändert wurde – von selbst, sobald ein Text etwa zehn Minuten in Ruhe hängt, und auf Anfrage unter „Hinweise der KI“. Sie
+
+– notiert zu jedem Text die Kernaussage und Stichwörter,
+– zieht Verbindungen zwischen Texten, die einander stützen, widersprechen oder weiterführen. Das sind die Linien auf der Wand; im geöffneten Text steht, warum,
+– schlägt vor, was daraus folgen könnte: ein Artikel, der noch fehlt, ein Gedanke, der offen ist, ein Produkt, ein Service,
+– entwirft gelegentlich eine Skizze, die einen Zusammenhang sichtbar macht.
+
+Die KI ändert keinen Text und löscht nichts. Ihre Hinweise sind Vorschläge; was nicht taugt, hakt ihr mit „erledigt“ ab.
+
+**Wo die KI läuft.** Es ist ein offenes Sprachmodell (Qwen) auf Davids Mac Studio, kein KI-Dienst im Netz. Der Rechner fragt alle paar Minuten bei der Wand nach, ob es etwas zu lesen gibt, holt die Texte ab, liest sie bei sich und schickt nur das Ergebnis zurück. Ist er aus, bleibt die Arbeit liegen, bis er wieder da ist. Ein Durchgang dauert je nach Menge einige Minuten.
+
+**Gut zu wissen.** Alles an der Wand sehen alle, die das Passwort von E23 haben, und alle können alles bearbeiten und löschen. Zum Lesen gehen die Texte von der Wand zu Davids Mac Studio; dort werden sie gelesen, aber nicht gespeichert. An einen KI-Anbieter gehen sie nicht.`
+                .split("\n\n")
+                .map((para, i) => (
+                  <p key={i}>
+                    <Words text={para} pick={() => {}} />
+                  </p>
+                ))}</div>
+              <p className="wand-actions">
+                <button type="button" onClick={close}>
+                  schließen
+                </button>
+              </p>
+            </div>
           ) : (
             <form className="wand-page" onSubmit={save}>
               <textarea
                 name="body"
                 defaultValue={sheet.body}
                 required
-                maxLength={20000}
+                maxLength={maxLength}
                 autoFocus
                 placeholder={
-                  "Ein Satz, ein Aphorismus, ein ganzer Aufsatz.\n\nDie erste Zeile ist die Überschrift, wenn man weit herauszoomt. Mit #wort ordnest du den Text einem Thema zu."
+                  "Ein Satz, ein Aphorismus, ein ganzer Aufsatz – oder ein Artikel, den du hier einfügst.\n\nDie erste Zeile ist die Überschrift, wenn man weit herauszoomt. Mit #wort ordnest du den Text einem Thema zu."
                 }
               />
               <input

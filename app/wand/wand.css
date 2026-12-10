@@ -252,3 +252,365 @@
     font-size: 17px;
   }
 }
+
+/* What the AI adds: connections as hairlines, its reading, its hints. */
+.wand-lines {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+.wand-lines line {
+  stroke: #b9a48f;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.wand-lines line.is-dim {
+  opacity: 0.15;
+}
+.wand-notice {
+  top: 46px;
+  left: 0;
+  color: #55524a;
+}
+.wand-page h1 {
+  margin: 0 0 18px;
+  font-size: 26px;
+  line-height: 1.25;
+  font-weight: normal;
+  font-style: italic;
+}
+.wand-page h2 {
+  margin: 0 0 6px;
+  font-size: 1em;
+  font-weight: bold;
+}
+.wand-page .wand-text p {
+  margin: 0 0 1em;
+}
+.wand-ai {
+  margin-top: 30px;
+  padding-top: 18px;
+  border-top: 1px solid #d9d4c6;
+  font-size: 15px;
+}
+.wand-ai h2 {
+  font-size: 13px;
+  font-weight: normal;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #8a867b;
+}
+.wand-ai p {
+  margin: 0 0 8px;
+}
+.wand-ai ul {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.wand-ai li {
+  margin-bottom: 8px;
+}
+.wand-ai li span {
+  color: #55524a;
+}
+.wand-ai .wand-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0 0 8px;
+}
+.wand-advice {
+  margin-top: 34px;
+  padding-top: 20px;
+  border-top: 1px solid #d9d4c6;
+}
+.wand-advice .wand-meta {
+  margin: 0 0 6px;
+}
+.wand-advice img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 16px;
+}
+@media (max-width: 700px) {
+  .wand-top {
+    gap: 4px 14px;
+    font-size: 13px;
+  }
+}
+
+/* ————— The look: scrawls in many inks on a dotted, endless sheet. ————— */
+.wand {
+  background-color: #f4f0e4;
+  background-image: radial-gradient(circle, #cfc8b4 1px, transparent 1.4px);
+  background-size: var(--gs, 48px) var(--gs, 48px);
+  background-position: var(--gx, 0) var(--gy, 0);
+}
+.wand-note {
+  color: var(--ink, #1d1c19);
+  transform: rotate(var(--turn, 0deg));
+  transform-origin: 0 0;
+  transition:
+    opacity 0.2s,
+    transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: wand-in 0.35s ease-out both;
+}
+@keyframes wand-in {
+  from {
+    opacity: 0;
+  }
+}
+.wand-note:hover {
+  transform: rotate(0deg) scale(1.015);
+  z-index: 2;
+}
+.wand-note:hover p {
+  color: inherit;
+}
+.wand-note.is-shout p {
+  font: 44px/1.05 "Instrument Serif", Georgia, serif;
+  letter-spacing: -0.01em;
+}
+.wand-note.is-say p {
+  font: 27px/1.2 "Instrument Serif", Georgia, serif;
+}
+.wand-note.is-shout .wand-tag,
+.wand-note.is-say .wand-tag {
+  font: 15px/1.4 Georgia, serif;
+  vertical-align: middle;
+}
+.wand-note h3 {
+  margin: 0 0 10px;
+  font: 31px/1.08 "Instrument Serif", Georgia, serif;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.wand-note.is-essay p {
+  font-size: 15px;
+  line-height: 1.5;
+  max-height: 15em;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(#000 70%, transparent);
+  mask-image: linear-gradient(#000 70%, transparent);
+}
+.wand-note.is-essay {
+  padding-left: 14px;
+  border-left: 2px solid var(--ink, #1d1c19);
+}
+.wand-note footer {
+  margin-top: 8px;
+  font: 500 10px/1.4 Manrope, system-ui, sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #8a867b;
+}
+.wand-label {
+  display: block;
+  margin-bottom: 6px;
+  font: 600 9px/1.4 Manrope, system-ui, sans-serif;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #9a4a2a;
+}
+.wand-note.is-news {
+  border-left-color: #9a4a2a;
+}
+.wand-note.is-news h3 {
+  font-size: 24px;
+  color: #1d1c19;
+}
+.wand-note.is-news p {
+  max-height: 9em;
+}
+.wand-note a {
+  color: #9a4a2a;
+}
+.wand.titles .wand-note,
+.wand.dots .wand-note {
+  transform: none;
+  border: 0;
+  padding: 0;
+  animation: none;
+}
+.wand.titles .wand-note p {
+  font: calc(13px / var(--k)) / 1.3 Georgia, serif;
+  max-height: none;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.wand.dots .wand-note i {
+  background: var(--ink, #1d1c19);
+  width: calc(6px / var(--k));
+  height: calc(6px / var(--k));
+}
+
+.wand-lines path {
+  fill: none;
+  stroke: #9a4a2a;
+  stroke-opacity: 0.4;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  transition: stroke-opacity 0.2s;
+}
+.wand-lines path.is-hot {
+  stroke-opacity: 1;
+  stroke-width: 1.6;
+}
+.wand-lines path.is-dim {
+  stroke-opacity: 0.08;
+}
+
+.wand-bar {
+  font: 500 11px/1.6 Manrope, system-ui, sans-serif;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  background: none;
+}
+.wand-top {
+  align-items: center;
+  gap: 6px 20px;
+  padding: 14px 20px;
+  background: linear-gradient(#f4f0e4 55%, #f4f0e400);
+}
+.wand-bottom {
+  background: linear-gradient(#f4f0e400, #f4f0e4 45%);
+}
+.wand-bar button {
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+}
+.wand-bar button:hover:not(:disabled) {
+  border-bottom-color: currentColor;
+}
+.wand .wand-home {
+  font-weight: 700;
+  text-decoration: none;
+}
+.wand-top strong {
+  margin: -6px 4px -4px 0;
+  font: italic 30px/1 "Instrument Serif", Georgia, serif;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.wand .wand-main {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 99px;
+  background: #1d1c19;
+  color: #f4f0e4;
+}
+.wand .wand-main:hover:not(:disabled) {
+  background: #9a4a2a;
+}
+.wand-top input[type="search"] {
+  font: inherit;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  width: 170px;
+}
+.wand-tags {
+  top: 58px;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  font-size: 12px;
+}
+.wand-error,
+.wand-notice {
+  top: 58px;
+  text-transform: none;
+  letter-spacing: 0.02em;
+  font-size: 13px;
+}
+.wand-empty {
+  font: italic 26px/1.3 "Instrument Serif", Georgia, serif;
+}
+
+.wand-sheet {
+  background: #f4f0e4f5;
+  animation: wand-in 0.2s ease-out both;
+}
+.wand-page {
+  padding-top: 90px;
+  font-size: 19px;
+}
+.wand-page h1 {
+  margin: 0 0 26px;
+  font: 52px/1.02 "Instrument Serif", Georgia, serif;
+  letter-spacing: -0.015em;
+}
+.wand-page .wand-heading {
+  display: inline-block;
+  margin-top: 0.6em;
+  font: 30px/1.15 "Instrument Serif", Georgia, serif;
+}
+.wand-page .wand-quote {
+  display: inline-block;
+  padding-left: 16px;
+  border-left: 2px solid #9a4a2a;
+}
+.wand-meta,
+.wand-actions {
+  font: 500 11px/1.7 Manrope, system-ui, sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.wand-actions button {
+  text-decoration: none;
+  border-bottom: 1px solid currentColor;
+}
+.wand-ai h2,
+.wand-advice .wand-meta {
+  font: 600 10px/1.6 Manrope, system-ui, sans-serif;
+  letter-spacing: 0.14em;
+  color: #9a4a2a;
+}
+.wand-advice h2 {
+  font: 30px/1.12 "Instrument Serif", Georgia, serif;
+  margin-bottom: 10px;
+}
+.wand-ai .wand-meta button {
+  text-decoration: none;
+  border-bottom: 1px solid #c9c4b6;
+}
+.wand-advice .wand-meta {
+  text-transform: none;
+  letter-spacing: 0.02em;
+  font-weight: 500;
+  font-size: 12px;
+  color: #8a867b;
+  overflow-wrap: anywhere;
+}
+.wand-advice > .wand-meta:first-child {
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-size: 10px;
+  color: #9a4a2a;
+}
+@media (max-width: 700px) {
+  .wand-top {
+    gap: 4px 14px;
+    font-size: 10px;
+  }
+  .wand-top strong {
+    font-size: 24px;
+  }
+  .wand-page h1 {
+    font-size: 38px;
+  }
+  .wand-page {
+    padding-top: 50px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wand-note,
+  .wand-sheet {
+    animation: none;
+    transition: none;
+  }
+}
