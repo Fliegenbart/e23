@@ -425,11 +425,6 @@ export function KreisScreen({
               ))}
             </div>
           )}
-
-          <p className="kreis-hint">
-            Dein Name leuchtet? Dann such die anderen. Oder tippe auf deinen
-            Namen.
-          </p>
         </Stage>
       </div>
       {embedded && (
