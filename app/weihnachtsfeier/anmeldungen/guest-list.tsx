@@ -18,7 +18,10 @@ export type Guest = {
   when: string;
   /** Version of the portrait, or null without one. */
   photo: string | null;
+  /** Which host this guest comes from; empty if not set. */
+  host: Host;
 };
+type Host = "" | "david" | "daniel" | "stefan";
 
 const plural = (n: number, one: string, many: string) =>
   `${n} ${n === 1 ? one : many}`;
@@ -124,6 +127,17 @@ export function GuestList({
     setError("Der Status wurde nicht gespeichert. Bitte versuche es erneut.");
   }
 
+  async function assign(row: Guest, host: Host) {
+    patch(row.id, { host });
+    setError("");
+    try {
+      const response = await send("PATCH", { id: row.id, host });
+      if (response.ok || response.status === 401) return;
+    } catch {}
+    patch(row.id, { host: row.host });
+    setError("Der Kontakt wurde nicht gespeichert. Bitte versuche es erneut.");
+  }
+
   async function rename(row: Guest, value: string) {
     const name = value.trim();
     setEditing(null);
@@ -206,6 +220,7 @@ export function GuestList({
             email: null,
             attended: false,
             photo: null,
+            host: "",
             when: when.format(new Date(saved.created_at)),
           },
         ]);
@@ -344,6 +359,7 @@ export function GuestList({
                 <th>War da</th>
                 <th>Foto</th>
                 <th>Name</th>
+                <th>Kontakt von</th>
                 <th>Status</th>
                 <th>E-Mail</th>
                 <th>Personen</th>
@@ -432,6 +448,19 @@ export function GuestList({
                         {row.name}
                       </button>
                     )}
+                  </td>
+                  <td>
+                    <select
+                      className={`feier-status feier-host is-${row.host || "none"}`}
+                      value={row.host}
+                      onChange={(event) => assign(row, event.target.value as Host)}
+                      aria-label={`Kontakt von: ${row.name}`}
+                    >
+                      <option value="">–</option>
+                      <option value="david">David</option>
+                      <option value="daniel">Daniel</option>
+                      <option value="stefan">Stefan</option>
+                    </select>
                   </td>
                   <td>
                     <select

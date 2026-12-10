@@ -889,6 +889,19 @@
   border-style: dashed;
   color: var(--muted);
 }
+.feier-host.is-none {
+  border-style: dashed;
+  color: var(--muted);
+}
+.feier-host.is-david {
+  border-color: #ff6a3d;
+}
+.feier-host.is-daniel {
+  border-color: #00b877;
+}
+.feier-host.is-stefan {
+  border-color: #4d8df0;
+}
 .feier-status.is-abgesagt {
   border-color: var(--orange);
   color: var(--orange);

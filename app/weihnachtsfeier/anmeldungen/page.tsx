@@ -70,6 +70,7 @@ export default async function AnmeldungenPage() {
               status: row.status,
               attended: row.attended,
               photo: row.photo ?? null,
+              host: row.host ?? "",
               when: when.format(new Date(row.created_at)),
             }))}
             links={
