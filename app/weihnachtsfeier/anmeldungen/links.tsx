@@ -454,8 +454,8 @@ export function Links({
                   .map((id) => byId.get(id)!.name)
                   .join(" · ")}
               </strong>
+              {litLink.question && <p className="feier-links-ask">„{litLink.question}“</p>}
               {litLink.reason && <p>{litLink.reason}</p>}
-              {litLink.question && <p><em>„{litLink.question}“</em></p>}
               {litLink.host && <small>Stellt vor: {litLink.host}</small>}
             </div>
           )}
@@ -509,8 +509,8 @@ export function Links({
                             .map((id) => byId.get(id)!.name)
                             .join(" · ")}
                         </strong>
+                        {link.question && <p className="feier-links-ask">„{link.question}“</p>}
                         <p>{link.reason || "Noch keine Begründung eingetragen."}</p>
-                        {link.question && <p><em>„{link.question}“</em></p>}
                         {link.host && <small>Stellt vor: {link.host}</small>}
                         {link.done && <small>Schon vorgestellt.</small>}
                       </>

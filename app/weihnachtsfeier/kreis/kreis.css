@@ -191,18 +191,18 @@
   display: -webkit-box;
   margin: 1.4cqh 0 0;
   overflow: hidden;
-  font-size: clamp(12px, 1.9cqh, 28px);
+  font-size: clamp(11px, 1.6cqh, 24px);
   line-height: 1.35;
-  color: #cfd1c8;
+  color: #a9ab9f;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 6;
-  line-clamp: 6;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
 }
 /* The question that gets them talking. */
 .kreis-center q {
   margin-top: 1.6cqh;
   font-family: var(--serif);
-  font-size: clamp(14px, 2.5cqh, 38px);
+  font-size: clamp(15px, 3cqh, 46px);
   font-style: italic;
   line-height: 1.2;
   color: #ffcb52;

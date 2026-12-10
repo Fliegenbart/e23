@@ -263,8 +263,8 @@ export function KreisScreen({
                 {litLink.guests.map((id) => (
                   <strong key={id}>{byId.get(id)?.name}</strong>
                 ))}
+                {litLink.question && <q>{litLink.question}</q>}
                 {litLink.reason && <p>{litLink.reason}</p>}
-            {litLink.question && <q>{litLink.question}</q>}
               </>
             ) : (
               <>
