@@ -209,10 +209,19 @@ export function Links({
     setBusy(true);
     setError("");
     try {
-      const saved = await create(items.slice(0, 30));
+      // The server takes 30 connections per request; longer lists go in turns.
+      let saved: number | null = 0;
+      for (let at = 0; at < items.length && saved !== null; at += 30) {
+        const part = await create(items.slice(at, at + 30));
+        saved = part === null ? null : saved + part;
+      }
       if (saved !== null) {
+        const asked = items.filter((item) => item.question).length;
         setReport(
-          [`${saved} ${saved === 1 ? "Verknüpfung" : "Verknüpfungen"} importiert oder aktualisiert.`, ...problems].join(" · "),
+          [
+            `${saved} ${saved === 1 ? "Verknüpfung" : "Verknüpfungen"} importiert oder aktualisiert, ${asked} davon mit Frage.`,
+            ...problems,
+          ].join(" · "),
         );
         setPaste("");
         setBusy(false);
@@ -688,6 +697,12 @@ export function Links({
         )}
       </form>
 
+      {links.length > 0 && (
+        <p className="feier-links-host">
+          {links.filter((link) => link.question).length} von {links.length}{" "}
+          Verknüpfungen haben eine Icebreaker-Frage.
+        </p>
+      )}
       <details className="feier-links-import">
         <summary>Vorschläge importieren</summary>
         <p>
