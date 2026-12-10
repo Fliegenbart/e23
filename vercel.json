@@ -4,7 +4,7 @@
   ],
   "crons": [
     {
-      "path": "/api/wand/agent",
+      "path": "/api/wand/feeds",
       "schedule": "23 3 * * *"
     }
   ]

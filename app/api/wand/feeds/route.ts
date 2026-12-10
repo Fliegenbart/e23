@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { authenticated } from "@/lib/auth";
@@ -16,6 +17,22 @@ const action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("remove"), id: z.uuid() }),
   z.object({ action: z.literal("pull") }),
 ]);
+
+/** The daily pull: Vercel Cron calls this with the project's CRON_SECRET. */
+export async function GET(req: NextRequest) {
+  const secret = process.env.CRON_SECRET;
+  const given = Buffer.from(req.headers.get("authorization") ?? "");
+  const wanted = Buffer.from(`Bearer ${secret}`);
+  if (!secret || given.length !== wanted.length || !timingSafeEqual(given, wanted))
+    return json({ error: "Nicht erlaubt." }, 401);
+  try {
+    await pullFeeds();
+    return json({ ok: true });
+  } catch (error) {
+    console.error("wall feeds failed", error instanceof Error ? error.name : "unknown");
+    return json({ error: "Die Feeds konnten nicht abgerufen werden." }, 502);
+  }
+}
 
 /** Add or remove a feed, or pull all of them now. */
 export async function POST(req: NextRequest) {

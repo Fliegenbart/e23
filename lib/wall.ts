@@ -4,6 +4,7 @@ import { z } from "zod";
 import { readSources } from "./blog";
 import { db } from "./workspace/db";
 import {
+  awayAfterMinutes,
   maxLength,
   previewLength,
   type Feed,
@@ -99,6 +100,13 @@ export function ensureWall() {
     await sql`CREATE TABLE IF NOT EXISTS e23_wall_hints (id uuid PRIMARY KEY, kind text NOT NULL CHECK(kind IN ('artikel','gedanke','produkt','service','grafik')), title varchar(200) NOT NULL, body text NOT NULL DEFAULT '', svg text NOT NULL DEFAULT '', sources uuid[] NOT NULL DEFAULT '{}', dismissed boolean NOT NULL DEFAULT false, created_at timestamptz NOT NULL DEFAULT now())`;
     await sql`CREATE TABLE IF NOT EXISTS e23_wall_agent (id integer PRIMARY KEY CHECK (id = 1), running_until timestamptz, last_run timestamptz, last_note text NOT NULL DEFAULT '')`;
     await sql`INSERT INTO e23_wall_agent(id) VALUES(1) ON CONFLICT DO NOTHING`;
+    // The computer that runs the AI fetches its work: a request from the wall,
+    // when it last asked, and the work it holds.
+    const [{ m }] = (await sql`SELECT count(*)::int AS m FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='e23_wall_agent' AND column_name IN ('requested_at','worker_seen','job_id','job')`) as {
+      m: number;
+    }[];
+    if (m < 4)
+      await sql`ALTER TABLE e23_wall_agent ADD COLUMN IF NOT EXISTS requested_at timestamptz, ADD COLUMN IF NOT EXISTS worker_seen timestamptz, ADD COLUMN IF NOT EXISTS job_id uuid, ADD COLUMN IF NOT EXISTS job jsonb`;
     // Feeds the wall pulls articles from, and what it has already seen in them.
     await sql`CREATE TABLE IF NOT EXISTS e23_wall_feeds (id uuid PRIMARY KEY, url text NOT NULL UNIQUE, title varchar(120) NOT NULL DEFAULT '', lane double precision NOT NULL DEFAULT 0, last_checked timestamptz, last_error text NOT NULL DEFAULT '', created_at timestamptz NOT NULL DEFAULT now())`;
     await sql`CREATE TABLE IF NOT EXISTS e23_wall_feed_items (key text PRIMARY KEY, feed_id uuid NOT NULL REFERENCES e23_wall_feeds(id) ON DELETE CASCADE, note_id uuid, seen_at timestamptz NOT NULL DEFAULT now())`;
@@ -133,13 +141,21 @@ export async function readWall(): Promise<WallData> {
     [
       sql`SELECT a, b, reason FROM e23_wall_links`,
       sql`SELECT id, kind, title, body, svg, sources, to_char(created_at,'DD.MM.YYYY') AS created FROM e23_wall_hints WHERE NOT dismissed ORDER BY created_at DESC, id LIMIT 200`,
-      sql`SELECT to_char(last_run AT TIME ZONE 'Europe/Berlin','DD.MM.YYYY HH24:MI') AS last_run, last_note, (SELECT count(*)::int FROM e23_wall WHERE scanned_version < version) AS pending FROM e23_wall_agent WHERE id = 1`,
+      sql`SELECT to_char(last_run AT TIME ZONE 'Europe/Berlin','DD.MM.YYYY HH24:MI') AS last_run, last_note, (SELECT count(*)::int FROM e23_wall WHERE scanned_version < version) AS pending, requested_at IS NOT NULL AS requested, coalesce(running_until > now(), false) AS running, to_char(worker_seen AT TIME ZONE 'Europe/Berlin','DD.MM.YYYY HH24:MI') AS worker_seen, coalesce(worker_seen < now() - make_interval(mins => ${awayAfterMinutes}), true) AS away FROM e23_wall_agent WHERE id = 1`,
       sql`SELECT id, url, title, to_char(last_checked AT TIME ZONE 'Europe/Berlin','DD.MM.YYYY HH24:MI') AS "lastChecked", last_error AS "lastError" FROM e23_wall_feeds ORDER BY created_at, id`,
     ],
     { readOnly: true },
   );
   const row = state[0] as
-    | { last_run: string | null; last_note: string; pending: number }
+    | {
+        last_run: string | null;
+        last_note: string;
+        pending: number;
+        requested: boolean;
+        running: boolean;
+        worker_seen: string | null;
+        away: boolean;
+      }
     | undefined;
   return {
     notes,
@@ -147,10 +163,14 @@ export async function readWall(): Promise<WallData> {
     hints: hints as Hint[],
     feeds: feeds as Feed[],
     agent: {
-      configured: !!process.env.ANTHROPIC_API_KEY,
+      configured: !!process.env.WALL_WORKER_KEY,
       pending: row?.pending ?? 0,
       lastRun: row?.last_run ?? null,
       lastNote: row?.last_note ?? "",
+      requested: row?.requested ?? false,
+      running: row?.running ?? false,
+      workerSeen: row?.worker_seen ?? null,
+      workerAway: row?.away ?? true,
     },
   };
 }

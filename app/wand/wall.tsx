@@ -511,13 +511,10 @@ export function Wall() {
     if (busy) return;
     setBusy(true);
     setError("");
-    setNotice("Die KI liest … das kann ein paar Minuten dauern.");
     try {
       const result = await post({ action: "run" }, "/api/wand/agent");
       await load();
-      setNotice(
-        result.note + (result.waiting ? ` ${result.waiting} warten noch.` : ""),
-      );
+      setNotice(result.note);
     } catch (e) {
       setNotice("");
       setError((e as Error).message);
@@ -949,15 +946,41 @@ export function Wall() {
                   ? ""
                   : !agent.configured
                     ? "Die KI ist auf dem Server noch nicht eingerichtet."
-                    : `${agent.pending} ${agent.pending === 1 ? "Text wartet" : "Texte warten"} aufs Lesen.${agent.lastRun ? ` Zuletzt gelesen: ${agent.lastRun}.` : ""}${agent.lastNote ? ` ${agent.lastNote}` : ""}`}
+                    : [
+                        `${agent.pending} ${agent.pending === 1 ? "Text wartet" : "Texte warten"} aufs Lesen.`,
+                        agent.running
+                          ? "Die KI liest gerade."
+                          : agent.requested
+                            ? "Lesen ist angefragt; der Rechner mit der KI holt die Texte beim nächsten Nachfragen ab."
+                            : "",
+                        agent.lastRun ? `Zuletzt gelesen: ${agent.lastRun}.` : "",
+                        agent.lastNote,
+                        agent.workerAway
+                          ? agent.workerSeen
+                            ? `Der Rechner mit der KI hat sich seit ${agent.workerSeen} nicht gemeldet.`
+                            : "Der Rechner mit der KI hat sich noch nie gemeldet."
+                          : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" ")}
               </p>
               <p className="wand-actions">
                 <button
                   type="button"
-                  disabled={busy || !agent?.configured}
+                  disabled={
+                    busy ||
+                    !agent?.configured ||
+                    agent.requested ||
+                    agent.running ||
+                    !agent.pending
+                  }
                   onClick={() => void readNow()}
                 >
-                  {busy ? "die KI liest …" : "KI jetzt lesen lassen"}
+                  {agent?.running
+                    ? "die KI liest …"
+                    : agent?.requested
+                      ? "angefragt"
+                      : "KI jetzt lesen lassen"}
                 </button>
                 <button type="button" onClick={close} autoFocus>
                   schließen
@@ -1091,7 +1114,7 @@ export function Wall() {
 
 **Ordnen.** Texte lassen sich an eine andere Stelle ziehen; was zusammengehört, rückt zusammen. Mit #wort im Text gibst du ihm ein Thema. Rechts stehen alle Themen, oben die Suche über alle Texte.
 
-**Was die KI tut.** Einmal am Tag – und jederzeit auf Knopfdruck unter „Hinweise der KI“ – liest eine KI alles, was neu ist oder geändert wurde. Sie
+**Was die KI tut.** Eine KI liest alles, was neu ist oder geändert wurde – von selbst, sobald ein Text etwa zehn Minuten in Ruhe hängt, und auf Anfrage unter „Hinweise der KI“. Sie
 
 – notiert zu jedem Text die Kernaussage und Stichwörter,
 – zieht Verbindungen zwischen Texten, die einander stützen, widersprechen oder weiterführen. Das sind die Linien auf der Wand; im geöffneten Text steht, warum,
@@ -1100,7 +1123,9 @@ export function Wall() {
 
 Die KI ändert keinen Text und löscht nichts. Ihre Hinweise sind Vorschläge; was nicht taugt, hakt ihr mit „erledigt“ ab.
 
-**Gut zu wissen.** Alles an der Wand sehen alle, die das Passwort von E23 haben, und alle können alles bearbeiten und löschen. Zum Lesen gehen die Texte an den KI-Dienst Claude von Anthropic. Schreib hier nichts hin, was dort nicht hin soll.`
+**Wo die KI läuft.** Es ist ein offenes Sprachmodell (Qwen) auf Davids Mac Studio, kein KI-Dienst im Netz. Der Rechner fragt alle paar Minuten bei der Wand nach, ob es etwas zu lesen gibt, holt die Texte ab, liest sie bei sich und schickt nur das Ergebnis zurück. Ist er aus, bleibt die Arbeit liegen, bis er wieder da ist. Ein Durchgang dauert je nach Menge einige Minuten.
+
+**Gut zu wissen.** Alles an der Wand sehen alle, die das Passwort von E23 haben, und alle können alles bearbeiten und löschen. Zum Lesen gehen die Texte von der Wand zu Davids Mac Studio; dort werden sie gelesen, aber nicht gespeichert. An einen KI-Anbieter gehen sie nicht.`
                 .split("\n\n")
                 .map((para, i) => (
                   <p key={i}>

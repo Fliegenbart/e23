@@ -41,12 +41,20 @@ export type Hint = {
   created: string;
 };
 export type AgentState = {
-  /** False until the API key is set on the server. */
+  /** False until the key for the computer running the AI is set on the server. */
   configured: boolean;
   /** Texts the AI has not read in their current version. */
   pending: number;
   lastRun: string | null;
   lastNote: string;
+  /** Someone asked for a reading the computer has not yet taken. */
+  requested: boolean;
+  /** The computer is reading right now. */
+  running: boolean;
+  /** When the computer last asked for work. */
+  workerSeen: string | null;
+  /** The computer has not asked for work for a while. */
+  workerAway: boolean;
 };
 /** An RSS or Atom feed the wall pulls articles from. */
 export type Feed = {
@@ -63,6 +71,8 @@ export type WallData = {
   feeds: Feed[];
   agent: AgentState;
 };
+/** Without a word from the computer running the AI for this long, the wall says so. */
+export const awayAfterMinutes = 30;
 /** How much of a text a list carries. */
 export const previewLength = 700;
 /** Longest text the wall takes, typed or uploaded. */
