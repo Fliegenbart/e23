@@ -1,5 +1,5 @@
 import "server-only";
-import { listAnmeldungen, listVerknuepfungen, type Host } from "@/lib/feier-db";
+import { hosts, listAnmeldungen, listVerknuepfungen, type Host } from "@/lib/feier-db";
 
 /**
  * What the big screen at the party may show: names, portraits the hosts
@@ -18,11 +18,25 @@ export async function loadKreis(): Promise<Kreis> {
     listAnmeldungen(),
     listVerknuepfungen(),
   ]);
+  // Until the hosts say whose contact a guest is, the host who introduces
+  // them most often in their connections stands in.
+  const votes = new Map<string, Map<Host, number>>();
+  for (const link of links) {
+    const host = hosts.find((name) => name === link.host.trim().toLowerCase());
+    if (!host) continue;
+    for (const id of link.guests) {
+      const count = votes.get(id) ?? new Map<Host, number>();
+      count.set(host, (count.get(host) ?? 0) + 1);
+      votes.set(id, count);
+    }
+  }
+  const likely = (id: string): Host | "" =>
+    [...(votes.get(id) ?? [])].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
   const guests = rows.map((row) => ({
     id: row.id,
     name: row.name,
     photo: row.photo ?? null,
-    host: row.host ?? "",
+    host: row.host || likely(row.id),
   }));
   const there = new Set(guests.map((guest) => guest.id));
   return {
