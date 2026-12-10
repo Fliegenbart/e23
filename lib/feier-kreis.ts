@@ -9,7 +9,7 @@ import { listAnmeldungen, listVerknuepfungen } from "@/lib/feier-db";
  */
 export type Kreis = {
   guests: { id: string; name: string; photo: string | null }[];
-  links: { id: string; guests: string[]; reason: string; done: boolean }[];
+  links: { id: string; guests: string[]; reason: string; question: string; done: boolean }[];
 };
 
 export async function loadKreis(): Promise<Kreis> {
@@ -30,6 +30,7 @@ export async function loadKreis(): Promise<Kreis> {
         id: link.id,
         guests: link.guests.filter((id) => there.has(id)),
         reason: link.reason,
+        question: link.question ?? "",
         done: link.done,
       }))
       .filter((link) => link.guests.length >= 2),

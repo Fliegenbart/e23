@@ -198,6 +198,16 @@
   -webkit-line-clamp: 6;
   line-clamp: 6;
 }
+/* The question that gets them talking. */
+.kreis-center q {
+  margin-top: 1.6cqh;
+  font-family: var(--serif);
+  font-size: clamp(14px, 2.5cqh, 38px);
+  font-style: italic;
+  line-height: 1.2;
+  color: #ffcb52;
+  quotes: "„" "“";
+}
 @keyframes kreis-center {
   from {
     opacity: 0;

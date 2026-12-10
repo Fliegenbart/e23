@@ -78,6 +78,7 @@ export default async function AnmeldungenPage() {
                 id: link.id,
                 guests: link.guests,
                 reason: link.reason,
+                question: link.question ?? "",
                 host: link.host,
                 done: link.done,
               }))
