@@ -113,13 +113,13 @@ export function Links({
 
   /**
    * Everyone on the picture: first the guests the connections name, in that
-   * order, then the rest. Guests who declined only appear if they are linked.
+   * order, then the rest, including guests who declined.
    */
   const nodes = useMemo(() => {
     const seen = new Set<string>();
     for (const link of links)
       for (const id of link.guests) if (byId.has(id)) seen.add(id);
-    for (const guest of guests) if (guest.status !== "abgesagt") seen.add(guest.id);
+    for (const guest of guests) seen.add(guest.id);
     return [...seen];
   }, [links, guests, byId]);
   const linked = useMemo(
