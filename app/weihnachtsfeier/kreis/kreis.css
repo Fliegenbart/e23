@@ -265,54 +265,120 @@
     translate: -50% calc(-50% + 12px);
   }
 }
-/* Faces of the guests in the spotlight, left and right of the circle. */
-.kreis-faces figure {
-  position: absolute;
-  top: calc(50% + (var(--row) - (var(--rows) - 1) / 2) * 30cqh);
-  display: grid;
-  justify-items: center;
-  gap: 1.4cqh;
-  width: 22cqh;
-  margin: 0;
-  translate: 0 -50%;
-  animation: kreis-face 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+/* A choice of questions, so nobody is stuck with one that does not fit. */
+.kreis-pick {
+  margin-top: 2.4cqh;
 }
-.kreis-faces .is-left {
-  left: max(3cqw, calc(50cqw - 50cqh - 26cqh));
-}
-.kreis-faces .is-right {
-  right: max(3cqw, calc(50cqw - 50cqh - 26cqh));
-}
-.kreis-faces img,
-.kreis-faces span {
-  width: 18cqh;
-  height: 18cqh;
-  border: 0.4cqh solid var(--c);
-  border-radius: 50%;
-  object-fit: cover;
-  box-shadow: 0 0 6cqh color-mix(in srgb, var(--c) 35%, transparent);
-}
-.kreis-faces span {
-  display: grid;
-  place-items: center;
-  font-family: var(--serif);
-  font-size: 6cqh;
+.kreis-center .kreis-pick {
   color: #a9aca2;
 }
-.kreis-faces figcaption {
-  font-size: clamp(13px, 2cqh, 28px);
-  text-align: center;
+.kreis-asks {
+  display: grid;
+  gap: 1.6cqh;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-@keyframes kreis-face {
-  from {
-    opacity: 0;
-    scale: 0.85;
+.kreis-asks q {
+  margin: 0;
+  font-size: clamp(13px, 2.2cqh, 34px);
+}
+/* Inside the circle there is room for one question only. */
+.kreis-asks li:nth-child(n + 2),
+.kreis-own q:nth-of-type(n + 2),
+.kreis-pick {
+  display: none;
+}
+/* Faces of the guests in the spotlight; only beside the circle. */
+.kreis-faces {
+  display: none;
+}
+/*
+ * A wide screen: the circle moves to the left and stays free of text, and
+ * everything to read stands in a column on the right.
+ */
+@container (min-aspect-ratio: 8 / 5) {
+  .kreis-map {
+    translate: calc(52cqh - 50cqw) 0;
+  }
+  .kreis-head,
+  .kreis-count,
+  .kreis-legend {
+    left: 110cqh;
+    right: 5cqh;
+    text-align: left;
+  }
+  .kreis-head {
+    top: 6cqh;
+  }
+  .kreis-legend {
+    bottom: 10cqh;
+  }
+  .kreis-count {
+    top: auto;
+    bottom: 6cqh;
+  }
+  .kreis-center {
+    left: 110cqh;
+    right: 5cqh;
+    width: auto;
+    max-height: 68cqh;
+    gap: 0.8cqh;
+    translate: 0 -50%;
+    text-align: left;
+    animation-name: kreis-side;
+  }
+  .kreis-center strong {
+    font-size: clamp(20px, 4.2cqh, 64px);
+  }
+  .kreis-center small {
+    font-size: clamp(11px, 1.7cqh, 24px);
+  }
+  .kreis-asks li:nth-child(n + 2),
+  .kreis-pick {
+    display: block;
+  }
+  .kreis-own q:nth-of-type(n + 2) {
+    display: inline;
+  }
+  .kreis-asks {
+    gap: 2.4cqh;
+    margin-top: 0.6cqh;
+  }
+  .kreis-asks li {
+    padding-left: 2cqh;
+    border-left: 0.3cqh solid #ffcb5266;
+  }
+  .kreis-asks q {
+    font-size: clamp(15px, 3.3cqh, 50px);
+    line-height: 1.18;
+  }
+  .kreis-own {
+    gap: 2.2cqh;
+  }
+  .kreis-own b {
+    font-size: clamp(12px, 2.2cqh, 32px);
+  }
+  .kreis-own q {
+    font-size: clamp(12px, 2.2cqh, 32px);
+  }
+  .kreis-faces {
+    display: flex;
+    gap: 2cqh;
+    margin: 0 0 2cqh;
+  }
+  .kreis-faces img {
+    width: 11cqh;
+    height: 11cqh;
+    border: 0.3cqh solid #ffcb52;
+    border-radius: 50%;
+    object-fit: cover;
   }
 }
-/* Narrow or upright screens have no room beside the circle. */
-@container (max-aspect-ratio: 3 / 2) {
-  .kreis-faces {
-    display: none;
+@keyframes kreis-side {
+  from {
+    opacity: 0;
+    translate: 12px -50%;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -321,8 +387,7 @@
     animation: none;
   }
   .kreis-guest,
-  .kreis-center,
-  .kreis-faces figure {
+  .kreis-center {
     animation: none;
   }
   .kreis-halo,

@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 const link = z.object({
   guests: z.array(z.uuid()).min(2).max(8),
   reason: z.string().trim().max(300),
-  question: z.string().trim().max(200).default(""),
+  question: z.string().trim().max(600).default(""),
   host: z.string().trim().max(80),
 });
 /**

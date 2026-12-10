@@ -185,7 +185,7 @@ export type Verknuepfung = {
   guests: string[];
   /** What they could talk about. */
   reason: string;
-  /** A question to get them talking. */
+  /** Questions to get them talking, one per line, so they can pick one. */
   question: string;
   /** Which host introduces them. */
   host: string;
@@ -206,6 +206,11 @@ function linkSchema() {
     .then(
       () =>
         db()`ALTER TABLE e23_feier_verknuepfungen ADD COLUMN IF NOT EXISTS question varchar(200) NOT NULL DEFAULT ''`,
+    )
+    // Room for a choice of questions instead of a single one.
+    .then(
+      () =>
+        db()`ALTER TABLE e23_feier_verknuepfungen ALTER COLUMN question TYPE varchar(600)`,
     )
     .catch((error) => {
       linksReady = null;

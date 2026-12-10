@@ -327,8 +327,12 @@
   color: var(--muted);
 }
 /* The question that gets them talking leads; the topic follows. */
+.feier-links-asks {
+  white-space: pre-line;
+}
 .feier-links-center .feier-links-ask,
 .feier-links-popup .feier-links-ask {
+  white-space: pre-line;
   font-family: var(--serif);
   font-size: 19px;
   font-style: italic;
