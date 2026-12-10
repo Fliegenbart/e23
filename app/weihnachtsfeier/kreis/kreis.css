@@ -14,6 +14,10 @@
 .kreis-frame.is-page {
   position: fixed;
   inset: 0;
+}
+/* The pointer disappears when nobody is using it. */
+.kreis-frame.is-page.is-idle,
+.kreis-frame.is-embedded.is-idle:fullscreen {
   cursor: none;
 }
 .kreis-frame.is-embedded {
@@ -26,7 +30,6 @@
 }
 .kreis-frame.is-embedded:fullscreen {
   border-radius: 0;
-  cursor: none;
 }
 .kreis {
   position: absolute;
@@ -127,6 +130,21 @@
     transform: scale(0.6);
   }
 }
+.kreis-guest {
+  cursor: pointer;
+  outline: none;
+}
+.kreis-frame.is-idle .kreis-guest {
+  cursor: inherit;
+}
+.kreis-guest:focus-visible .kreis-name {
+  text-decoration: underline;
+}
+.kreis-hit {
+  stroke: transparent;
+  stroke-width: 20;
+  pointer-events: stroke;
+}
 .kreis-dot {
   fill: #6d7068;
 }
@@ -207,6 +225,32 @@
   line-height: 1.2;
   color: #ffcb52;
   quotes: "„" "“";
+}
+/* Everything one tapped guest is connected to. */
+.kreis-own {
+  display: grid;
+  gap: 1.5cqh;
+  margin: 1.6cqh 0 0;
+  padding: 0;
+  list-style: none;
+}
+.kreis-own li {
+  display: grid;
+  gap: 0.3cqh;
+}
+.kreis-own b {
+  font-size: clamp(11px, 1.7cqh, 26px);
+  font-weight: 600;
+  color: var(--c);
+}
+.kreis-own q {
+  margin: 0;
+  font-size: clamp(12px, 2cqh, 30px);
+}
+.kreis-own span {
+  font-size: clamp(11px, 1.5cqh, 22px);
+  line-height: 1.3;
+  color: #a9ab9f;
 }
 @keyframes kreis-center {
   from {

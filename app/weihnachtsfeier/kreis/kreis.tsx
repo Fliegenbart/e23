@@ -19,6 +19,9 @@ const size = { w: 1100, h: 1100, r: 300 };
 /** How long the spotlight stays on one connection, and how often data is fetched. */
 const STAY = 8000;
 const REFRESH = 15000;
+/** A tapped name lets go again by itself, and the pointer hides when idle. */
+const HOLD = 45000;
+const IDLE = 4000;
 
 /** The circle on the big screen: everyone's name, who should meet whom. */
 export function KreisScreen({
@@ -32,6 +35,39 @@ export function KreisScreen({
   const [data, setData] = useState(initial);
   const frame = useRef<HTMLDivElement>(null);
   const [lit, setLit] = useState<string | null>(null);
+  /** A guest someone tapped: the screen shows all of that guest's connections. */
+  const [picked, setPicked] = useState<string | null>(null);
+  const [idle, setIdle] = useState(true);
+
+  useEffect(() => {
+    if (!picked) return;
+    const timer = window.setTimeout(() => setPicked(null), HOLD);
+    const key = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPicked(null);
+    };
+    window.addEventListener("keydown", key);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("keydown", key);
+    };
+  }, [picked]);
+
+  // The pointer only shows while somebody is using it.
+  useEffect(() => {
+    let timer = 0;
+    const move = () => {
+      setIdle(false);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setIdle(true), IDLE);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerdown", move);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerdown", move);
+    };
+  }, []);
 
   // New guests, connections and ticks arrive without anyone touching the screen.
   useEffect(() => {
@@ -119,19 +155,38 @@ export function KreisScreen({
     return `M${from.x.toFixed(1)} ${from.y.toFixed(1)} Q${cx.toFixed(1)} ${cy.toFixed(1)} ${to.x.toFixed(1)} ${to.y.toFixed(1)}`;
   };
 
-  const litLink = data.links.find((link) => link.id === lit) ?? null;
-  const litGuests = new Set(litLink?.guests);
+  const chosen = picked ? (byId.get(picked) ?? null) : null;
+  /** While a guest is picked the spotlight waits and their connections show. */
+  const own = chosen
+    ? data.links.filter((link) => link.guests.includes(chosen.id))
+    : [];
+  const litLink = chosen
+    ? null
+    : (data.links.find((link) => link.id === lit) ?? null);
+  const active = new Set(chosen ? own.map((link) => link.id) : litLink ? [litLink.id] : []);
+  const litGuests = new Set(
+    chosen
+      ? [chosen.id, ...own.flatMap((link) => link.guests)]
+      : litLink?.guests,
+  );
+  const dimming = Boolean(chosen || litLink);
   const met = data.links.filter((link) => link.done).length;
   /** The guests in the spotlight, shown with their faces at the sides. */
-  const faces = (litLink?.guests ?? []).flatMap((id) => byId.get(id) ?? []);
-  const litColour = litLink ? colour(data.links.indexOf(litLink)) : palette[0];
+  const faces = [...litGuests].slice(0, 6).flatMap((id) => byId.get(id) ?? []);
+  const litColour = chosen
+    ? (ties.get(chosen.id)?.colour ?? palette[0])
+    : litLink
+      ? colour(data.links.indexOf(litLink))
+      : palette[0];
+  const toggle = (id: string) => setPicked((now) => (now === id ? null : id));
 
   const Stage = embedded ? "div" : "main";
   return (
     <>
       <div
         ref={frame}
-        className={`kreis-frame ${embedded ? "is-embedded" : "is-page"}`}
+        className={`kreis-frame ${embedded ? "is-embedded" : "is-page"}${idle ? " is-idle" : ""}`}
+        onClick={() => setPicked(null)}
       >
         <Stage className="kreis">
           <header className="kreis-head">
@@ -165,7 +220,7 @@ export function KreisScreen({
               link.guests.flatMap((a, i) =>
                 link.guests.slice(i + 1).map((b) => {
                   const d = curve(a, b);
-                  const shining = lit === link.id;
+                  const shining = active.has(link.id);
                   return (
                     <g key={`${link.id}-${a}-${b}`}>
                       <path
@@ -173,7 +228,7 @@ export function KreisScreen({
                         fill="none"
                         stroke={colour(index)}
                         strokeWidth={shining ? 4.5 : 2}
-                        opacity={litLink && !shining ? 0.22 : 0.9}
+                        opacity={dimming && !shining ? 0.22 : 0.9}
                         pathLength={1}
                         className={`kreis-line${link.done ? " is-done" : ""}`}
                         style={
@@ -214,13 +269,35 @@ export function KreisScreen({
                 <g
                   key={id}
                   className={`kreis-guest${tie ? "" : " is-loose"}${shining ? " is-lit" : ""}`}
-                  opacity={litLink && !shining ? 0.62 : 1}
+                  opacity={dimming && !shining ? 0.62 : 1}
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={picked === id}
+                  aria-label={`Verbindungen von ${guest.name} zeigen`}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    toggle(id);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      toggle(id);
+                    }
+                  }}
                   style={
                     {
                       "--d": `${(index * 0.02).toFixed(2)}s`,
                     } as React.CSSProperties
                   }
                 >
+                  {/* A generous target along the name, for fingers and remotes. */}
+                  <line
+                    x1={x}
+                    y1={y}
+                    x2={x + Math.cos(angle) * 230}
+                    y2={y + Math.sin(angle) * 230}
+                    className="kreis-hit"
+                  />
                   {shining && (
                     <circle
                       cx={x}
@@ -252,8 +329,44 @@ export function KreisScreen({
             })}
           </svg>
 
-          <div className="kreis-center" key={litLink?.id ?? "idle"}>
-            {litLink ? (
+          <div className="kreis-center" key={chosen?.id ?? litLink?.id ?? "idle"}>
+            {chosen ? (
+              <>
+                <small>
+                  {own.length === 0
+                    ? "Noch ohne Verbindung"
+                    : own.length === 1
+                      ? "Eine Verbindung von"
+                      : `${own.length} Verbindungen von`}
+                </small>
+                <strong>{chosen.name}</strong>
+                <ul className="kreis-own">
+                  {own.slice(0, 4).map((link) => (
+                    <li
+                      key={link.id}
+                      style={
+                        {
+                          "--c": colour(data.links.indexOf(link)),
+                        } as React.CSSProperties
+                      }
+                    >
+                      <b>
+                        {link.guests
+                          .filter((id) => id !== chosen.id)
+                          .map((id) => byId.get(id)?.name)
+                          .join(" · ")}
+                      </b>
+                      {link.question ? (
+                        <q>{link.question}</q>
+                      ) : (
+                        link.reason && <span>{link.reason}</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                {own.length > 4 && <small>und {own.length - 4} weitere</small>}
+              </>
+            ) : litLink ? (
               <>
                 <small>
                   {litLink.done
@@ -275,7 +388,7 @@ export function KreisScreen({
           </div>
 
           {faces.some((guest) => guest.photo) && (
-            <div className="kreis-faces" key={`faces-${litLink?.id}`}>
+            <div className="kreis-faces" key={`faces-${chosen?.id ?? litLink?.id}`}>
               {faces.map((guest, index) => (
                 <figure
                   key={guest.id}
@@ -314,7 +427,8 @@ export function KreisScreen({
           )}
 
           <p className="kreis-hint">
-            Dein Name leuchtet? Dann such die anderen.
+            Dein Name leuchtet? Dann such die anderen. Oder tippe auf deinen
+            Namen.
           </p>
         </Stage>
       </div>
