@@ -2,7 +2,6 @@ import { redirect } from "next/navigation";
 import { authenticated } from "@/lib/auth";
 import { loadKreis, type Kreis } from "@/lib/feier-kreis";
 import { KreisScreen } from "./kreis";
-import "./kreis.css";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Kreis — Weihnachtsfeier E23" };

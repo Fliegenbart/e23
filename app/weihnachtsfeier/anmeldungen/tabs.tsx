@@ -2,15 +2,18 @@
 import { useState } from "react";
 import { GuestList, type Guest } from "./guest-list";
 import { Links, type Link } from "./links";
+import { KreisScreen } from "../kreis/kreis";
 
 const tabs = [
   { id: "liste", label: "Gästeliste" },
   { id: "links", label: "Verknüpfungen" },
+  { id: "tv", label: "Fernseher" },
 ] as const;
 
 /**
- * The guest list and the connections side by side as tabs. Both stay mounted,
- * so nothing typed in one tab is lost when looking at the other.
+ * The guest list, the connections and the big-screen view as tabs. The first
+ * two stay mounted, so nothing typed in one is lost when looking at the other;
+ * the big-screen view only runs while it is shown.
  */
 export function Tabs({ guests, links }: { guests: Guest[]; links: Link[] | null }) {
   const [tab, setTab] = useState<(typeof tabs)[number]["id"]>("liste");
@@ -41,6 +44,20 @@ export function Tabs({ guests, links }: { guests: Guest[]; links: Link[] | null 
           <p>Die Verknüpfungen sind gerade nicht erreichbar.</p>
         ) : (
           <Links guests={current} initial={links} visible={tab === "links"} />
+        )}
+      </div>
+      <div role="tabpanel" id="feier-panel-tv" aria-labelledby="feier-tab-tv" hidden={tab !== "tv"}>
+        {tab === "tv" && (
+          <KreisScreen
+            embedded
+            initial={{
+              guests: current
+                .filter((guest) => guest.status !== "abgesagt")
+                .map((guest) => ({ id: guest.id, name: guest.name, photo: guest.photo })),
+              // The latest connections are fetched as soon as the tab opens.
+              links: [],
+            }}
+          />
         )}
       </div>
     </>
