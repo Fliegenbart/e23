@@ -25,6 +25,8 @@ const config: NextConfig = {
       "/zeitstrahl",
       "/wir",
       "/weihnachtsfeier/anmeldungen",
+      "/weihnachtsfeier/anmeldungen/export.csv",
+      "/weihnachtsfeier/kreis",
       "/ki-demo",
     ].map((source) => ({
       source,

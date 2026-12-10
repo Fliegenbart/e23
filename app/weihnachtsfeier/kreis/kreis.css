@@ -1,0 +1,397 @@
+/*
+ * The circle for the big screen. The frame is either the whole page or a
+ * 16:9 box in the guest page's tab; everything inside is sized relative to
+ * the frame, so both look the same.
+ */
+:root:has(.kreis-frame.is-page) {
+  overflow: hidden;
+  background: #171a16;
+}
+.kreis-frame {
+  container-type: size;
+  background: #171a16;
+}
+.kreis-frame.is-page {
+  position: fixed;
+  inset: 0;
+}
+/* The pointer disappears when nobody is using it. */
+.kreis-frame.is-page.is-idle,
+.kreis-frame.is-embedded.is-idle:fullscreen {
+  cursor: none;
+}
+.kreis-frame.is-embedded {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  margin-top: 30px;
+  overflow: hidden;
+  border-radius: 14px;
+}
+.kreis-frame.is-embedded:fullscreen {
+  border-radius: 0;
+}
+.kreis {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 50% 50%, #23271f 0%, #171a16 70%);
+  font-family: inherit;
+  color: #f3f0e8;
+}
+.kreis-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+  margin-top: 16px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.kreis-tools button {
+  padding: 9px 16px;
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+  background: var(--ink);
+  font-weight: 600;
+  color: var(--paper, #fff);
+}
+.kreis-map {
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
+}
+.kreis-head,
+.kreis-count {
+  position: absolute;
+  margin: 0;
+  font-size: clamp(14px, 1.5cqh, 22px);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #a9aca2;
+}
+.kreis-head {
+  top: 4cqh;
+  left: 4cqh;
+  display: grid;
+  gap: 4px;
+}
+.kreis-head strong {
+  font-size: clamp(18px, 2.4cqh, 34px);
+  letter-spacing: 0.04em;
+  color: #f3f0e8;
+}
+.kreis-count {
+  top: 4cqh;
+  right: 4cqh;
+  text-align: right;
+}
+.kreis-count b {
+  color: #ff6a3d;
+}
+.kreis-legend {
+  position: absolute;
+  bottom: 4cqh;
+  left: 4cqh;
+  display: flex;
+  align-items: center;
+  gap: 1.6cqh;
+  margin: 0;
+  font-size: clamp(13px, 1.5cqh, 22px);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #a9aca2;
+}
+.kreis-legend b {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7cqh;
+  font-weight: 600;
+  color: #f3f0e8;
+}
+.kreis-legend b::before {
+  content: "";
+  width: 1.4cqh;
+  height: 1.4cqh;
+  min-width: 10px;
+  min-height: 10px;
+  border-radius: 50%;
+  background: var(--c);
+}
+.kreis-track {
+  fill: none;
+  stroke: #ffffff1a;
+  stroke-width: 1;
+}
+.kreis-line {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: kreis-draw 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) var(--d, 0s) forwards;
+  transition:
+    opacity 0.6s,
+    stroke-width 0.4s;
+}
+/* Connections that already happened are drawn calmly and thinner. */
+.kreis-line.is-done {
+  stroke-dasharray: 0.02 0.03;
+  stroke-dashoffset: 0;
+  animation: none;
+}
+@keyframes kreis-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.kreis-guest {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: kreis-pop 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) var(--d, 0s) backwards;
+  transition: opacity 0.6s;
+}
+@keyframes kreis-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+.kreis-guest {
+  cursor: pointer;
+  outline: none;
+}
+.kreis-frame.is-idle .kreis-guest {
+  cursor: inherit;
+}
+.kreis-guest:focus-visible .kreis-name {
+  text-decoration: underline;
+}
+.kreis-hit {
+  stroke: transparent;
+  stroke-width: 20;
+  pointer-events: stroke;
+}
+.kreis-dot {
+  fill: #6d7068;
+}
+.kreis-name {
+  font-size: 19px;
+  fill: #f3f0e8;
+}
+.kreis-guest.is-loose .kreis-name {
+  fill: #9a9d93;
+}
+.kreis-guest.is-lit .kreis-name {
+  font-weight: 700;
+  fill: #fff;
+}
+.kreis-halo {
+  fill: none;
+  stroke: #ff6a3d;
+  stroke-width: 2.5;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: kreis-halo 1.6s ease-out infinite;
+}
+@keyframes kreis-halo {
+  from {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(3.4);
+  }
+}
+.kreis-pulse {
+  filter: drop-shadow(0 0 8px #ffffffaa);
+}
+.kreis-center {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  gap: 0.6cqh;
+  width: min(40cqh, 40cqw);
+  translate: -50% -50%;
+  text-align: center;
+  animation: kreis-center 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.kreis-center small {
+  margin-bottom: 1cqh;
+  font-size: clamp(11px, 1.5cqh, 20px);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #ff6a3d;
+}
+.kreis-center strong {
+  font-family: var(--serif);
+  font-size: clamp(18px, 3cqh, 46px);
+  font-weight: 400;
+  line-height: 1.1;
+}
+/* The question that gets them talking. */
+.kreis-center q {
+  margin-top: 1.6cqh;
+  font-family: var(--serif);
+  font-size: clamp(15px, 3cqh, 46px);
+  font-style: italic;
+  line-height: 1.2;
+  color: #ffcb52;
+  quotes: "„" "“";
+}
+/* Everything one tapped guest is connected to. */
+.kreis-own {
+  display: grid;
+  gap: 1.5cqh;
+  margin: 1.6cqh 0 0;
+  padding: 0;
+  list-style: none;
+}
+.kreis-own li {
+  display: grid;
+  gap: 0.3cqh;
+}
+.kreis-own b {
+  font-size: clamp(11px, 1.7cqh, 26px);
+  font-weight: 600;
+  color: var(--c);
+}
+.kreis-own q {
+  margin: 0;
+  font-size: clamp(12px, 2cqh, 30px);
+}
+@keyframes kreis-center {
+  from {
+    opacity: 0;
+    translate: -50% calc(-50% + 12px);
+  }
+}
+/* A choice of questions, so nobody is stuck with one that does not fit. */
+.kreis-pick {
+  margin-top: 2.4cqh;
+}
+.kreis-center .kreis-pick {
+  color: #a9aca2;
+}
+.kreis-asks {
+  display: grid;
+  gap: 1.6cqh;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kreis-asks q {
+  margin: 0;
+  font-size: clamp(13px, 2.2cqh, 34px);
+}
+/* Inside the circle there is room for one question only. */
+.kreis-asks li:nth-child(n + 2),
+.kreis-own q:nth-of-type(n + 2),
+.kreis-pick {
+  display: none;
+}
+/* Faces of the guests in the spotlight; only beside the circle. */
+.kreis-faces {
+  display: none;
+}
+/*
+ * A wide screen: the circle moves to the left and stays free of text, and
+ * everything to read stands in a column on the right.
+ */
+@container (min-aspect-ratio: 8 / 5) {
+  .kreis-map {
+    translate: calc(52cqh - 50cqw) 0;
+  }
+  .kreis-head,
+  .kreis-count,
+  .kreis-legend {
+    left: 110cqh;
+    right: 5cqh;
+    text-align: left;
+  }
+  .kreis-head {
+    top: 6cqh;
+  }
+  .kreis-legend {
+    bottom: 10cqh;
+  }
+  .kreis-count {
+    top: auto;
+    bottom: 6cqh;
+  }
+  .kreis-center {
+    left: 110cqh;
+    right: 5cqh;
+    width: auto;
+    max-height: 68cqh;
+    gap: 0.8cqh;
+    translate: 0 -50%;
+    text-align: left;
+    animation-name: kreis-side;
+  }
+  .kreis-center strong {
+    font-size: clamp(20px, 4.2cqh, 64px);
+  }
+  .kreis-center small {
+    font-size: clamp(11px, 1.7cqh, 24px);
+  }
+  .kreis-asks li:nth-child(n + 2),
+  .kreis-pick {
+    display: block;
+  }
+  .kreis-own q:nth-of-type(n + 2) {
+    display: inline;
+  }
+  .kreis-asks {
+    gap: 2.4cqh;
+    margin-top: 0.6cqh;
+  }
+  .kreis-asks li {
+    padding-left: 2cqh;
+    border-left: 0.3cqh solid #ffcb5266;
+  }
+  .kreis-asks q {
+    font-size: clamp(15px, 3.3cqh, 50px);
+    line-height: 1.18;
+  }
+  .kreis-own {
+    gap: 2.2cqh;
+  }
+  .kreis-own b {
+    font-size: clamp(12px, 2.2cqh, 32px);
+  }
+  .kreis-own q {
+    font-size: clamp(12px, 2.2cqh, 32px);
+  }
+  .kreis-faces {
+    display: flex;
+    gap: 2cqh;
+    margin: 0 0 2cqh;
+  }
+  .kreis-faces img {
+    width: 11cqh;
+    height: 11cqh;
+    border: 0.3cqh solid #ffcb52;
+    border-radius: 50%;
+    object-fit: cover;
+  }
+}
+@keyframes kreis-side {
+  from {
+    opacity: 0;
+    translate: 12px -50%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kreis-line {
+    stroke-dashoffset: 0;
+    animation: none;
+  }
+  .kreis-guest,
+  .kreis-center {
+    animation: none;
+  }
+  .kreis-halo,
+  .kreis-pulse {
+    display: none;
+  }
+}

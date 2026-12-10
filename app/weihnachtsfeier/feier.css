@@ -209,6 +209,601 @@
 .feier-list-error {
   color: var(--orange);
 }
+/* Tabs above the guest list, and the connections between guests. */
+.feier-tabs {
+  display: flex;
+  gap: 28px;
+  margin-top: 36px;
+  border-bottom: 1px solid var(--line);
+}
+.feier-tabs button {
+  margin-bottom: -1px;
+  padding: 0 0 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.feier-tabs button[aria-selected="true"] {
+  border-bottom-color: var(--orange);
+  color: var(--ink);
+}
+.feier-links {
+  margin-top: 30px;
+}
+.feier-links-map {
+  display: block;
+  width: 100%;
+  max-width: 900px;
+  margin: 10px auto 30px;
+  overflow: visible;
+}
+.feier-links-stage {
+  position: relative;
+}
+.feier-links-line,
+.feier-links-guest {
+  cursor: pointer;
+}
+.feier-links-guest:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 2px;
+}
+.feier-links-guest.is-loose .feier-links-name {
+  fill: var(--muted);
+}
+.feier-links-guest:hover .feier-links-name {
+  fill: var(--orange);
+}
+/* The picture builds itself up; a spotlight then moves between connections. */
+.feier-links-stroke {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: feier-draw 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) var(--d, 0s) forwards;
+  transition:
+    opacity 0.5s,
+    stroke-width 0.3s;
+}
+@keyframes feier-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.feier-links-guest {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: feier-pop 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) var(--d, 0s) backwards;
+  transition: opacity 0.5s;
+}
+@keyframes feier-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+.feier-links-halo {
+  fill: none;
+  stroke: var(--orange);
+  stroke-width: 2;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: feier-halo 1.6s ease-out infinite;
+}
+@keyframes feier-halo {
+  from {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(3.4);
+  }
+}
+.feier-links-guest.is-lit .feier-links-name {
+  fill: var(--ink);
+  font-weight: 700;
+}
+.feier-links-center {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  gap: 8px;
+  width: min(30%, 280px);
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  translate: -50% -50%;
+  text-align: center;
+  font-size: 15px;
+  line-height: 1.45;
+  pointer-events: none;
+  animation: feier-center 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.feier-links-center p {
+  margin: 0;
+  color: var(--muted);
+}
+/* The question that gets them talking leads; the topic follows. */
+.feier-links-asks {
+  white-space: pre-line;
+}
+.feier-links-center .feier-links-ask,
+.feier-links-popup .feier-links-ask {
+  white-space: pre-line;
+  font-family: var(--serif);
+  font-size: 19px;
+  font-style: italic;
+  line-height: 1.25;
+  color: inherit;
+}
+.feier-links-center small {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+@keyframes feier-center {
+  from {
+    opacity: 0;
+    translate: -50% calc(-50% + 10px);
+  }
+}
+.feier-links-play {
+  display: block;
+  margin: -14px auto 26px;
+  padding: 0 0 2px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  font-size: 13px;
+  color: var(--muted);
+}
+.feier-links-play:hover {
+  border-bottom-color: var(--orange);
+  color: var(--orange);
+}
+.feier-links-all > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.feier-links-all > summary span {
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: var(--ink);
+  font-size: 12px;
+  color: var(--paper);
+}
+.feier-links-all[open] > summary {
+  margin-bottom: 14px;
+}
+@media (max-width: 760px) {
+  .feier-links-center {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .feier-links-stroke {
+    stroke-dashoffset: 0;
+    animation: none;
+  }
+  .feier-links-guest,
+  .feier-links-center {
+    animation: none;
+  }
+  .feier-links-halo,
+  .feier-links-pulse,
+  .feier-links-play {
+    display: none;
+  }
+}
+.feier-links-popup {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  gap: 8px;
+  width: min(320px, calc(100% - 16px));
+  padding: 16px 40px 16px 18px;
+  border: 1px solid var(--ink);
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow: 0 18px 40px -18px #22251f88;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.feier-links-popup p,
+.feier-links-popup ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.feier-links-popup ul {
+  display: grid;
+  gap: 10px;
+}
+.feier-links-popup li {
+  display: grid;
+  gap: 2px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.feier-links-popup small {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.feier-links-popup-note {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.feier-links-popup-close {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  padding: 4px 8px;
+  border: 0;
+  background: none;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--ink);
+}
+.feier-links-popup-add {
+  justify-self: start;
+  margin-top: 4px;
+  padding: 0 0 2px;
+  border: 0;
+  border-bottom: 1px solid var(--orange);
+  background: none;
+  font-size: 13px;
+  text-align: left;
+  color: var(--ink);
+}
+.feier-links-popup-add:disabled {
+  opacity: 0.5;
+}
+.feier-links-dot {
+  fill: var(--ink);
+}
+.feier-links-dot.is-vielleicht {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.feier-links-dot.is-abgesagt {
+  fill: var(--line);
+}
+.feier-links-name {
+  font-size: 15px;
+  fill: var(--ink);
+}
+.feier-links-name.is-vielleicht {
+  fill: var(--muted);
+}
+.feier-links-name.is-abgesagt {
+  fill: var(--muted);
+  text-decoration: line-through;
+}
+/* The picture sits on a dark stage, so the coloured lines glow. */
+.feier-links-stage {
+  margin: 22px 0 30px;
+  padding: 12px 12px 58px;
+  border-radius: 24px;
+  background: #1d201b;
+}
+.feier-links-stage .feier-links-map {
+  margin: 0 auto;
+}
+.feier-links-track {
+  fill: none;
+  stroke: #ffffff1a;
+  stroke-width: 1;
+}
+.feier-links-stage .feier-links-dot {
+  fill: #6d7068;
+}
+.feier-links-stage .feier-links-dot.is-vielleicht {
+  fill: #1d201b;
+  stroke: #b9bbb1;
+  stroke-width: 2;
+}
+.feier-links-stage .feier-links-dot.is-abgesagt {
+  fill: #4a4d46;
+}
+.feier-links-stage .feier-links-name {
+  fill: #f3f0e8;
+}
+.feier-links-stage .feier-links-name.is-vielleicht {
+  fill: #c2c4ba;
+}
+.feier-links-stage .feier-links-guest.is-loose .feier-links-name,
+.feier-links-stage .feier-links-name.is-abgesagt {
+  fill: #8f9288;
+}
+.feier-links-stage .feier-links-guest:hover .feier-links-name,
+.feier-links-stage .feier-links-guest.is-lit .feier-links-name {
+  fill: #fff;
+}
+.feier-links-pulse {
+  filter: drop-shadow(0 0 6px #ffffffaa);
+}
+.feier-links-stage .feier-links-center {
+  background: #1d201be0;
+  color: #f3f0e8;
+}
+.feier-links-stage .feier-links-center p {
+  color: #d3d1c8;
+}
+.feier-links-stage .feier-links-center small {
+  color: #9a9d93;
+}
+.feier-links-center.is-idle {
+  gap: 2px;
+  background: none;
+}
+.feier-links-center.is-idle b {
+  font-family: var(--serif);
+  font-size: clamp(48px, 7vw, 92px);
+  font-weight: 400;
+  line-height: 1;
+  color: #ff6a3d;
+}
+.feier-links-center.is-idle span {
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.feier-links-stage .feier-links-play {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  margin: 0;
+  translate: -50% 0;
+  border-bottom-color: #ffffff33;
+  color: #9a9d93;
+}
+.feier-links-stage .feier-links-play:hover {
+  border-bottom-color: #ff6a3d;
+  color: #ff6a3d;
+}
+/* The panel for a clicked guest or line sits in the middle, clear of the lines. */
+.feier-links-stage .feier-links-popup {
+  top: 50%;
+  left: 50%;
+  width: min(36%, 330px);
+  max-height: min(46%, 360px);
+  overflow-y: auto;
+  border-color: #ffffff2e;
+  background: #262a24;
+  box-shadow: 0 24px 60px -20px #000;
+  color: #f3f0e8;
+  translate: -50% -50%;
+  animation: feier-center 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.feier-links-stage .feier-links-popup small,
+.feier-links-stage .feier-links-popup-note {
+  color: #a9aca2;
+}
+.feier-links-stage .feier-links-popup li {
+  border-top-color: #ffffff24;
+}
+.feier-links-stage .feier-links-popup-close,
+.feier-links-stage .feier-links-popup-add {
+  color: #f3f0e8;
+}
+@media (max-width: 760px) {
+  .feier-links-stage .feier-links-popup {
+    position: static;
+    width: auto;
+    max-height: none;
+    margin: 6px 4px 0;
+    translate: none;
+    animation: none;
+  }
+}
+/* A guest's name in the list can be corrected in place. */
+.feier-name {
+  padding: 0;
+  border: 0;
+  border-bottom: 1px dashed transparent;
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: text;
+}
+.feier-name:hover,
+.feier-name:focus-visible {
+  border-bottom-color: var(--muted);
+}
+/* A guest's portrait in the list: click to upload or replace. */
+.feier-face-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.feier-face-pick {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  overflow: hidden;
+  border: 1px dashed var(--line);
+  border-radius: 50%;
+  color: var(--muted);
+  cursor: pointer;
+}
+.feier-face-pick:hover,
+.feier-face-pick:focus-within {
+  border-color: var(--orange);
+  color: var(--orange);
+}
+.feier-face-pick img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.feier-face-pick input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.feier-face-off {
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--muted);
+}
+.feier-face-off:hover {
+  color: var(--orange);
+}
+.feier-name-input {
+  width: 100%;
+  min-width: 140px;
+  padding: 4px 6px;
+  border: 1px solid var(--ink);
+  border-radius: 6px;
+  background: transparent;
+  font: inherit;
+  color: var(--ink);
+}
+.feier-links-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.feier-links-list li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
+  gap: 18px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-left: 5px solid var(--line);
+  border-radius: 12px;
+}
+.feier-links-list li.is-done {
+  opacity: 0.6;
+}
+.feier-links-list p {
+  margin: 0;
+}
+.feier-links-done {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.feier-links-done input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--orange);
+}
+.feier-links-people,
+.feier-links-picked {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.feier-links-picked {
+  flex-basis: 100%;
+  margin: 0;
+}
+.feier-chip {
+  padding: 4px 12px;
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+  background: none;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.feier-chip small {
+  font-weight: 400;
+  color: var(--muted);
+}
+.feier-chip.is-vielleicht {
+  border-style: dashed;
+}
+.feier-chip.is-abgesagt {
+  border-color: var(--line);
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.feier-add button.feier-chip {
+  padding: 4px 12px;
+  border: 1px solid var(--ink);
+  background: none;
+  font-size: 14px;
+  color: var(--ink);
+}
+.feier-links-reason {
+  margin-top: 8px !important;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.feier-links-host {
+  margin-top: 4px !important;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.feier-links-import {
+  margin-top: 26px;
+  font-size: 14px;
+}
+.feier-links-import summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.feier-links-import textarea {
+  display: block;
+  width: 100%;
+  margin: 10px 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  font: inherit;
+  color: var(--ink);
+}
+.feier-links-import button {
+  padding: 9px 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--paper);
+}
+.feier-links-import button:disabled {
+  opacity: 0.5;
+}
+@media (max-width: 620px) {
+  .feier-links-list li {
+    grid-template-columns: auto 1fr;
+  }
+  .feier-links-list .feier-delete {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
 /* Guests the hosts add by hand, and the filter above the table. */
 .feier-add {
   display: flex;
@@ -258,10 +853,24 @@
 .feier-add button:disabled {
   opacity: 0.6;
 }
+.feier-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin-top: 34px;
+}
 .feier-filter {
   display: flex;
   gap: 8px;
-  margin-top: 34px;
+}
+.feier-export {
+  border-bottom: 1px solid var(--orange);
+  font-size: 14px;
+}
+.feier-export:hover {
+  color: var(--orange);
 }
 .feier-filter button {
   padding: 7px 16px;
@@ -283,6 +892,19 @@
 .feier-status.is-unsicher {
   border-style: dashed;
   color: var(--muted);
+}
+.feier-host.is-none {
+  border-style: dashed;
+  color: var(--muted);
+}
+.feier-host.is-david {
+  border-color: #ff6a3d;
+}
+.feier-host.is-daniel {
+  border-color: #00b877;
+}
+.feier-host.is-stefan {
+  border-color: #4d8df0;
 }
 .feier-status.is-abgesagt {
   border-color: var(--orange);

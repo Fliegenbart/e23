@@ -1,13 +1,17 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { z } from "zod";
 import { authenticated } from "@/lib/auth";
+import { failure, json, read } from "@/lib/feier-http";
 import {
   addManual,
   deleteAnmeldung,
   answers,
+  hosts,
   manualAnswers,
   saveAnmeldung,
   setAttended,
+  setHost,
+  setName,
   setAnswer,
 } from "@/lib/feier-db";
 
@@ -22,37 +26,6 @@ const input = z.object({
   /** Honeypot: hidden from people, so only bots fill it in. */
   website: z.string().max(200),
 });
-
-const json = (body: unknown, status = 200) =>
-  NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
-
-/** Same-origin JSON only; returns the parsed body or the refusal to send. */
-async function read(req: NextRequest) {
-  try {
-    const origin = req.headers.get("origin");
-    if (!origin || new URL(origin).host !== req.headers.get("host"))
-      return { refusal: json({ error: "forbidden" }, 403) };
-  } catch {
-    return { refusal: json({ error: "forbidden" }, 403) };
-  }
-  if (!req.headers.get("content-type")?.includes("application/json"))
-    return { refusal: json({ error: "invalid" }, 415) };
-  const raw = await req.text();
-  if (raw.length > 4000) return { refusal: json({ error: "invalid" }, 413) };
-  try {
-    return { body: JSON.parse(raw) as unknown };
-  } catch {
-    return { refusal: json({ error: "invalid" }, 400) };
-  }
-}
-
-function failure(error: unknown) {
-  console.error(
-    "feier request failed",
-    error instanceof Error ? error.name : "unknown",
-  );
-  return json({ error: "unavailable" }, 503);
-}
 
 /** Public sign-up for the Weihnachtsfeier; replies with a code the form translates. */
 export async function POST(req: NextRequest) {
@@ -74,6 +47,8 @@ export async function POST(req: NextRequest) {
 const change = z.union([
   z.object({ id: z.uuid(), attended: z.boolean() }),
   z.object({ id: z.uuid(), answer: z.enum(answers) }),
+  z.object({ id: z.uuid(), name: z.string().trim().min(1).max(80) }),
+  z.object({ id: z.uuid(), host: z.enum(["", ...hosts]) }),
 ]);
 
 /** Internal: mark who actually came, or move an entry to zugesagt, unsicher or abgesagt. Needs the site session. */
@@ -87,6 +62,14 @@ export async function PATCH(req: NextRequest) {
     if ("attended" in parsed.data)
       return (await setAttended(parsed.data.id, parsed.data.attended))
         ? json({ ok: true })
+        : json({ error: "missing" }, 404);
+    if ("host" in parsed.data)
+      return (await setHost(parsed.data.id, parsed.data.host))
+        ? json({ ok: true })
+        : json({ error: "missing" }, 404);
+    if ("name" in parsed.data)
+      return (await setName(parsed.data.id, parsed.data.name))
+        ? json({ ok: true, name: parsed.data.name })
         : json({ error: "missing" }, 404);
     const status = await setAnswer(parsed.data.id, parsed.data.answer);
     return status ? json({ ok: true, status }) : json({ error: "missing" }, 404);

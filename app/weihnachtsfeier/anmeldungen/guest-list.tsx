@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type Status = "angemeldet" | "sicher" | "vielleicht" | "abgesagt";
 type Answer = "zugesagt" | "unsicher" | "abgesagt";
@@ -16,7 +16,12 @@ export type Guest = {
   status: Status;
   attended: boolean;
   when: string;
+  /** Version of the portrait, or null without one. */
+  photo: string | null;
+  /** Which host this guest comes from; empty if not set. */
+  host: Host;
 };
+type Host = "" | "david" | "daniel" | "stefan";
 
 const plural = (n: number, one: string, many: string) =>
   `${n} ${n === 1 ? one : many}`;
@@ -33,8 +38,25 @@ const filters = [
 ] as const;
 const empty = { name: "", guests: 1, answer: "zugesagt" as Answer, note: "" };
 
-async function send(method: string, body: object) {
-  const response = await fetch("/api/anmeldung", {
+/** Portraits are cut square and small in the browser before they are sent. */
+const FACE = 360;
+async function shrink(file: File): Promise<string> {
+  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  const side = Math.min(bitmap.width, bitmap.height);
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = FACE;
+  canvas
+    .getContext("2d")!
+    // Faces sit in the upper part of most portraits.
+    .drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) * 0.3, side, side, 0, 0, FACE, FACE);
+  bitmap.close();
+  return canvas.toDataURL("image/jpeg", 0.82);
+}
+export const faceUrl = (id: string, version: string) =>
+  `/api/anmeldung/foto?id=${id}&v=${version}`;
+
+async function send(method: string, body: object, path = "/api/anmeldung") {
+  const response = await fetch(path, {
     method,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -44,12 +66,24 @@ async function send(method: string, body: object) {
 }
 
 /** Who signed up, who the hosts added by hand, and a tick for who actually came. */
-export function GuestList({ initial }: { initial: Guest[] }) {
+export function GuestList({
+  initial,
+  onChange,
+}: {
+  initial: Guest[];
+  /** Told about every change, so the connections show the same guests. */
+  onChange?: (rows: Guest[]) => void;
+}) {
   const [rows, setRows] = useState(initial);
+  useEffect(() => {
+    onChange?.(rows);
+  }, [rows, onChange]);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState<(typeof filters)[number]["id"]>("alle");
   const [draft, setDraft] = useState(empty);
   const [adding, setAdding] = useState(false);
+  /** The row whose name is being corrected. */
+  const [editing, setEditing] = useState<string | null>(null);
 
   const patch = (id: string, change: Partial<Guest>) =>
     setRows((list) =>
@@ -93,6 +127,60 @@ export function GuestList({ initial }: { initial: Guest[] }) {
     setError("Der Status wurde nicht gespeichert. Bitte versuche es erneut.");
   }
 
+  async function assign(row: Guest, host: Host) {
+    patch(row.id, { host });
+    setError("");
+    try {
+      const response = await send("PATCH", { id: row.id, host });
+      if (response.ok || response.status === 401) return;
+    } catch {}
+    patch(row.id, { host: row.host });
+    setError("Der Kontakt wurde nicht gespeichert. Bitte versuche es erneut.");
+  }
+
+  async function rename(row: Guest, value: string) {
+    const name = value.trim();
+    setEditing(null);
+    if (!name || name === row.name) return;
+    patch(row.id, { name });
+    setError("");
+    try {
+      const response = await send("PATCH", { id: row.id, name });
+      if (response.ok || response.status === 401) return;
+    } catch {}
+    patch(row.id, { name: row.name });
+    setError("Der Name wurde nicht gespeichert. Bitte versuche es erneut.");
+  }
+
+  async function portrait(row: Guest, file: File | undefined) {
+    if (!file) return;
+    setError("");
+    try {
+      const response = await send("PUT", { id: row.id, image: await shrink(file) }, "/api/anmeldung/foto");
+      if (response.ok) {
+        const saved = (await response.json()) as { photo: string };
+        patch(row.id, { photo: saved.photo });
+        return;
+      }
+      if (response.status === 401) return;
+    } catch {}
+    setError("Das Foto wurde nicht gespeichert. Bitte ein JPG oder PNG versuchen.");
+  }
+
+  async function unportrait(row: Guest) {
+    if (!window.confirm(`Foto von ${row.name} entfernen?`)) return;
+    setError("");
+    try {
+      const response = await send("DELETE", { id: row.id }, "/api/anmeldung/foto");
+      if (response.ok) {
+        patch(row.id, { photo: null });
+        return;
+      }
+      if (response.status === 401) return;
+    } catch {}
+    setError("Das Foto wurde nicht entfernt. Bitte versuche es erneut.");
+  }
+
   async function remove(row: Guest) {
     if (!window.confirm(`Eintrag von ${row.name} endgültig löschen?`)) return;
     setError("");
@@ -131,6 +219,8 @@ export function GuestList({ initial }: { initial: Guest[] }) {
             id: saved.id,
             email: null,
             attended: false,
+            photo: null,
+            host: "",
             when: when.format(new Date(saved.created_at)),
           },
         ]);
@@ -241,17 +331,22 @@ export function GuestList({ initial }: { initial: Guest[] }) {
         </p>
       )}
 
-      <div className="feier-filter" role="group" aria-label="Liste filtern">
-        {filters.map((entry) => (
-          <button
-            key={entry.id}
-            type="button"
-            aria-pressed={filter === entry.id}
-            onClick={() => setFilter(entry.id)}
-          >
-            {entry.label}
-          </button>
-        ))}
+      <div className="feier-tools">
+        <div className="feier-filter" role="group" aria-label="Liste filtern">
+          {filters.map((entry) => (
+            <button
+              key={entry.id}
+              type="button"
+              aria-pressed={filter === entry.id}
+              onClick={() => setFilter(entry.id)}
+            >
+              {entry.label}
+            </button>
+          ))}
+        </div>
+        <a className="feier-export" href="/weihnachtsfeier/anmeldungen/export.csv" download>
+          Liste exportieren (CSV)
+        </a>
       </div>
 
       {shown.length === 0 ? (
@@ -262,7 +357,9 @@ export function GuestList({ initial }: { initial: Guest[] }) {
             <thead>
               <tr>
                 <th>War da</th>
+                <th>Foto</th>
                 <th>Name</th>
+                <th>Kontakt von</th>
                 <th>Status</th>
                 <th>E-Mail</th>
                 <th>Personen</th>
@@ -289,7 +386,82 @@ export function GuestList({ initial }: { initial: Guest[] }) {
                       aria-label={`${row.name} war da`}
                     />
                   </td>
-                  <td>{row.name}</td>
+                  <td>
+                    <span className="feier-face-cell">
+                      <label
+                        className="feier-face-pick"
+                        title={row.photo ? "Foto ersetzen" : "Foto hochladen"}
+                      >
+                        {row.photo ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={faceUrl(row.id, row.photo)} alt="" width={36} height={36} />
+                        ) : (
+                          <span aria-hidden>+</span>
+                        )}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          aria-label={`Foto von ${row.name} hochladen`}
+                          onChange={(event) => {
+                            portrait(row, event.target.files?.[0]);
+                            event.target.value = "";
+                          }}
+                        />
+                      </label>
+                      {row.photo && (
+                        <button
+                          type="button"
+                          className="feier-face-off"
+                          onClick={() => unportrait(row)}
+                          aria-label={`Foto von ${row.name} entfernen`}
+                        >
+                          ×
+                        </button>
+                      )}
+                    </span>
+                  </td>
+                  <td>
+                    {editing === row.id ? (
+                      <input
+                        className="feier-name-input"
+                        defaultValue={row.name}
+                        maxLength={80}
+                        autoFocus
+                        aria-label={`Name von ${row.name}`}
+                        onBlur={(event) => rename(row, event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") event.currentTarget.blur();
+                          if (event.key === "Escape") {
+                            // Leaving with the old name saves nothing.
+                            event.currentTarget.value = row.name;
+                            event.currentTarget.blur();
+                          }
+                        }}
+                      />
+                    ) : (
+                      <button
+                        type="button"
+                        className="feier-name"
+                        title="Namen ändern"
+                        onClick={() => setEditing(row.id)}
+                      >
+                        {row.name}
+                      </button>
+                    )}
+                  </td>
+                  <td>
+                    <select
+                      className={`feier-status feier-host is-${row.host || "none"}`}
+                      value={row.host}
+                      onChange={(event) => assign(row, event.target.value as Host)}
+                      aria-label={`Kontakt von: ${row.name}`}
+                    >
+                      <option value="">–</option>
+                      <option value="david">David</option>
+                      <option value="daniel">Daniel</option>
+                      <option value="stefan">Stefan</option>
+                    </select>
+                  </td>
                   <td>
                     <select
                       className={`feier-status is-${answerOf(row.status)}`}
