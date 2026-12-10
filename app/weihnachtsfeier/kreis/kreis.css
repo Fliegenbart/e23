@@ -123,6 +123,42 @@
   stroke: #ffffff1a;
   stroke-width: 1;
 }
+.kreis-track.is-outer {
+  stroke: #ffffff0d;
+  stroke-dasharray: 2 10;
+  transform-origin: 550px 550px;
+  animation: kreis-turn 240s linear infinite;
+}
+@keyframes kreis-turn {
+  to {
+    rotate: 360deg;
+  }
+}
+/* The middle breathes slowly, the stars twinkle. */
+.kreis-core {
+  transform-origin: 550px 550px;
+  animation: kreis-breathe 9s ease-in-out infinite;
+}
+@keyframes kreis-breathe {
+  50% {
+    scale: 1.08;
+    opacity: 0.6;
+  }
+}
+.kreis-stars circle {
+  fill: #f3f0e8;
+  opacity: 0.08;
+  animation: kreis-twinkle 6s ease-in-out infinite;
+}
+@keyframes kreis-twinkle {
+  50% {
+    opacity: 0.45;
+  }
+}
+.kreis-aura {
+  opacity: 0.55;
+  pointer-events: none;
+}
 .kreis-line {
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
@@ -171,6 +207,10 @@
 }
 .kreis-dot {
   fill: #6d7068;
+  filter: drop-shadow(0 0 5px var(--c, transparent));
+}
+.kreis-guest.is-lit .kreis-dot {
+  filter: drop-shadow(0 0 12px var(--c, transparent));
 }
 .kreis-name {
   font-size: 19px;
@@ -393,5 +433,10 @@
   .kreis-halo,
   .kreis-pulse {
     display: none;
+  }
+  .kreis-track.is-outer,
+  .kreis-core,
+  .kreis-stars circle {
+    animation: none;
   }
 }

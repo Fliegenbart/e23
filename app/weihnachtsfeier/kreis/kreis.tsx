@@ -11,9 +11,20 @@ const hosts = [
 ] as const;
 const hostColour = (host: string) =>
   hosts.find((entry) => entry.id === host)?.colour;
-/** Connections are plain; the ones in the spotlight glow. */
-const LINE = "#d9d6cc";
+/** A guest nobody has assigned yet; the spotlight's own colour. */
+const LINE = "#8c8f86";
 const GLOW = "#ffcb52";
+/** Faint stars behind the circle, always in the same places. */
+const stars = Array.from({ length: 70 }, (_, i) => {
+  const angle = i * 2.39996;
+  const reach = 70 + ((i * 97) % 470);
+  return {
+    x: 550 + Math.cos(angle) * reach,
+    y: 550 + Math.sin(angle) * reach,
+    r: 0.6 + ((i * 37) % 10) / 9,
+    d: ((i * 53) % 60) / 10,
+  };
+});
 /** A fixed number per guest, so everyone keeps their seat between reloads. */
 const seat = (id: string) => {
   let hash = 2166136261;
@@ -247,25 +258,92 @@ export function KreisScreen({
             role="img"
             aria-label={`Kreis aus ${data.guests.length} Gästen mit ${data.links.length} Verbindungen.`}
           >
+            <defs>
+              {/* Each line runs from one guest's host colour to the other's. */}
+              {data.links.flatMap((link) =>
+                link.guests.flatMap((a, i) =>
+                  link.guests.slice(i + 1).map((b) => {
+                    const from = spot(a);
+                    const to = spot(b);
+                    return (
+                      <linearGradient
+                        key={`${link.id}-${a}-${b}`}
+                        id={`kg-${link.id}-${i}-${link.guests.indexOf(b)}`}
+                        gradientUnits="userSpaceOnUse"
+                        x1={from.x}
+                        y1={from.y}
+                        x2={to.x}
+                        y2={to.y}
+                      >
+                        <stop offset="0" stopColor={hostColour(byId.get(a)?.host ?? "") ?? LINE} />
+                        <stop offset="1" stopColor={hostColour(byId.get(b)?.host ?? "") ?? LINE} />
+                      </linearGradient>
+                    );
+                  }),
+                ),
+              )}
+              <filter id="kreis-glow" x="-50%" y="-50%" width="200%" height="200%">
+                <feGaussianBlur stdDeviation="7" />
+              </filter>
+              <radialGradient id="kreis-core">
+                <stop offset="0" stopColor="#ffcb52" stopOpacity="0.09" />
+                <stop offset="1" stopColor="#ffcb52" stopOpacity="0" />
+              </radialGradient>
+            </defs>
+            <g className="kreis-stars" aria-hidden>
+              {stars.map((star, i) => (
+                <circle
+                  key={i}
+                  cx={star.x}
+                  cy={star.y}
+                  r={star.r}
+                  style={{ animationDelay: `${star.d}s` } as React.CSSProperties}
+                />
+              ))}
+            </g>
+            <circle
+              cx={size.w / 2}
+              cy={size.h / 2}
+              r={size.r}
+              fill="url(#kreis-core)"
+              className="kreis-core"
+            />
             <circle
               cx={size.w / 2}
               cy={size.h / 2}
               r={size.r}
               className="kreis-track"
             />
+            <circle
+              cx={size.w / 2}
+              cy={size.h / 2}
+              r={size.r + 62}
+              className="kreis-track is-outer"
+            />
             {data.links.map((link, index) =>
               link.guests.flatMap((a, i) =>
                 link.guests.slice(i + 1).map((b) => {
                   const d = curve(a, b);
                   const shining = active.has(link.id);
+                  const paint = `url(#kg-${link.id}-${i}-${link.guests.indexOf(b)})`;
                   return (
                     <g key={`${link.id}-${a}-${b}`}>
+                      {shining && (
+                        <path
+                          d={d}
+                          fill="none"
+                          stroke={paint}
+                          strokeWidth={14}
+                          filter="url(#kreis-glow)"
+                          className="kreis-aura"
+                        />
+                      )}
                       <path
                         d={d}
                         fill="none"
-                        stroke={shining ? GLOW : LINE}
-                        strokeWidth={shining ? 4.5 : 1.6}
-                        opacity={shining ? 1 : dimming ? 0.16 : 0.5}
+                        stroke={paint}
+                        strokeWidth={shining ? 5 : 1.8}
+                        opacity={shining ? 1 : dimming ? 0.12 : 0.55}
                         pathLength={1}
                         className={`kreis-line${link.done ? " is-done" : ""}`}
                         style={
@@ -276,8 +354,8 @@ export function KreisScreen({
                       />
                       {shining && (
                         <circle
-                          r={6}
-                          fill={GLOW}
+                          r={7}
+                          fill="#fff"
                           className="kreis-pulse"
                         >
                           <animateMotion
@@ -349,7 +427,9 @@ export function KreisScreen({
                     cx={x}
                     cy={y}
                     r={radius}
-                    style={from ? { fill: from } : undefined}
+                    style={
+                      { fill: from ?? LINE, "--c": from ?? LINE } as React.CSSProperties
+                    }
                     className="kreis-dot"
                   />
                   <text
