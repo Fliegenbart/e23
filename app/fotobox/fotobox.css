@@ -118,6 +118,28 @@
 .fb-error {
   color: #ff8a6a;
 }
+.fb-painting {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  text-align: center;
+}
+.fb-painting strong {
+  font-family: "Archivo", sans-serif;
+  font-stretch: 125%;
+  font-weight: 900;
+  font-size: clamp(1.6rem, 3vw, 2.6rem);
+  color: var(--neon);
+  animation: fb-pulse 1.2s ease-in-out infinite alternate;
+}
+.fb-painting span {
+  color: var(--muted);
+}
+@keyframes fb-pulse {
+  to {
+    opacity: 0.45;
+  }
+}
 
 .fb-count {
   position: absolute;
@@ -199,8 +221,9 @@
 .fb-effects button {
   display: grid;
   gap: 0.15rem;
+  align-content: center;
   text-align: left;
-  padding: 1.1vh 1.1rem;
+  padding: 1vh 1rem;
   border: 2px solid #34372f;
   border-radius: 14px;
   background: #171a15;
@@ -213,6 +236,10 @@
 .fb-effects button span {
   font-size: 0.85rem;
   color: var(--muted);
+}
+/* With this many looks only the chosen one explains itself, so the buttons below stay on screen. */
+.fb-effects button:not(.on) span {
+  display: none;
 }
 .fb-effects button:hover:not(:disabled) {
   border-color: var(--paper);

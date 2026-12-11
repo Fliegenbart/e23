@@ -40,3 +40,13 @@ test("dark side gets more ink than the light side", () => {
     assert.ok(left > right * 2, `${fx.id}: ${left} vs ${right}`);
   }
 });
+
+test("Kubismus takes shards from the other moments", () => {
+  const gray = ramp(300, 200);
+  const flipped = { ...gray, data: gray.data.map((v) => 1 - v) };
+  const alone = applyEffect("kubismus", gray, 0.5);
+  const mixed = applyEffect("kubismus", gray, 0.5, 0, [flipped, flipped]);
+  let diff = 0;
+  for (let i = 0; i < alone.data.length; i++) diff += alone.data[i] !== mixed.data[i] ? 1 : 0;
+  assert.ok(diff > alone.data.length * 0.1, `${diff}`);
+});

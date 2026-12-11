@@ -17,9 +17,14 @@ export type EffectId =
   | "spirale"
   | "barcode"
   | "glitch"
-  | "hoehen";
+  | "hoehen"
+  | "duerer"
+  | "kubismus"
+  | "ki-duerer"
+  | "ki-picasso"
+  | "ki-arcimboldo";
 
-export const effects: { id: EffectId; name: string; hint: string }[] = [
+export const effects: { id: EffectId; name: string; hint: string; ki?: true }[] = [
   { id: "klassik", name: "Klassik", hint: "Fein gerastert, wie ein Foto" },
   { id: "zeitung", name: "Zeitung", hint: "Punktraster wie im Druck" },
   { id: "tusche", name: "Comic", hint: "Tusche-Linien und Flächen" },
@@ -30,7 +35,16 @@ export const effects: { id: EffectId; name: string; hint: string }[] = [
   { id: "barcode", name: "Strichcode", hint: "Gesicht aus Balken" },
   { id: "glitch", name: "Glitch", hint: "Wie ein kaputtes Fax" },
   { id: "hoehen", name: "Höhenlinien", hint: "Gesicht als Wanderkarte" },
+  { id: "duerer", name: "Dürer", hint: "Kreuzschraffur wie ein Holzschnitt" },
+  { id: "kubismus", name: "Kubismus", hint: "Scherben aus mehreren Momenten" },
+  // Drawn by ComfyUI on this Mac after the photo (app/api/fotobox/ki); shown only when it runs.
+  { id: "ki-duerer", name: "KI: Dürer", hint: "Die KI sticht dich in Holz", ki: true },
+  { id: "ki-picasso", name: "KI: Picasso", hint: "Die KI malt dich kubistisch", ki: true },
+  { id: "ki-arcimboldo", name: "KI: Arcimboldo", hint: "Dein Gesicht aus Obst", ki: true },
 ];
+
+/** The KI looks: ComfyUI redraws the photo, the preview shows what it gets. */
+export const isKi = (id: EffectId) => id.startsWith("ki-");
 
 export type Gray = { data: Float32Array; width: number; height: number };
 export type Bits = { data: Uint8Array; width: number; height: number };
@@ -426,10 +440,247 @@ function contours(gray: Gray, scale: number): Bits {
 }
 
 /**
+ * Hatching that follows the form, like an old master's woodcut or
+ * engraving: short strokes run along the contours of cheek, nose and chin
+ * (across the direction in which the brightness changes). Light areas get
+ * one layer, mid tones a second crossing layer, shadows a third. Thin
+ * outlines and solid black in the deepest shadows hold it together.
+ */
+function durer(gray: Gray, scale: number): Bits {
+  const { width: w, height: h } = gray;
+  const n = w * h;
+  const soft = blur(gray, Math.max(1, Math.round(1.5 * scale))).data;
+  const smooth = blur(gray, Math.max(2, Math.round(4 * scale))).data;
+  // Structure tensor: which way the brightness changes, smoothed over an area.
+  const jxx = new Float32Array(n);
+  const jxy = new Float32Array(n);
+  const jyy = new Float32Array(n);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      const gx = smooth[x < w - 1 ? i + 1 : i] - smooth[x > 0 ? i - 1 : i];
+      const gy = smooth[y < h - 1 ? i + w : i] - smooth[y > 0 ? i - w : i];
+      jxx[i] = gx * gx;
+      jxy[i] = gx * gy;
+      jyy[i] = gy * gy;
+    }
+  }
+  const R = Math.max(3, Math.round(10 * scale));
+  const bxx = blur({ data: jxx, width: w, height: h }, R).data;
+  const bxy = blur({ data: jxy, width: w, height: h }, R).data;
+  const byy = blur({ data: jyy, width: w, height: h }, R).data;
+  let energy = 0;
+  for (let i = 0; i < n; i++) energy += bxx[i] + byy[i];
+  energy /= n;
+  // The stroke direction per pixel. Where the picture is flat, a gentle pull
+  // towards the diagonal keeps the strokes calm.
+  const fx = new Float32Array(n);
+  const fy = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const phi = 0.5 * Math.atan2(2 * bxy[i] + energy * 0.25, bxx[i] - byy[i]);
+    fx[i] = -Math.sin(phi);
+    fy[i] = Math.cos(phi);
+  }
+
+  const out = new Uint8Array(n);
+  const stamp = (x: number, y: number, r: number) => {
+    if (r < 0.75) {
+      const xi = Math.round(x);
+      const yi = Math.round(y);
+      if (xi >= 0 && yi >= 0 && xi < w && yi < h) out[yi * w + xi] = 1;
+      return;
+    }
+    const k = Math.ceil(r);
+    for (let dy = -k; dy <= k; dy++) {
+      const yi = Math.round(y) + dy;
+      if (yi < 0 || yi >= h) continue;
+      for (let dx = -k; dx <= k; dx++) {
+        const xi = Math.round(x) + dx;
+        if (xi < 0 || xi >= w) continue;
+        if ((xi - x) ** 2 + (yi - y) ** 2 <= r * r) out[yi * w + xi] = 1;
+      }
+    }
+  };
+
+  const period = Math.max(3, 6.5 * scale);
+  const reach = Math.round(30 * scale);
+  // Each layer: from which darkness on it appears, and its angle to the form.
+  const layers = [
+    { from: 0.2, turn: 0 },
+    { from: 0.46, turn: 0.95 },
+    { from: 0.7, turn: -0.95 },
+  ];
+  // Strokes of one layer keep their distance: a coarse grid remembers which
+  // stroke went through each cell, and a stroke stops where another one is.
+  const cell = period * 0.62;
+  const gw = Math.ceil(w / cell);
+  const gh = Math.ceil(h / cell);
+  const rnd = seeded(1471);
+  let stroke = 0;
+  for (const layer of layers) {
+    const taken = new Int32Array(gw * gh).fill(-1);
+    const ct = Math.cos(layer.turn);
+    const st = Math.sin(layer.turn);
+    const trace = (x: number, y: number, px: number, py: number) => {
+      for (let k = 0; k < reach; k++) {
+        const xi = Math.round(x);
+        const yi = Math.round(y);
+        if (xi < 0 || yi < 0 || xi >= w || yi >= h) return;
+        const c = Math.floor(yi / cell) * gw + Math.floor(xi / cell);
+        if (taken[c] !== -1 && taken[c] !== stroke) return;
+        taken[c] = stroke;
+        const i = yi * w + xi;
+        const dark = 1 - soft[i];
+        if (dark < layer.from) return;
+        const t = (dark - layer.from) / (1 - layer.from);
+        stamp(x, y, (0.25 + 0.75 * t) * Math.max(0.8, scale));
+        let dx = fx[i] * ct - fy[i] * st;
+        let dy = fx[i] * st + fy[i] * ct;
+        if (dx * px + dy * py < 0) {
+          dx = -dx;
+          dy = -dy;
+        }
+        x += dx;
+        y += dy;
+        px = dx;
+        py = dy;
+      }
+    };
+    for (let gy = period / 2; gy < h; gy += period) {
+      for (let gx = period / 2; gx < w; gx += period) {
+        const sx = Math.min(w - 1, Math.max(0, gx + (rnd() - 0.5) * period * 0.8));
+        const sy = Math.min(h - 1, Math.max(0, gy + (rnd() - 0.5) * period * 0.8));
+        if (taken[Math.floor(sy / cell) * gw + Math.floor(sx / cell)] !== -1) continue;
+        const i = Math.round(sy) * w + Math.round(sx);
+        const dx = fx[i] * ct - fy[i] * st;
+        const dy = fx[i] * st + fy[i] * ct;
+        stroke++;
+        trace(sx, sy, dx, dy);
+        taken[Math.floor(sy / cell) * gw + Math.floor(sx / cell)] = stroke;
+        trace(sx - dx, sy - dy, -dx, -dy);
+      }
+    }
+  }
+  // Outlines and the deepest shadows.
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      const l = smooth[x > 0 ? i - 1 : i];
+      const r = smooth[x < w - 1 ? i + 1 : i];
+      const u = smooth[y > 0 ? i - w : i];
+      const d = smooth[y < h - 1 ? i + w : i];
+      if (Math.hypot(r - l, d - u) * scale > 0.075 || soft[i] < 0.08) out[i] = 1;
+    }
+  }
+  return { data: out, width: w, height: h };
+}
+
+/**
+ * Cubism: the picture breaks into angular shards, each seen from a slightly
+ * different place (shifted, turned, bigger or smaller) and, when there are
+ * several moments from the countdown, from a different moment as well. Every
+ * shard is flat black, hatched at its own angle, or white, with bold edges.
+ */
+function cubist(gray: Gray, scale: number, moments: Gray[]): Bits {
+  const { width: w, height: h } = gray;
+  const n = w * h;
+  const views = [gray, ...moments.filter((m) => m.width === w && m.height === h)].map((g) => {
+    const soft = blur(g, Math.max(1, Math.round(1.2 * scale))).data;
+    const edge = new Float32Array(n);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x;
+        const l = soft[x > 0 ? i - 1 : i];
+        const r = soft[x < w - 1 ? i + 1 : i];
+        const u = soft[y > 0 ? i - w : i];
+        const d = soft[y < h - 1 ? i + w : i];
+        edge[i] = Math.hypot(r - l, d - u) * scale;
+      }
+    }
+    return { soft, edge };
+  });
+
+  const rnd = seeded(1907);
+  const cols = 5;
+  const rows = Math.max(3, Math.round((cols * h) / w) + 1);
+  const shards: { x: number; y: number; view: number; dx: number; dy: number; zoom: number; cos: number; sin: number; ha: number; hb: number }[] = [];
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const angle = (rnd() * 2 - 1) * 0.14;
+      const zoom = 0.85 + rnd() * 0.35;
+      const hatch = (Math.floor(rnd() * 4) * Math.PI) / 4 + Math.PI / 8;
+      shards.push({
+        x: (c + 0.15 + 0.7 * rnd()) * (w / cols),
+        y: (r + 0.15 + 0.7 * rnd()) * (h / rows),
+        view: Math.floor(rnd() * views.length),
+        dx: (rnd() * 2 - 1) * 0.07 * w,
+        dy: (rnd() * 2 - 1) * 0.05 * h,
+        zoom,
+        cos: Math.cos(angle) / zoom,
+        sin: Math.sin(angle) / zoom,
+        ha: Math.cos(hatch),
+        hb: Math.sin(hatch),
+      });
+    }
+  }
+  const owner = new Uint16Array(n);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let best = 0;
+      let bestD = Infinity;
+      for (let k = 0; k < shards.length; k++) {
+        const d = (x - shards[k].x) ** 2 + (y - shards[k].y) ** 2;
+        if (d < bestD) {
+          bestD = d;
+          best = k;
+        }
+      }
+      owner[y * w + x] = best;
+    }
+  }
+
+  const out = new Uint8Array(n);
+  const period = Math.max(3, 5 * scale);
+  const border = Math.max(1, Math.round(1.8 * scale));
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      const k = owner[i];
+      // Bold edges between the shards.
+      if (
+        (x + border < w && owner[i + border] !== k) ||
+        (y + border < h && owner[i + border * w] !== k)
+      ) {
+        out[i] = 1;
+        continue;
+      }
+      const s = shards[k];
+      const u = x - s.x;
+      const v = y - s.y;
+      const sx = Math.round(s.x + s.dx + u * s.cos - v * s.sin);
+      const sy = Math.round(s.y + s.dy + u * s.sin + v * s.cos);
+      const j = Math.min(h - 1, Math.max(0, sy)) * w + Math.min(w - 1, Math.max(0, sx));
+      const view = views[s.view];
+      const tone = view.soft[j];
+      const along = (((x * s.ha + y * s.hb) % period) + period) % period;
+      let black: boolean;
+      if (view.edge[j] > 0.085 || tone < 0.24) black = true;
+      else if (tone < 0.48) black = along < period * 0.5;
+      else if (tone < 0.72) black = along < period * 0.22;
+      else black = false;
+      out[i] = black ? 1 : 0;
+    }
+  }
+  return { data: out, width: w, height: h };
+}
+
+/**
  * Apply an effect. `scale` is the picture's width divided by 600, so the
  * screen preview (small) and the print (300 dpi) show the same pattern.
+ * `moments` are extra frames from the countdown, the same size as `gray`;
+ * only Kubismus uses them.
  */
-export function applyEffect(id: EffectId, gray: Gray, scale: number, brightness = 0): Bits {
+export function applyEffect(id: EffectId, gray: Gray, scale: number, brightness = 0, moments: Gray[] = []): Bits {
   const g = levels(gray, brightness);
   switch (id) {
     case "zeitung":
@@ -450,6 +701,16 @@ export function applyEffect(id: EffectId, gray: Gray, scale: number, brightness 
       return glitch(g, scale);
     case "hoehen":
       return contours(g, scale);
+    case "duerer":
+      return durer(clarity(g, 16 * scale, 1.2), scale);
+    case "kubismus":
+      return cubist(g, scale, moments.map((m) => levels(m, brightness)));
+    // The KI looks get this ink drawing as their starting point, and the
+    // live preview shows it.
+    case "ki-duerer":
+    case "ki-picasso":
+    case "ki-arcimboldo":
+      return ink(g, scale);
     case "klassik":
     default:
       return diffuse(sharpen(g, 0.8));

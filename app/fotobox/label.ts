@@ -141,6 +141,7 @@ export function renderPhoto(
   effect: EffectId,
   settings: Settings,
   target?: HTMLCanvasElement,
+  moments: CanvasImageSource[] = [],
 ) {
   const canvas = target ?? document.createElement("canvas");
   if (canvas.width !== w) canvas.width = w;
@@ -159,16 +160,22 @@ export function renderPhoto(
   sh /= zoom;
   const sx = (sourceW - sw) / 2;
   const sy = (sourceH - sh) / 2;
-  ctx.save();
-  if (settings.mirror) {
-    ctx.translate(w, 0);
-    ctx.scale(-1, 1);
-  }
-  ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(source, sx, sy, sw, sh, 0, 0, w, h);
-  ctx.restore();
-  const image = ctx.getImageData(0, 0, w, h);
-  const bits = applyEffect(effect, toGray(image.data, w, h), w / 600, settings.brightness);
+  // The same crop of every picture, mirrored if asked.
+  const crop = (src: CanvasImageSource) => {
+    ctx.save();
+    if (settings.mirror) {
+      ctx.translate(w, 0);
+      ctx.scale(-1, 1);
+    }
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(src, sx, sy, sw, sh, 0, 0, w, h);
+    ctx.restore();
+    return ctx.getImageData(0, 0, w, h);
+  };
+  // Kubismus mixes in moments from the countdown; the others don't need them.
+  const extra = effect === "kubismus" ? moments.map((m) => toGray(crop(m).data, w, h)) : [];
+  const image = crop(source);
+  const bits = applyEffect(effect, toGray(image.data, w, h), w / 600, settings.brightness, extra);
   bitsToRgba(bits, image.data);
   ctx.putImageData(image, 0, 0);
   return canvas;
@@ -330,7 +337,12 @@ function drawLogos(ctx: CanvasRenderingContext2D, box: Box, settings: Settings, 
 }
 
 /** The whole label, at 300 dpi, black and white. */
-export async function renderLabel(frame: HTMLCanvasElement, effect: EffectId, settings: Settings) {
+export async function renderLabel(
+  frame: HTMLCanvasElement,
+  effect: EffectId,
+  settings: Settings,
+  moments: HTMLCanvasElement[] = [],
+) {
   const images = await loadAssets();
   const l = layout(settings);
   const canvas = document.createElement("canvas");
@@ -342,7 +354,7 @@ export async function renderLabel(frame: HTMLCanvasElement, effect: EffectId, se
   ctx.fillStyle = "#000";
   ctx.textBaseline = "alphabetic";
 
-  const photo = renderPhoto(frame, frame.width, frame.height, l.photo.w, l.photo.h, effect, settings);
+  const photo = renderPhoto(frame, frame.width, frame.height, l.photo.w, l.photo.h, effect, settings, undefined, moments);
   ctx.drawImage(photo, l.photo.x, l.photo.y);
   // A thin frame keeps light pictures from dissolving into the paper.
   const line = Math.max(2, mmToPx(0.3));

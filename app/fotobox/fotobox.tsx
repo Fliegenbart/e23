@@ -1,9 +1,10 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { effects, type EffectId } from "./effects";
+import { effects, isKi, type EffectId } from "./effects";
 import { defaults, labelSizes, loadSettings, logos, printArea, saveSettings, type LabelSize, type Settings } from "./config";
 import { labelAspect, loadAssets, renderLabel } from "./label";
 import { CHANNEL, LivePreview, grab, useCamera, type TvMessage } from "./live";
+import { kiAvailable, paint } from "./ki";
 import "./fotobox.css";
 
 type Phase = "live" | "countdown" | "review" | "printing" | "done";
@@ -21,13 +22,23 @@ export function Fotobox() {
   const [message, setMessage] = useState("");
   const [direct, setDirect] = useState(false);
   const [panel, setPanel] = useState(false);
+  // The KI looks show only when ComfyUI runs on this Mac.
+  const [ki, setKi] = useState(false);
+  const [painting, setPainting] = useState(false);
   const frameRef = useRef<HTMLCanvasElement | null>(null);
+  // Frames from the countdown, for Kubismus: one shard from each moment.
+  const momentsRef = useRef<HTMLCanvasElement[]>([]);
+  // KI paintings of this photo, so going back to a KI look doesn't wait again.
+  const paintedRef = useRef(new Map<string, HTMLCanvasElement>());
+  // Only the latest choice may put its label on screen.
+  const composeRef = useRef(0);
   const channelRef = useRef<BroadcastChannel | null>(null);
   const camera = useCamera(settings.cameraId);
 
   useEffect(() => {
     setSettings(loadSettings());
     void loadAssets();
+    void kiAvailable().then(setKi);
     fetch("/api/fotobox/print")
       .then((r) => (r.ok ? r.json() : { direct: false }))
       .then((r: { direct?: boolean }) => setDirect(Boolean(r.direct)))
@@ -66,7 +77,34 @@ export function Fotobox() {
     async (fx: EffectId) => {
       const frame = frameRef.current;
       if (!frame) return;
-      const canvas = await renderLabel(frame, fx, settings);
+      const token = ++composeRef.current;
+      if (!isKi(fx)) {
+        setPainting(false);
+        const canvas = await renderLabel(frame, fx, settings, momentsRef.current);
+        if (token === composeRef.current) setLabel(canvas.toDataURL("image/png"));
+        return;
+      }
+      // KI: ComfyUI paints first (a few seconds), then the painting goes on the label.
+      const key = `${fx}|${settings.zoom}|${settings.mirror}|${settings.brightness}|${settings.size}`;
+      let painted = paintedRef.current.get(key);
+      if (!painted) {
+        setLabel("");
+        setPainting(true);
+        try {
+          painted = await paint(frame, fx, settings);
+          paintedRef.current.set(key, painted);
+        } catch (error) {
+          if (token === composeRef.current) {
+            setPainting(false);
+            setMessage(error instanceof Error ? error.message : "Die KI malt gerade nicht.");
+          }
+          return;
+        }
+      }
+      if (token !== composeRef.current) return;
+      const canvas = await renderLabel(painted, "klassik", { ...settings, zoom: 1, mirror: false });
+      if (token !== composeRef.current) return;
+      setPainting(false);
       setLabel(canvas.toDataURL("image/png"));
     },
     [settings],
@@ -76,19 +114,25 @@ export function Fotobox() {
     if (!camera.video || !camera.ready || phase === "countdown" || phase === "printing") return;
     setMessage("");
     setPhase("countdown");
+    const moments: HTMLCanvasElement[] = [];
     for (let n = Math.max(0, Math.round(settings.countdown)); n > 0; n--) {
       setCount(n);
+      // One frame at the start of each of the last three seconds.
+      if (n <= 3) moments.push(grab(camera.video));
       await new Promise((r) => setTimeout(r, 1000));
     }
+    momentsRef.current = moments;
+    paintedRef.current.clear();
     setCount(0);
     frameRef.current = grab(camera.video);
-    await compose(effect);
     setPhase("review");
+    await compose(effect);
   }, [camera.video, camera.ready, phase, settings.countdown, compose, effect]);
 
   // A new effect on a finished picture: lay out the label again.
   const choose = (fx: EffectId) => {
     setEffect(fx);
+    setMessage("");
     if (phase === "review") void compose(fx);
   };
   // So do new settings.
@@ -130,6 +174,10 @@ export function Fotobox() {
     setLabel("");
     setMessage("");
     frameRef.current = null;
+    momentsRef.current = [];
+    paintedRef.current.clear();
+    composeRef.current++;
+    setPainting(false);
   };
 
   // Back to the camera by itself, so the next guest finds it ready.
@@ -178,6 +226,11 @@ export function Fotobox() {
             label ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img className="fb-label" src={label} alt="Vorschau des Etiketts" style={{ ["--ar" as string]: labelAspect(settings) }} />
+            ) : painting ? (
+              <p className="fb-painting">
+                <strong>Die KI malt dein Bild …</strong>
+                <span>ein paar Sekunden, hier auf diesem Rechner</span>
+              </p>
             ) : null
           ) : camera.error ? (
             <p className="fb-error">{camera.error}</p>
@@ -204,7 +257,7 @@ export function Fotobox() {
         <aside className="fb-side">
           <h2>{phase === "review" ? "Gefällt’s dir?" : "Wähle deinen Look"}</h2>
           <div className="fb-effects" role="radiogroup" aria-label="Effekt">
-            {effects.map((fx) => (
+            {effects.filter((fx) => ki || !fx.ki).map((fx) => (
               <button
                 key={fx.id}
                 type="button"
@@ -222,7 +275,7 @@ export function Fotobox() {
 
           {phase === "review" || phase === "printing" || phase === "done" ? (
             <div className="fb-actions">
-              <button type="button" className="fb-go" onClick={() => void print()} disabled={phase !== "review"}>
+              <button type="button" className="fb-go" onClick={() => void print()} disabled={phase !== "review" || !label}>
                 {phase === "printing" ? "Druckt …" : phase === "done" ? "Gedruckt" : "Drucken"}
               </button>
               <button type="button" className="fb-again" onClick={again} disabled={phase === "printing"}>
