@@ -74,3 +74,16 @@ Oben auf der Einladung steht die Logoleiste der drei Firmen im Büro (practical,
 Nach erfolgreicher Anmeldung bietet die Bestätigung den Kalendereintrag direkt zum Herunterladen an (`/weihnachtsfeier/termin.ics`, öffnet sich in Apple Kalender, Outlook und Google Kalender).
 
 Die Einladung lehnt sich optisch an „Ins Wandeln kommen“ an: Neongrün (`#00ffa1`) auf Fast-Schwarz und Weiß, breite fette Überschriften, eine gekippte grüne Box und ein runder Umriss-Button. Die Schriften sind freie Stellvertreter (Archivo in der breiten Variante, Sora; beide OFL, selbst gehostet unter `public/fonts/`). Der Stil gilt für die Einladung und ihre Rechtsseiten (`.feier-one` und `.feier-page` in `feier.css`), nicht für den internen Bereich.
+
+## Fotobox
+
+`/fotobox` ist die Fotobox für die Feier: Sie läuft lokal auf dem Laptop, der Fernseher zeigt das Bild, Gäste bedienen mit der Maus (Leertaste geht auch). Ablauf: Look wählen, „Foto machen“ (Countdown), Etikett ansehen, „Drucken“ oder „Nochmal“. Nach dem Druck und nach 90 Sekunden ohne Klick springt sie zurück zur Kamera. Ohne Passwort, weil nichts gespeichert wird: Das Bild bleibt im Browser und geht nur an den Drucker.
+
+- **Kamera:** nimmt eine Logitech-Kamera, wenn eine angeschlossen ist, sonst die erste. In den Einstellungen wählbar.
+- **Effekte** (`app/fotobox/effects.ts`): Klassik (Fehlerdiffusion), Zeitung (Punktraster), Comic, Kupferstich, 8-Bit. Alle enden in reinem Schwarzweiß in 300 dpi, der Auflösung des DYMO LabelWriter 550 Turbo, damit der Treiber nicht noch einmal rastert. Die Live-Vorschau zeigt dasselbe Muster.
+- **Etikett** (`app/fotobox/label.ts`): E23-Schriftzug, Anlass und Datum, Foto, Botschaft, QR-Code und Logos (TYRN.ON, practical; Ins Wandeln kommen zuschaltbar). Größen: 54 × 101 mm (Standard), 54 × 70 mm, 36 × 89 mm.
+- **Einstellungen:** Zahnrad unten rechts oder Taste „E“. Texte, QR-Ziel, Logos, Etikettgröße, Helligkeit, Countdown, Spiegelbild. Gelten nur in diesem Browser (localStorage).
+- **Fernseher:** Wird der Bildschirm gespiegelt, reicht `/fotobox`. Ist er ein eigener Bildschirm, in den Einstellungen „Fenster für den Fernseher öffnen“ (`/fotobox/tv`), dorthin ziehen und doppelklicken (Vollbild). Es folgt dem Laptop-Fenster über einen BroadcastChannel.
+- **Drucken:** Ohne weitere Einrichtung über den Druckdialog des Browsers; `@page` hat die Etikettgröße. Chrome mit `--kiosk-printing` druckt ohne Dialog auf den zuletzt gewählten Drucker. Oder direkt über das Drucksystem des Mac: `FOTOBOX_PRINTER` (Name aus `lpstat -p`), optional `FOTOBOX_MEDIA` (Papiername aus `lpoptions -p <Name> -l`) und `FOTOBOX_LP_OPTIONS`. Dann schickt `POST /api/fotobox/print` das PNG an `lp`. Die Route antwortet nur auf `127.0.0.1`/`localhost` und ist ohne `FOTOBOX_PRINTER` aus.
+- **Start auf dem Mac:** `scripts/fotobox-mac.sh` baut, startet auf Port 3023 und öffnet Chrome im Kiosk-Modus mit eigenem Profil. Es ändert keine System- oder Druckereinstellungen.
+- **Test der Effekte:** `node --experimental-strip-types --test tests/fotobox-effects.test.mts`.
