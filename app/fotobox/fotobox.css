@@ -193,7 +193,8 @@
 }
 .fb-effects {
   display: grid;
-  gap: 0.8vh;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.8vh 0.6rem;
 }
 .fb-effects button {
   display: grid;
