@@ -1,0 +1,452 @@
+@font-face {
+  font-family: "Archivo";
+  src: url("/fonts/archivo-latin-standard-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: block;
+}
+@font-face {
+  font-family: "Sora";
+  src: url("/fonts/sora-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 800;
+  font-display: block;
+}
+
+.fb {
+  --ink: #0d0f0c;
+  --paper: #f4f2ec;
+  --neon: #00ffa1;
+  --muted: #9a9d96;
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: "Sora", system-ui, sans-serif;
+  overflow: hidden;
+  user-select: none;
+}
+.fb button {
+  font: inherit;
+  cursor: pointer;
+}
+
+.fb-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2rem;
+  padding: 1.6vh 2.4vw 0;
+}
+.fb-brand {
+  margin: 0;
+  font-family: "Archivo", sans-serif;
+  font-stretch: 125%;
+  font-weight: 900;
+  font-size: clamp(1.6rem, 3.4vw, 3rem);
+  letter-spacing: -0.02em;
+}
+.fb-brand span {
+  color: var(--neon);
+}
+.fb-brand em {
+  font-family: "Sora", sans-serif;
+  font-style: normal;
+  font-weight: 500;
+  font-stretch: 100%;
+  font-size: 0.55em;
+  color: var(--muted);
+  margin-left: 0.4em;
+}
+.fb-steps {
+  display: flex;
+  gap: 1.6rem;
+  margin: 0;
+  font-size: clamp(0.85rem, 1.2vw, 1.1rem);
+}
+.fb-steps b {
+  font-weight: 500;
+  color: var(--muted);
+}
+.fb-steps b.on {
+  color: var(--neon);
+  font-weight: 700;
+}
+
+.fb-stage {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr minmax(260px, 30vw);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 2.4vw;
+  padding: 1.6vh 2.4vw 2.4vh;
+}
+.fb-view,
+.fb-tv-view {
+  position: relative;
+  min-height: 0;
+  height: 100%;
+  display: grid;
+  place-items: center;
+}
+.fb-view,
+.fb-tv-view {
+  container-type: size;
+}
+/* As large as the space allows, at the picture's own proportions (--ar). */
+.fb-live,
+.fb-label {
+  width: min(100cqw - 24px, (100cqh - 24px) * var(--ar, 0.8));
+  height: auto;
+  image-rendering: pixelated;
+  background: #fff;
+  box-shadow: 0 0 0 6px #fff, 0 18px 60px rgba(0, 0, 0, 0.6);
+}
+.fb-label {
+  transform: rotate(-1.5deg);
+}
+.fb-wait,
+.fb-error {
+  position: absolute;
+  margin: 0;
+  max-width: 28em;
+  text-align: center;
+  font-size: 1.3rem;
+}
+.fb-error {
+  color: #ff8a6a;
+}
+.fb-painting {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  text-align: center;
+}
+.fb-painting strong {
+  font-family: "Archivo", sans-serif;
+  font-stretch: 125%;
+  font-weight: 900;
+  font-size: clamp(1.6rem, 3vw, 2.6rem);
+  color: var(--neon);
+  animation: fb-pulse 1.2s ease-in-out infinite alternate;
+}
+.fb-painting span {
+  color: var(--muted);
+}
+@keyframes fb-pulse {
+  to {
+    opacity: 0.45;
+  }
+}
+
+.fb-count {
+  position: absolute;
+  font-family: "Archivo", sans-serif;
+  font-stretch: 125%;
+  font-weight: 900;
+  font-size: min(40vh, 30vw);
+  line-height: 1;
+  color: var(--neon);
+  -webkit-text-stroke: 6px var(--ink);
+  animation: fb-pop 1s ease-out both;
+}
+@keyframes fb-pop {
+  from {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+  25% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  to {
+    transform: scale(0.85);
+    opacity: 0.2;
+  }
+}
+.fb-flash {
+  position: fixed;
+  inset: 0;
+  background: #fff;
+  animation: fb-flash 0.6s ease-out both;
+  pointer-events: none;
+}
+@keyframes fb-flash {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+.fb-done {
+  position: absolute;
+  bottom: 4vh;
+  display: grid;
+  gap: 0.4rem;
+  padding: 1.2rem 1.8rem;
+  background: var(--neon);
+  color: var(--ink);
+  transform: rotate(-2deg);
+  text-align: center;
+}
+.fb-done strong {
+  font-family: "Archivo", sans-serif;
+  font-stretch: 125%;
+  font-weight: 900;
+  font-size: clamp(1.6rem, 3vw, 2.6rem);
+}
+
+.fb-side,
+.fb-tv-side {
+  display: flex;
+  flex-direction: column;
+  gap: 1.4vh;
+  min-height: 0;
+}
+.fb-side h2 {
+  margin: 0;
+  font-family: "Archivo", sans-serif;
+  font-stretch: 125%;
+  font-weight: 800;
+  font-size: clamp(1.2rem, 2vw, 1.8rem);
+}
+.fb-effects {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.8vh 0.6rem;
+}
+.fb-effects button {
+  display: grid;
+  gap: 0.15rem;
+  align-content: center;
+  text-align: left;
+  padding: 1vh 1rem;
+  border: 2px solid #34372f;
+  border-radius: 14px;
+  background: #171a15;
+  color: var(--paper);
+  transition: border-color 0.15s, background 0.15s;
+}
+.fb-effects button b {
+  font-size: clamp(1rem, 1.5vw, 1.35rem);
+}
+.fb-effects button span {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+/* With this many looks only the chosen one explains itself, so the buttons below stay on screen. */
+.fb-effects button:not(.on) span {
+  display: none;
+}
+.fb-effects button:hover:not(:disabled) {
+  border-color: var(--paper);
+}
+.fb-effects button.on {
+  border-color: var(--neon);
+  background: #0f2a1f;
+}
+.fb-effects button.on b {
+  color: var(--neon);
+}
+.fb-actions {
+  display: grid;
+  gap: 0.8vh;
+  margin-top: auto;
+}
+.fb-go {
+  padding: 2.4vh 1rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--neon);
+  color: var(--ink);
+  font-family: "Archivo", sans-serif !important;
+  font-stretch: 125%;
+  font-weight: 900 !important;
+  font-size: clamp(1.4rem, 2.6vw, 2.4rem) !important;
+  box-shadow: 0 0 0 0 rgba(0, 255, 161, 0.5);
+  animation: fb-pulse 2.4s ease-in-out infinite;
+}
+.fb-go:disabled {
+  opacity: 0.45;
+  animation: none;
+  cursor: default;
+}
+@keyframes fb-pulse {
+  50% {
+    box-shadow: 0 0 0 14px rgba(0, 255, 161, 0);
+  }
+}
+.fb-again {
+  padding: 1.4vh 1rem;
+  border: 2px solid var(--paper);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--paper);
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+.fb-message {
+  margin: 0;
+  color: #ff8a6a;
+}
+.fb-made {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.fb-gear {
+  position: fixed;
+  right: 0.6rem;
+  bottom: 0.4rem;
+  border: 0;
+  background: none;
+  color: #3a3d36;
+  font-size: 1.2rem;
+}
+.fb-gear:hover {
+  color: var(--paper);
+}
+.fb-panel {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.7);
+  user-select: text;
+}
+.fb-panel-box {
+  width: min(560px, 92vw);
+  max-height: 92vh;
+  overflow: auto;
+  display: grid;
+  gap: 0.8rem;
+  padding: 1.6rem;
+  border-radius: 16px;
+  background: #1b1e19;
+}
+.fb-panel-box h2 {
+  margin: 0;
+}
+.fb-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.fb-panel-box label {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.9rem;
+}
+.fb-panel-box input:not([type]),
+.fb-panel-box input[type="number"],
+.fb-panel-box textarea,
+.fb-panel-box select {
+  font: inherit;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid #3a3d36;
+  border-radius: 8px;
+  background: #0f110e;
+  color: var(--paper);
+}
+.fb-panel-box .fb-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.fb-panel-box fieldset {
+  display: grid;
+  gap: 0.4rem;
+  border: 1px solid #3a3d36;
+  border-radius: 8px;
+}
+.fb-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+.fb-panel-actions button,
+.fb-panel-actions a {
+  padding: 0.5rem 0.9rem;
+  border: 1px solid #3a3d36;
+  border-radius: 999px;
+  background: none;
+  color: var(--paper);
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+.fb-panel-actions .fb-close {
+  margin-left: auto;
+  background: var(--neon);
+  color: var(--ink);
+  border: 0;
+  font-weight: 700;
+}
+
+/* TV window: picture big on the left, a few words on the right. */
+.fb-tv {
+  display: grid;
+  grid-template-columns: 1fr 28vw;
+  grid-template-rows: minmax(0, 1fr);
+  gap: 3vw;
+  padding: 4vh 3vw;
+}
+.fb-tv-side h1 {
+  margin: 0;
+  font-family: "Archivo", sans-serif;
+  font-stretch: 125%;
+  font-weight: 900;
+  font-size: 4vw;
+  line-height: 1.05;
+}
+.fb-tv-fx {
+  margin: 0;
+  font-size: 2vw;
+  color: var(--neon);
+}
+.fb-tv-how {
+  margin: 0;
+  font-size: 1.4vw;
+}
+.fb-tv .fb-made {
+  margin-top: auto;
+  font-size: 1.3vw;
+}
+
+/* Printing: nothing but the label, exactly the label's size. */
+.fb-print {
+  display: none;
+}
+@media print {
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    background: #fff;
+  }
+  .fb {
+    position: static;
+    display: block;
+    background: #fff;
+  }
+  .fb > :not(.fb-print) {
+    display: none !important;
+  }
+  .fb-print {
+    display: block;
+    image-rendering: pixelated;
+    page-break-after: avoid;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fb-go,
+  .fb-count,
+  .fb-flash {
+    animation: none;
+  }
+}
