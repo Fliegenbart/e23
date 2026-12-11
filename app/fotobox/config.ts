@@ -92,6 +92,11 @@ export type Settings = {
   countdown: number;
   /** Camera chosen in the settings; empty picks a Logitech camera if there is one. */
   cameraId: string;
+  /**
+   * Experiment "Kunst": the picture fills the label without a frame, E23.
+   * sits in it, and the sentence underneath is left out (portrait labels).
+   */
+  art: boolean;
 };
 
 export const defaults: Settings = {
@@ -108,6 +113,7 @@ export const defaults: Settings = {
   zoom: 2,
   countdown: 3,
   cameraId: "",
+  art: true,
 };
 
 // v2: new defaults (label 51 × 89, all logos, zoom, no QR) replace what a booth saved before.

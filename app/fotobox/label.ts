@@ -45,6 +45,8 @@ type Box = { x: number; y: number; w: number; h: number };
 type Layout = {
   width: number;
   height: number;
+  /** The "Kunst" layout: big picture, wordmark inside it, no sentence. */
+  art: boolean;
   photo: Box;
   header: Box;
   text: Box;
@@ -77,6 +79,7 @@ export function layout(settings: Settings): Layout {
     return {
       width: W,
       height: H,
+      art: false,
       photo: { x: m, y: m, w: pw, h: ph },
       header: { x: x0, y: m, w: cw, h: headerH },
       text: { x: x0, y: textY, w: textW, h: H - m - logosH - gap - textY },
@@ -97,6 +100,20 @@ export function layout(settings: Settings): Layout {
   const headerH = mmToPx(7);
   // The tall "Ins Wandeln" mark needs a taller foot to stay readable.
   const logosH = mmToPx(settings.logos.inswandeln ? 11 : 6.5);
+  if (settings.art) {
+    // Picture from the top down to the logos; the wordmark goes into it.
+    const ph = H - t - b - logosH - mmToPx(3);
+    return {
+      width: W,
+      height: H,
+      art: true,
+      header: { x: l, y: t, w: iw, h: headerH },
+      photo: { x: l, y: t, w: iw, h: ph },
+      text: { x: l, y: t + ph, w: iw, h: 0 },
+      qr: null,
+      logos: { x: l, y: H - b - logosH, w: iw, h: logosH },
+    };
+  }
   const qrSize = hasQr ? mmToPx(H > mmToPx(80) ? 17 : 14) : 0;
   // Without a QR code the words need less height and the photo gets it.
   const textH = Math.max(qrSize + mmToPx(2.2), mmToPx(hasQr ? 12 : 10));
@@ -108,6 +125,7 @@ export function layout(settings: Settings): Layout {
   return {
     width: W,
     height: H,
+    art: false,
     header: { x: l, y: t, w: iw, h: headerH },
     photo: { x: l, y: photoTop, w: iw, h: ph },
     text: { x: l, y: textY, w: iw - (hasQr ? qrSize + gap : 0), h: textH },
@@ -254,6 +272,36 @@ function drawHeader(ctx: CanvasRenderingContext2D, box: Box, headline: string, e
   ctx.textAlign = "left";
 }
 
+/**
+ * The "Kunst" layout: the wordmark cut into the picture's top left corner,
+ * on a white plate so it reads over any picture, the occasion small below.
+ */
+function drawArtHeader(ctx: CanvasRenderingContext2D, photo: Box, headline: string, event: string) {
+  const pad = mmToPx(1.2);
+  const px = mmToPx(7.5);
+  font(ctx, 900, px, WIDE, true);
+  const headW = ctx.measureText(headline).width;
+  let small = mmToPx(2.3);
+  font(ctx, 600, small, BODY);
+  while (event && ctx.measureText(event).width > photo.w * 0.7 && small > 10) {
+    small -= 1;
+    font(ctx, 600, small, BODY);
+  }
+  const eventW = event ? ctx.measureText(event).width : 0;
+  const plateW = Math.round(Math.max(headW, eventW) + pad * 2);
+  const headBase = photo.y + pad + px * 0.8;
+  const plateH = Math.round(headBase - photo.y + (event ? small * 1.5 : 0) + pad);
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(photo.x, photo.y, plateW, plateH);
+  ctx.fillStyle = "#000";
+  font(ctx, 900, px, WIDE, true);
+  ctx.fillText(headline, photo.x + pad, headBase);
+  if (event) {
+    font(ctx, 600, small, BODY);
+    ctx.fillText(event, photo.x + pad, headBase + small * 1.45);
+  }
+}
+
 function drawQr(ctx: CanvasRenderingContext2D, box: Box, url: string, caption: string) {
   const captionPx = caption ? mmToPx(1.7) : 0;
   const room = box.h - (caption ? captionPx * 1.3 : 0);
@@ -356,15 +404,18 @@ export async function renderLabel(
 
   const photo = renderPhoto(frame, frame.width, frame.height, l.photo.w, l.photo.h, effect, settings, undefined, moments);
   ctx.drawImage(photo, l.photo.x, l.photo.y);
-  // A thin frame keeps light pictures from dissolving into the paper.
-  const line = Math.max(2, mmToPx(0.3));
-  ctx.fillRect(l.photo.x, l.photo.y, l.photo.w, line);
-  ctx.fillRect(l.photo.x, l.photo.y + l.photo.h - line, l.photo.w, line);
-  ctx.fillRect(l.photo.x, l.photo.y, line, l.photo.h);
-  ctx.fillRect(l.photo.x + l.photo.w - line, l.photo.y, line, l.photo.h);
-
-  drawHeader(ctx, l.header, settings.headline, settings.event);
-  drawText(ctx, l.text, settings.claim, settings.cta);
+  if (l.art) {
+    drawArtHeader(ctx, l.photo, settings.headline, settings.event);
+  } else {
+    // A thin frame keeps light pictures from dissolving into the paper.
+    const line = Math.max(2, mmToPx(0.3));
+    ctx.fillRect(l.photo.x, l.photo.y, l.photo.w, line);
+    ctx.fillRect(l.photo.x, l.photo.y + l.photo.h - line, l.photo.w, line);
+    ctx.fillRect(l.photo.x, l.photo.y, line, l.photo.h);
+    ctx.fillRect(l.photo.x + l.photo.w - line, l.photo.y, line, l.photo.h);
+    drawHeader(ctx, l.header, settings.headline, settings.event);
+    drawText(ctx, l.text, settings.claim, settings.cta);
+  }
   if (l.qr) {
     try {
       drawQr(ctx, l.qr, settings.qrUrl.trim(), settings.qrLabel.trim());

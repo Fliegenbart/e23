@@ -85,7 +85,7 @@ export function Fotobox() {
         return;
       }
       // KI: ComfyUI paints first (a few seconds), then the painting goes on the label.
-      const key = `${fx}|${settings.zoom}|${settings.mirror}|${settings.brightness}|${settings.size}`;
+      const key = `${fx}|${settings.zoom}|${settings.mirror}|${settings.brightness}|${settings.size}|${settings.art}`;
       let painted = paintedRef.current.get(key);
       if (!painted) {
         setLabel("");
@@ -403,6 +403,10 @@ function SettingsPanel({
         <label className="fb-check">
           <input type="checkbox" checked={settings.mirror} onChange={(e) => update({ mirror: e.target.checked })} />
           Spiegelbild (wie ein Spiegel)
+        </label>
+        <label className="fb-check">
+          <input type="checkbox" checked={settings.art} onChange={(e) => update({ art: e.target.checked })} />
+          Kunst-Layout: großes Bild, E23. im Bild, ohne Satz
         </label>
         <label>
           Schriftzug oben
