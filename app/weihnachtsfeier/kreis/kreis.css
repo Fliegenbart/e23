@@ -36,7 +36,7 @@
   inset: 0;
   display: grid;
   place-items: center;
-  background: radial-gradient(circle at 50% 50%, #23271f 0%, #171a16 70%);
+  background: radial-gradient(ellipse at center, #262b23, #151914 86%);
   font-family: inherit;
   color: #f3f0e8;
 }
@@ -120,27 +120,73 @@
 }
 .kreis-track {
   fill: none;
-  stroke: #ffffff1a;
+  stroke: #f3f0e83b;
   stroke-width: 1;
 }
 .kreis-line {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: kreis-draw 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) var(--d, 0s) forwards;
-  transition:
-    opacity 0.6s,
-    stroke-width 0.4s;
+  transition: opacity .55s, stroke-width .55s;
 }
-/* Connections that already happened are drawn calmly and thinner. */
-.kreis-line.is-done {
-  stroke-dasharray: 0.02 0.03;
-  stroke-dashoffset: 0;
-  animation: none;
+.kreis-line.is-done { stroke-dasharray: .02 .03 }
+.kreis-beam path, .kreis-glint {
+  fill: none;
+  pointer-events: none;
+  stroke-linecap: round;
+  stroke: #fff8df;
+  stroke-width: 4;
+  stroke-dasharray: .045 1;
+  animation: kreis-meet 5.8s linear infinite;
 }
-@keyframes kreis-draw {
-  to {
-    stroke-dashoffset: 0;
-  }
+.kreis-beam .is-return { animation-name: kreis-return }
+.kreis-glint {
+  stroke-width: 2.4;
+  stroke-dasharray: .005 1;
+  animation: kreis-glint 6s linear infinite;
+}
+@keyframes kreis-glint {
+  0% { opacity: 0; stroke-dashoffset: 0 }
+  45% { opacity: .48 }
+  100% { opacity: 0; stroke-dashoffset: -1 }
+}
+@keyframes kreis-meet {
+  0% { opacity: 0; stroke-dashoffset: .045 }
+  7%, 43% { opacity: 1 }
+  43%, 100% { stroke-dashoffset: -.4775 }
+  50%, 100% { opacity: 0 }
+}
+@keyframes kreis-return {
+  0% { opacity: 0; stroke-dashoffset: -1 }
+  7%, 43% { opacity: 1 }
+  43%, 100% { stroke-dashoffset: -.4775 }
+  50%, 100% { opacity: 0 }
+}
+.kreis-frame.is-still :is(.kreis-beam, .kreis-glint) { display:none }
+.kreis-frame.is-still :is(.kreis-halo, .kreis-center, .kreis-guest, .kreis-faces img) { animation:none }
+.kreis-modes {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: 1.5cqh;
+  translate: -50% 0;
+  display: flex;
+  padding: 4px;
+  background: #10130ff5;
+  border: 1px solid #ffffff24;
+  border-radius: 10px;
+  transition: opacity .25s;
+}
+.kreis-modes button {
+  padding: 8px 11px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #f3f0e8;
+  font-size: clamp(12px,1.5cqh,20px);
+}
+.kreis-modes button[aria-pressed=true] { background:#f3f0e8; color:#171a16 }
+.kreis-modes button:disabled { opacity:.4 }
+.kreis-frame.is-idle .kreis-modes:not(:has(:focus-visible)):not(:hover) {
+  opacity: 0;
+  pointer-events: none;
 }
 .kreis-guest {
   transform-box: fill-box;
@@ -173,11 +219,12 @@
   fill: #6d7068;
 }
 .kreis-name {
-  font-size: 19px;
+  font-size: 21px;
+  font-weight: 500;
   fill: #f3f0e8;
 }
 .kreis-guest.is-loose .kreis-name {
-  fill: #9a9d93;
+  fill: #babfb4;
 }
 .kreis-guest.is-lit .kreis-name {
   font-weight: 700;
@@ -185,24 +232,14 @@
 }
 .kreis-halo {
   fill: none;
-  stroke: #ff6a3d;
-  stroke-width: 2.5;
+  stroke-width: 1.6;
   transform-box: fill-box;
   transform-origin: center;
-  animation: kreis-halo 1.6s ease-out infinite;
+  animation: kreis-halo 2.6s ease-out infinite;
 }
 @keyframes kreis-halo {
-  from {
-    opacity: 0.9;
-    transform: scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: scale(3.4);
-  }
-}
-.kreis-pulse {
-  filter: drop-shadow(0 0 8px #ffffffaa);
+  from { opacity:.9; transform:scale(1) }
+  to { opacity:0; transform:scale(1.7) }
 }
 .kreis-center {
   position: absolute;
@@ -263,67 +300,6 @@
   from {
     opacity: 0;
     translate: -50% calc(-50% + 12px);
-  }
-}
-/* Santa now and then, and a little snow. */
-.kreis-sleigh {
-  pointer-events: none;
-  filter: drop-shadow(0 0 6px #ffffff55);
-  animation: kreis-sleigh 5s ease-in-out both;
-}
-@keyframes kreis-sleigh {
-  0%,
-  100% {
-    opacity: 0;
-  }
-  12%,
-  88% {
-    opacity: 1;
-  }
-}
-.kreis-antler,
-.kreis-leg {
-  fill: none;
-  stroke: #a8743f;
-  stroke-width: 1;
-  stroke-linecap: round;
-}
-.kreis-antler {
-  stroke: #d8c3a0;
-}
-.kreis-rein {
-  fill: none;
-  stroke: #ffcb52;
-  stroke-width: 0.6;
-}
-.kreis-runner {
-  fill: none;
-  stroke: #ffcb52;
-  stroke-width: 1.2;
-  stroke-linecap: round;
-}
-.kreis-nose {
-  filter: drop-shadow(0 0 2px #ff3b30);
-}
-.kreis-snow {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-.kreis-snow i {
-  position: absolute;
-  top: -10px;
-  width: var(--s);
-  height: var(--s);
-  border-radius: 50%;
-  background: #fff;
-  opacity: 0.35;
-  animation: kreis-fall var(--t) linear infinite;
-}
-@keyframes kreis-fall {
-  to {
-    translate: var(--x) calc(100cqh + 20px);
   }
 }
 /* A choice of questions, so nobody is stuck with one that does not fit. */
@@ -448,13 +424,54 @@
     animation: none;
   }
   .kreis-guest,
+  .kreis-faces img,
   .kreis-center {
     animation: none;
   }
   .kreis-halo,
-  .kreis-pulse,
-  .kreis-sleigh,
-  .kreis-snow {
+  .kreis-beam,
+  .kreis-glint {
     display: none;
   }
+}
+.kreis-dot { stroke: #171a16; stroke-width: 1.6 }
+.kreis-guest:hover .kreis-name { text-decoration: underline }
+.kreis-center { overflow-wrap: anywhere }
+.kreis-faces img { animation: kreis-arrive .72s ease-out backwards }
+.kreis-faces img:nth-child(2) { animation-delay: .17s }
+@keyframes kreis-arrive {
+  from { opacity: 0; transform: translateY(8px) scale(.93) }
+}
+@container (min-aspect-ratio: 8 / 5) {
+  .kreis { background: radial-gradient(ellipse 52% 72% at 32% 50%, #262b23, #151914 86%) }
+  .kreis-head strong { letter-spacing: .02em; font-weight: 650 }
+  .kreis-legend, .kreis-count { font-size: clamp(11px,1.55cqh,22px); letter-spacing: .065em }
+  .kreis-legend { flex-wrap: wrap }
+  .kreis-count b { color:#f3f0e8 }
+  .kreis-center { max-height: 66cqh; transform-origin: left center }
+  .kreis-center strong { font-size: 5.7cqh; letter-spacing: -.025em; line-height: 1.03 }
+  .kreis-center small { font-size: 1.56cqh; font-weight: 650; color: #ff966f }
+  .kreis-center .kreis-pick {
+    color: #bcc0b6;
+    padding-top: 2.6cqh;
+    margin-top: 2.4cqh;
+    border-top: 1px solid #f3f0e82e;
+  }
+  .kreis-asks li { padding: 0; border: 0 }
+  .kreis-asks { gap: 1.6cqh }
+  .kreis-asks q { color: #f3f0e8; font-size: 3.55cqh; line-height: 1.15 }
+  .kreis-asks:has(li:nth-child(3)) q { font-size: 2.75cqh }
+  .kreis-faces { flex-wrap: wrap; gap: 1.5cqh; margin-bottom: 1.75cqh }
+  .kreis-faces img { width: 10cqh; height: 10cqh; border: .22cqh solid var(--host); padding: .3cqh }
+  .kreis-center:has(.kreis-own) img { width: 7.6cqh; height: 7.6cqh }
+  .kreis-center:has(.kreis-own) strong { font-size: 4.7cqh }
+  .kreis-own { margin-top: 0; gap: 1.5cqh }
+  .kreis-own q { color: #e8e8dd }
+}
+@container (max-aspect-ratio: 159 / 100) {
+  .kreis-modes { bottom: 10cqh }
+  .kreis-center { background: #171a16eb; padding: 1cqh; border-radius: 1cqh }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kreis-faces img { animation: none }
 }
