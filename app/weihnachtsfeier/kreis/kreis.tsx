@@ -574,9 +574,6 @@ export function KreisScreen({
             Vollbild für den Fernseher
           </button>
           <span>Beenden mit Esc. Zeigt nur Namen, Fotos und Fragen.</span>
-          <a href="/weihnachtsfeier/netzwerk" target="_blank" rel="noreferrer">
-            Netzwerk öffnen
-          </a>
           <a href="/weihnachtsfeier/kreis" target="_blank" rel="noreferrer">
             Als eigene Seite öffnen
           </a>
