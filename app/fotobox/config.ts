@@ -7,7 +7,7 @@
 /** DYMO LabelWriter labels the booth can lay out. Sizes in millimetres. */
 export const labelSizes = {
   karte: { name: "51 × 89 mm (Termin-/Visitenkarte, 30374)", width: 51, height: 89 },
-  gross:{ name: "54 × 101 mm (Versand, 99014 / S0722430)", width: 54, height: 101 },
+  gross: { name: "54 × 101 mm (Versand, 99014 / S0722430)", width: 54, height: 101 },
   mittel: { name: "54 × 70 mm (Mehrzweck, 99015 / S0722440)", width: 54, height: 70 },
   adresse: { name: "36 × 89 mm (Adresse groß, 99012 / S0722400)", width: 89, height: 36 },
 } as const;
