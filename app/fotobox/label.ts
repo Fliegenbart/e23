@@ -279,27 +279,33 @@ function drawLogos(ctx: CanvasRenderingContext2D, box: Box, settings: Settings, 
   ctx.fillRect(box.x, box.y - mmToPx(0.9), box.w, Math.max(2, mmToPx(0.25)));
   if (!chosen.length) return;
   const mark = chosen.find((logo) => logo.id === "inswandeln");
-  const rest = chosen.filter((logo) => logo.id !== "inswandeln");
-  if (mark && rest.length && box.h >= mmToPx(9)) {
-    // Tall foot: the "Ins Wandeln" mark at full height on the left,
-    // the wordmarks stacked in the space beside it.
-    const img = images.get(mark.id)!;
-    const mw = (img.naturalWidth / img.naturalHeight) * box.h;
-    ctx.drawImage(img, box.x, box.y, mw, box.h);
-    const x0 = box.x + mw + mmToPx(3);
-    const rw = box.x + box.w - x0;
-    const rowH = box.h / rest.length;
-    rest.forEach((logo, i) => {
+  const words = chosen.length - (mark ? 1 : 0);
+  if (mark && words && box.h >= mmToPx(9)) {
+    // Tall foot: one row in the order of `logos`. The square "Ins Wandeln"
+    // mark takes the full height, the wordmarks share the width left over,
+    // each centred in its slot.
+    const gap = mmToPx(2);
+    const markImg = images.get(mark.id)!;
+    const mw = (markImg.naturalWidth / markImg.naturalHeight) * box.h;
+    const slot = (box.w - mw - gap * (chosen.length - 1)) / words;
+    let x = box.x;
+    for (const logo of chosen) {
       const im = images.get(logo.id)!;
       const ratio = im.naturalWidth / im.naturalHeight;
-      let lh = rowH * (logo.id === "practical" ? 0.72 : 0.6);
+      if (logo === mark) {
+        ctx.drawImage(im, x, box.y, mw, box.h);
+        x += mw + gap;
+        continue;
+      }
+      let lh = box.h * (logo.id === "practical" ? 0.4 : 0.32);
       let lw = ratio * lh;
-      if (lw > rw) {
-        lw = rw;
+      if (lw > slot) {
+        lw = slot;
         lh = lw / ratio;
       }
-      ctx.drawImage(im, x0 + (rw - lw) / 2, box.y + i * rowH + (rowH - lh) / 2, lw, lh);
-    });
+      ctx.drawImage(im, x + (slot - lw) / 2, box.y + (box.h - lh) / 2, lw, lh);
+      x += slot + gap;
+    }
     return;
   }
   const gap = mmToPx(3);

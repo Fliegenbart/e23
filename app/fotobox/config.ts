@@ -59,11 +59,11 @@ export function printArea(size: LabelSpec) {
 export const DPI = 300;
 export const mmToPx = (mm: number) => Math.round((mm / 25.4) * DPI);
 
-/** In this order along the foot of the label. */
+/** In this order along the foot of the label, as on the invitation. */
 export const logos = [
+  { id: "practical", name: "practical", src: "/feier/practical.svg" },
   { id: "inswandeln", name: "Ins Wandeln kommen", src: "/feier/inswandeln.svg" },
   { id: "tyrnon", name: "TYRN.ON", src: "/feier/tyrnon.svg" },
-  { id: "practical", name: "practical", src: "/feier/practical.svg" },
 ] as const;
 export type LogoId = (typeof logos)[number]["id"];
 
