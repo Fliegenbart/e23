@@ -5,7 +5,7 @@
  */
 import QRCode from "qrcode";
 import { applyEffect, bitsToRgba, toGray, type EffectId } from "./effects";
-import { labelSizes, logos, mmToPx, type Settings } from "./config";
+import { labelSizes, logos, mmToPx, printArea, type Settings } from "./config";
 
 const WIDE = "Archivo";
 const BODY = "Sora";
@@ -55,8 +55,10 @@ type Layout = {
 /** Where everything goes, in printer dots. */
 export function layout(settings: Settings): Layout {
   const size = labelSizes[settings.size] ?? labelSizes.gross;
-  const W = mmToPx(size.width);
-  const H = mmToPx(size.height);
+  // Only the part the printer can reach: the canvas maps 1:1 onto it.
+  const area = printArea(size);
+  const W = mmToPx(area.width);
+  const H = mmToPx(area.height);
   const m = mmToPx(2.5);
   const gap = mmToPx(1.5);
   const hasQr = settings.qrUrl.trim().length > 0;
@@ -84,31 +86,40 @@ export function layout(settings: Settings): Layout {
   }
 
   // Portrait label: header, photo, then claim with QR code, logos at the foot.
-  const iw = W - 2 * m;
+  // Keep 2.5 mm from every edge of the paper where the printer allows it,
+  // and as much room on the left as on the right of the label itself.
+  const side = Math.max(2.5, area.left + 0.5, area.right + 0.5);
+  const l = mmToPx(side - area.left);
+  const r = mmToPx(side - area.right);
+  const t = mmToPx(Math.max(0.5, 2.5 - area.top));
+  const b = mmToPx(Math.max(0.5, 2.5 - area.bottom));
+  const iw = W - l - r;
   const headerH = mmToPx(7);
-  const logosH = mmToPx(6.5);
+  // The tall "Ins Wandeln" mark needs a taller foot to stay readable.
+  const logosH = mmToPx(settings.logos.inswandeln ? 11 : 6.5);
   const qrSize = hasQr ? mmToPx(H > mmToPx(80) ? 17 : 14) : 0;
-  const textH = Math.max(qrSize + mmToPx(2.2), mmToPx(12));
+  // Without a QR code the words need less height and the photo gets it.
+  const textH = Math.max(qrSize + mmToPx(2.2), mmToPx(hasQr ? 12 : 10));
   const footer = textH + gap + logosH;
-  const photoTop = m + headerH + gap;
-  const room = H - m - footer - gap - photoTop;
+  const photoTop = t + headerH + gap;
+  const room = H - b - footer - gap - photoTop;
   const ph = Math.min(Math.round(iw * 1.25), room);
   const textY = photoTop + ph + gap;
   return {
     width: W,
     height: H,
-    header: { x: m, y: m, w: iw, h: headerH },
-    photo: { x: m, y: photoTop, w: iw, h: ph },
-    text: { x: m, y: textY, w: iw - (hasQr ? qrSize + gap : 0), h: textH },
-    qr: hasQr ? { x: W - m - qrSize, y: textY, w: qrSize, h: qrSize } : null,
-    logos: { x: m, y: H - m - logosH, w: iw, h: logosH },
+    header: { x: l, y: t, w: iw, h: headerH },
+    photo: { x: l, y: photoTop, w: iw, h: ph },
+    text: { x: l, y: textY, w: iw - (hasQr ? qrSize + gap : 0), h: textH },
+    qr: hasQr ? { x: W - r - qrSize, y: textY, w: qrSize, h: qrSize } : null,
+    logos: { x: l, y: H - b - logosH, w: iw, h: logosH },
   };
 }
 
 /** Width over height of the whole label, for showing it on screen. */
 export function labelAspect(settings: Settings) {
-  const size = labelSizes[settings.size] ?? labelSizes.gross;
-  return size.width / size.height;
+  const area = printArea(labelSizes[settings.size] ?? labelSizes.gross);
+  return area.width / area.height;
 }
 
 /** Width over height of the photo on the label, to crop the camera picture. */
@@ -142,6 +153,10 @@ export function renderPhoto(
     sh = sourceH;
     sw = sourceH * aspect;
   }
+  // Zoom: a smaller piece of the middle, so faces fill the photo.
+  const zoom = Math.min(4, Math.max(1, settings.zoom || 1));
+  sw /= zoom;
+  sh /= zoom;
   const sx = (sourceW - sw) / 2;
   const sy = (sourceH - sh) / 2;
   ctx.save();
@@ -263,6 +278,30 @@ function drawLogos(ctx: CanvasRenderingContext2D, box: Box, settings: Settings, 
   // A hairline separates the logos from the rest.
   ctx.fillRect(box.x, box.y - mmToPx(0.9), box.w, Math.max(2, mmToPx(0.25)));
   if (!chosen.length) return;
+  const mark = chosen.find((logo) => logo.id === "inswandeln");
+  const rest = chosen.filter((logo) => logo.id !== "inswandeln");
+  if (mark && rest.length && box.h >= mmToPx(9)) {
+    // Tall foot: the "Ins Wandeln" mark at full height on the left,
+    // the wordmarks stacked in the space beside it.
+    const img = images.get(mark.id)!;
+    const mw = (img.naturalWidth / img.naturalHeight) * box.h;
+    ctx.drawImage(img, box.x, box.y, mw, box.h);
+    const x0 = box.x + mw + mmToPx(3);
+    const rw = box.x + box.w - x0;
+    const rowH = box.h / rest.length;
+    rest.forEach((logo, i) => {
+      const im = images.get(logo.id)!;
+      const ratio = im.naturalWidth / im.naturalHeight;
+      let lh = rowH * (logo.id === "practical" ? 0.72 : 0.6);
+      let lw = ratio * lh;
+      if (lw > rw) {
+        lw = rw;
+        lh = lw / ratio;
+      }
+      ctx.drawImage(im, x0 + (rw - lw) / 2, box.y + i * rowH + (rowH - lh) / 2, lw, lh);
+    });
+    return;
+  }
   const gap = mmToPx(3);
   // The square "Ins Wandeln" mark needs more height to be readable.
   const factor = (id: string) => (id === "inswandeln" ? 1 : id === "practical" ? 0.72 : 0.58);

@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { effects, type EffectId } from "./effects";
-import { defaults, labelSizes, loadSettings, logos, saveSettings, type LabelSize, type Settings } from "./config";
+import { defaults, labelSizes, loadSettings, logos, printArea, saveSettings, type LabelSize, type Settings } from "./config";
 import { labelAspect, loadAssets, renderLabel } from "./label";
 import { CHANNEL, LivePreview, grab, useCamera, type TvMessage } from "./live";
 import "./fotobox.css";
@@ -155,10 +155,12 @@ export function Fotobox() {
   }, [phase, shoot, print, panel]);
 
   const size = labelSizes[settings.size] ?? labelSizes.gross;
+  // The printed image covers only the part the printer reaches; the rest stays margin.
+  const area = printArea(size);
 
   return (
     <main className="fb">
-      <style>{`@page { size: ${size.width}mm ${size.height}mm; margin: 0; }`}</style>
+      <style>{`@page { size: ${size.width}mm ${size.height}mm; margin: ${area.top}mm ${area.right}mm ${area.bottom}mm ${area.left}mm; }`}</style>
       <header className="fb-top">
         <p className="fb-brand">
           E23<span>.</span> <em>Fotobox</em>
@@ -263,7 +265,7 @@ export function Fotobox() {
       {/* Only this goes to the printer. */}
       {label && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img className="fb-print" src={label} alt="" style={{ width: `${size.width}mm`, height: `${size.height}mm` }} />
+        <img className="fb-print" src={label} alt="" style={{ width: `${area.width}mm`, height: `${area.height}mm` }} />
       )}
     </main>
   );
@@ -322,6 +324,17 @@ function SettingsPanel({
             step={0.05}
             value={settings.brightness}
             onChange={(e) => update({ brightness: Number(e.target.value) })}
+          />
+        </label>
+        <label>
+          Zoom ({settings.zoom.toFixed(1)}×)
+          <input
+            type="range"
+            min={1}
+            max={3}
+            step={0.1}
+            value={settings.zoom}
+            onChange={(e) => update({ zoom: Number(e.target.value) })}
           />
         </label>
         <label>

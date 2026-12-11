@@ -52,7 +52,11 @@ export async function POST(req: NextRequest) {
   if (png.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a") return json({ error: "invalid" }, 400);
   const copies = Math.min(3, Math.max(1, Number(body?.copies) || 1));
 
-  const args = ["-d", printer, "-n", String(copies), "-t", "E23 Fotobox", "-o", "fit-to-page"];
+  // No fit-to-page: that stretches the image over the whole label, and the
+  // printer cuts off what lies outside its printable area (most of all at the
+  // top). Without it the driver places the image in that area, and the booth
+  // renders it at exactly that size, so it lands 1:1.
+  const args = ["-d", printer, "-n", String(copies), "-t", "E23 Fotobox"];
   if (media) args.push("-o", `media=${media}`);
   for (const option of extra) args.push("-o", option);
   args.push("-");
