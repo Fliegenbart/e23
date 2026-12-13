@@ -5,7 +5,7 @@ import { Orb } from "./orb";
 import "./orb.css";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Die Wand — E23" };
+export const metadata = { title: "ORB — E23" };
 
 const marker = Permanent_Marker({ weight: "400", subsets: ["latin"], variable: "--marker" });
 const hand = Caveat({ subsets: ["latin"], variable: "--hand" });

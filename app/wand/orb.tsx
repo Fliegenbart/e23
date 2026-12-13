@@ -840,7 +840,7 @@ export function Orb() {
         <a href="/" className="orb-home" aria-label="E23 – zum Manifest">
           E23
         </a>
-        <strong>Die Wand</strong>
+        <strong>ORB</strong>
         <span className="orb-count">
           {notes.length} {notes.length === 1 ? "Text" : "Texte"} · {links.length}{" "}
           {links.length === 1 ? "Verbindung" : "Verbindungen"}

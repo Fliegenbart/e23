@@ -7,7 +7,7 @@ const links = () => [
   ...(teamPageLive ? [{ href: "/wir", label: "Wer wir sind" }] : []),
   { href: "/projekte", label: "Projekte & Ideen" },
   { href: "/zeitstrahl", label: "Zeitstrahl" },
-  { href: "/wand", label: "Die Wand" },
+  { href: "/wand", label: "ORB" },
   { href: "/weihnachtsfeier/anmeldungen", label: "Weihnachtsfeier" },
   // Only while the internal demo is configured for this build.
   ...(getDemoConfig() ? [{ href: "/ki-demo", label: "KI-Demo" }] : []),

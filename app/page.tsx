@@ -137,7 +137,7 @@ export default async function Page({
             Zeitstrahl <Arrow diagonal />
           </a>
           <a className="header-link" href="/wand">
-            Die Wand <Arrow diagonal />
+            ORB <Arrow diagonal />
           </a>
           <a className="header-link" href="/weihnachtsfeier/anmeldungen">
             Weihnachtsfeier <Arrow diagonal />
