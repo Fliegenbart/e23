@@ -20,6 +20,7 @@ export type EffectId =
   | "hoehen"
   | "duerer"
   | "kubismus"
+  | "verwischt"
   | "ki-duerer"
   | "ki-picasso"
   | "ki-arcimboldo";
@@ -37,6 +38,7 @@ export const effects: { id: EffectId; name: string; hint: string; ki?: true }[] 
   { id: "hoehen", name: "Höhenlinien", hint: "Gesicht als Wanderkarte" },
   { id: "duerer", name: "Dürer", hint: "Kreuzschraffur wie ein Holzschnitt" },
   { id: "kubismus", name: "Kubismus", hint: "Scherben aus mehreren Momenten" },
+  { id: "verwischt", name: "Verwischt", hint: "Linien im Wellenspiegel" },
   // Drawn by ComfyUI on this Mac after the photo (app/api/fotobox/ki); shown only when it runs.
   { id: "ki-duerer", name: "KI: Dürer", hint: "Die KI sticht dich in Holz", ki: true },
   { id: "ki-picasso", name: "KI: Picasso", hint: "Die KI malt dich kubistisch", ki: true },
@@ -675,6 +677,55 @@ function cubist(gray: Gray, scale: number, moments: Gray[]): Bits {
 }
 
 /**
+ * Even vertical lines, thick where the picture is dark and thin where it
+ * is light. Unlike the Strichcode every line sits at the same distance,
+ * so faces stay readable, and in the wave mirror the lines bend like
+ * op art.
+ */
+function lineScreen(gray: Gray, period: number): Bits {
+  const { width: w, height: h } = gray;
+  const out = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const t = (x % period) / period;
+      const dark = 1 - gray.data[y * w + x];
+      out[y * w + x] = Math.abs(t - 0.5) * 2 < dark ? 1 : 0;
+    }
+  }
+  return { data: out, width: w, height: h };
+}
+
+/**
+ * A finished line picture seen in a wavy funhouse mirror: the whole picture,
+ * person and lines alike, is pulled left and right along waves running down
+ * the picture, and stretched and squeezed across it. Always the same mirror.
+ */
+function funhouse(bits: Bits): Bits {
+  const { width: w, height: h } = bits;
+  const rnd = seeded(4711);
+  const wave = (n: number, f0: number, a0: number) =>
+    Array.from({ length: n }, (_, i) => ({ f: f0 * (1 + i * 1.6 + rnd() * 0.6), p: rnd() * Math.PI * 2, a: a0 / (i + 1) }));
+  const down = wave(3, 1.2, 0.09);
+  const across = wave(2, 1.5, 0.035);
+  const sum = (ws: ReturnType<typeof wave>, t: number) =>
+    ws.reduce((v, s) => v + s.a * Math.sin(t * s.f * Math.PI * 2 + s.p), 0);
+  const acrossShift = new Float32Array(w);
+  for (let x = 0; x < w; x++) acrossShift[x] = sum(across, x / w) * w;
+  const out = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const rowShift = sum(down, y / h) * w;
+    for (let x = 0; x < w; x++) {
+      // Off the edge the mirror shows the picture folded back.
+      let sx = Math.round(x + rowShift + acrossShift[x]);
+      if (sx < 0) sx = -sx;
+      if (sx >= w) sx = 2 * w - 2 - sx;
+      out[y * w + x] = bits.data[y * w + Math.max(0, Math.min(w - 1, sx))];
+    }
+  }
+  return { data: out, width: w, height: h };
+}
+
+/**
  * Apply an effect. `scale` is the picture's width divided by 600, so the
  * screen preview (small) and the print (300 dpi) show the same pattern.
  * `moments` are extra frames from the countdown, the same size as `gray`;
@@ -705,6 +756,8 @@ export function applyEffect(id: EffectId, gray: Gray, scale: number, brightness 
       return durer(clarity(g, 16 * scale, 1.2), scale);
     case "kubismus":
       return cubist(g, scale, moments.map((m) => levels(m, brightness)));
+    case "verwischt":
+      return funhouse(lineScreen(clarity(g, 16 * scale, 1.2), Math.max(3, 6 * scale)));
     // The KI looks get this ink drawing as their starting point, and the
     // live preview shows it.
     case "ki-duerer":
