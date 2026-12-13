@@ -1,4 +1,4 @@
-/* The orb: the wall's texts in a sphere on the same off-white paper. */
+/* The wall as an orb: its texts in a sphere on the same off-white paper. */
 .orb {
   position: fixed;
   inset: 0;
@@ -129,15 +129,53 @@
   letter-spacing: 0;
   text-transform: none;
 }
-.orb-top em {
-  margin-left: -10px;
-  font: 400 18px/1 var(--marker-font);
-  letter-spacing: 0;
-  text-transform: none;
-  color: #a3412a;
-}
-.orb-top span {
+.orb-count {
   color: #8a867b;
+}
+.orb-tools,
+.orb-find {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+}
+.orb-find {
+  margin-left: auto;
+}
+.orb-find > span {
+  color: #8a867b;
+}
+.orb .orb-tools button,
+.orb .orb-find button {
+  border-bottom: 1px solid currentColor;
+}
+.orb .orb-tools .orb-main {
+  padding: 2px 10px;
+  border: 2px solid #1d1c19;
+  border-radius: 45% 55% 50% 60% / 60% 50% 55% 45%;
+  font: 400 15px/1.3 var(--marker-font);
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+.orb-find input,
+.orb-find select {
+  font: 500 12px/1.4 Manrope, system-ui, sans-serif;
+  letter-spacing: 0.02em;
+  color: #1d1c19;
+  background: #fbf9f2;
+  border: 1px solid #c9c1aa;
+  border-radius: 3px;
+  padding: 4px 8px;
+}
+.orb-find input {
+  width: 150px;
+}
+.orb-find select {
+  max-width: 170px;
+}
+.orb button:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 .orb-top a {
   text-decoration: none;
@@ -195,11 +233,15 @@
   color: #8a867b;
   font-size: 10px;
 }
+.orb-hint-right {
+  left: auto;
+  right: 0;
+}
 
 /* The text in focus, on a sheet at the side. */
 .orb-sheet {
   position: absolute;
-  top: 70px;
+  top: 84px;
   right: 18px;
   bottom: 78px;
   width: min(420px, calc(100% - 36px));
@@ -275,7 +317,6 @@
   border-bottom: 1px solid currentColor !important;
 }
 
-.orb-error,
 .orb-empty {
   position: absolute;
   left: 50%;
@@ -285,9 +326,109 @@
   font: italic 24px/1.3 "Instrument Serif", Georgia, serif;
   text-align: center;
 }
-.orb-error {
+.orb-empty button {
+  border-bottom: 1px solid currentColor;
+  font-style: italic;
+}
+.orb-alert {
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(560px, calc(100% - 36px));
+  padding: 8px 14px;
+  background: #fbf9f2f5;
+  border-left: 3px solid #2c6a43;
+  box-shadow: 0 10px 30px -18px #00000066;
+  text-transform: none;
+  letter-spacing: 0.02em;
+  font-size: 13px;
+  z-index: 2;
+}
+.orb-alert.is-error {
+  border-color: #a3412a;
   color: #a3412a;
 }
+.orb-alert button {
+  border-bottom: 1px solid currentColor !important;
+  text-transform: uppercase;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+}
+/* Inside a text: themes, headings, quotes; then what the AI saw. */
+.orb .orb-tag {
+  color: var(--c, #1d1c19);
+  font-weight: bold;
+}
+.orb-heading {
+  display: block;
+  margin-top: 6px;
+  font: 400 21px/1.2 "Instrument Serif", Georgia, serif;
+}
+.orb-quote {
+  color: #55524a;
+}
+.orb-text a {
+  text-underline-offset: 3px;
+}
+.orb-text p {
+  margin: 0 0 12px;
+}
+.orb-digest {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-style: italic;
+}
+.orb-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  font: 500 10px/1.6 Manrope, system-ui, sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.orb .orb-keys button {
+  border-bottom: 1px solid #c9c1aa;
+}
+.orb-actions {
+  flex-wrap: wrap;
+}
+
+/* Writing, the AI's hints and the feeds. */
+.orb-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.orb-form textarea,
+.orb-form input {
+  width: 100%;
+  box-sizing: border-box;
+  font: 16px/1.5 Georgia, serif;
+  color: #1d1c19;
+  background: #fffdf6;
+  border: 1px solid #c9c1aa;
+  border-radius: 3px;
+  padding: 10px 12px;
+}
+.orb-form textarea {
+  min-height: 42vh;
+  resize: vertical;
+}
+.orb-advice {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid #ddd5c0;
+}
+.orb-advice h3 {
+  margin-top: 4px;
+}
+.orb-advice img {
+  display: block;
+  max-width: 100%;
+  margin: 8px 0;
+}
+
 .orb :focus-visible {
   outline: 1px solid #1d1c19;
   outline-offset: 3px;
@@ -301,15 +442,26 @@
     font-size: 24px;
   }
   .orb-peek,
-  .orb-hint {
+  .orb-hint,
+  .orb-count {
     display: none;
+  }
+  .orb-find {
+    margin-left: 0;
+  }
+  .orb-find input {
+    width: 110px;
   }
   .orb-sheet {
     top: auto;
     left: 10px;
     right: 10px;
+    bottom: 10px;
     width: auto;
-    max-height: 55%;
+    max-height: 62%;
+  }
+  .orb.has-sheet .orb-kinds {
+    display: none;
   }
   .orb-kind {
     font-size: 20px;
