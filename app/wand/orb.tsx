@@ -919,7 +919,16 @@ export function Orb() {
       </header>
 
       {focusNote && !panel && (
-        <article className="orb-sheet" style={{ ["--c" as string]: focusNote.kind.color }}>
+        <div
+          className="orb-reader"
+          role="dialog"
+          aria-label={focusNote.title}
+          onClick={(e) => e.target === e.currentTarget && setFocus(null)}
+        >
+        <article className="orb-sheet orb-read" style={{ ["--c" as string]: focusNote.kind.color }}>
+          <button type="button" className="orb-close" aria-label="Schließen" onClick={() => setFocus(null)}>
+            ×
+          </button>
           <p className="orb-meta">
             <b>{focusNote.kind.label}</b> · {focusNote.note.author || "ohne Namen"} · {focusNote.note.created}
             {focusNote.note.source && ` · aus ${focusNote.note.source}`}
@@ -1005,6 +1014,7 @@ export function Orb() {
             </button>
           </p>
         </article>
+        </div>
       )}
 
       {panel && (

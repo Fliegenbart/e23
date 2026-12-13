@@ -472,3 +472,83 @@
     animation: none;
   }
 }
+
+/* An open text lies over the whole page, the orb dimmed behind it. */
+.orb-reader {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  overflow: auto;
+  padding: 56px 20px 64px;
+  background: #f4f0e4d9;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: orb-fade 0.25s ease-out both;
+}
+@keyframes orb-fade {
+  from {
+    opacity: 0;
+  }
+}
+.orb .orb-sheet.orb-read {
+  position: relative;
+  inset: auto;
+  width: min(760px, 100%);
+  max-height: none;
+  margin: 0 auto;
+  padding: 40px 56px 36px;
+  overflow: visible;
+  box-shadow: 0 30px 70px -30px #00000060;
+  animation: orb-rise 0.3s ease-out both;
+}
+@keyframes orb-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+.orb-read h2 {
+  font-size: 54px;
+  margin-bottom: 18px;
+}
+.orb-read q {
+  font-size: 30px;
+}
+.orb-read .orb-text {
+  font-size: 19px;
+  line-height: 1.65;
+}
+.orb .orb-close {
+  position: absolute;
+  top: 10px;
+  right: 16px;
+  font: 300 34px/1 system-ui, sans-serif;
+  color: #8a867b;
+}
+.orb .orb-close:hover {
+  color: #1d1c19;
+}
+@media (max-width: 720px) {
+  .orb-reader {
+    padding: 0;
+  }
+  .orb .orb-sheet.orb-read {
+    min-height: 100%;
+    padding: 44px 20px 28px;
+  }
+  .orb-read h2 {
+    font-size: 38px;
+  }
+  .orb-read q {
+    font-size: 24px;
+  }
+  .orb-read .orb-text {
+    font-size: 17px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .orb-reader,
+  .orb .orb-sheet.orb-read {
+    animation: none;
+  }
+}
