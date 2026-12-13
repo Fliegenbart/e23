@@ -5,6 +5,7 @@ import { defaults, loadSettings, type Settings } from "../config";
 import { effects } from "../effects";
 import { CHANNEL, LivePreview, useCamera, type TvMessage } from "../live";
 import { labelAspect } from "../label";
+import { GalleryShow } from "../gallery";
 import "../fotobox.css";
 
 type State = Extract<TvMessage, { type: "state" }>;
@@ -72,6 +73,7 @@ export function TvScreen() {
         </h1>
         <p className="fb-tv-fx">{showLabel ? "" : `Look: ${name}`}</p>
         <p className="fb-tv-how">Bedienung mit der Maus am Laptop.</p>
+        {state.phase === "live" && <GalleryShow />}
         <p className="fb-made">
           {settings.claim} {settings.cta}
         </p>

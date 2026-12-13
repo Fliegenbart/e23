@@ -5,6 +5,7 @@ import { defaults, labelSizes, loadSettings, logos, printArea, saveSettings, typ
 import { labelAspect, loadAssets, renderLabel } from "./label";
 import { CHANNEL, LivePreview, grab, useCamera, type TvMessage } from "./live";
 import { kiAvailable, paint } from "./ki";
+import { Gallery, loadGallery, removeFromGallery, shareLabel } from "./gallery";
 import "./fotobox.css";
 
 type Phase = "live" | "countdown" | "review" | "printing" | "done";
@@ -25,6 +26,10 @@ export function Fotobox() {
   // The KI looks show only when ComfyUI runs on this Mac.
   const [ki, setKi] = useState(false);
   const [painting, setPainting] = useState(false);
+  // The gallery is on when FOTOBOX_GALLERY names a folder; guests opt in per label.
+  const [gallery, setGallery] = useState(false);
+  const [share, setShare] = useState(false);
+  const [showGallery, setShowGallery] = useState(false);
   const frameRef = useRef<HTMLCanvasElement | null>(null);
   // Frames from the countdown, for Kubismus: one shard from each moment.
   const momentsRef = useRef<HTMLCanvasElement[]>([]);
@@ -39,6 +44,7 @@ export function Fotobox() {
     setSettings(loadSettings());
     void loadAssets();
     void kiAvailable().then(setKi);
+    void loadGallery().then((g) => setGallery(g.on));
     fetch("/api/fotobox/print")
       .then((r) => (r.ok ? r.json() : { direct: false }))
       .then((r: { direct?: boolean }) => setDirect(Boolean(r.direct)))
@@ -163,16 +169,24 @@ export function Fotobox() {
         window.print();
       }
       setPhase("done");
+      if (gallery && share) {
+        try {
+          await shareLabel(label);
+        } catch (error) {
+          setMessage(error instanceof Error ? error.message : "Die Galerie hat das Bild nicht angenommen.");
+        }
+      }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Drucken hat nicht geklappt.");
       setPhase("review");
     }
-  }, [label, phase, direct]);
+  }, [label, phase, direct, gallery, share]);
 
   const again = () => {
     setPhase("live");
     setLabel("");
     setMessage("");
+    setShare(false);
     frameRef.current = null;
     momentsRef.current = [];
     paintedRef.current.clear();
@@ -190,7 +204,7 @@ export function Fotobox() {
   // Space takes the picture or prints it; Escape starts over; E opens settings.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (panel || (event.target as HTMLElement)?.closest?.("input, textarea, select")) return;
+      if (panel || showGallery || (event.target as HTMLElement)?.closest?.("input, textarea, select")) return;
       if (event.key === " " || event.key === "Enter") {
         event.preventDefault();
         if (phase === "live") void shoot();
@@ -200,7 +214,7 @@ export function Fotobox() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [phase, shoot, print, panel]);
+  }, [phase, shoot, print, panel, showGallery]);
 
   const size = labelSizes[settings.size] ?? labelSizes.gross;
   // The printed image covers only the part the printer reaches; the rest stays margin.
@@ -275,6 +289,20 @@ export function Fotobox() {
 
           {phase === "review" || phase === "printing" || phase === "done" ? (
             <div className="fb-actions">
+              {gallery && (
+                <label className="fb-share">
+                  <input
+                    type="checkbox"
+                    checked={share}
+                    onChange={(e) => setShare(e.target.checked)}
+                    disabled={phase !== "review"}
+                  />
+                  <span>
+                    <b>Auch in die Galerie</b>
+                    <small>Alle hier auf der Feier können es dann sehen.</small>
+                  </span>
+                </label>
+              )}
               <button type="button" className="fb-go" onClick={() => void print()} disabled={phase !== "review" || !label}>
                 {phase === "printing" ? "Druckt …" : phase === "done" ? "Gedruckt" : "Drucken"}
               </button>
@@ -292,6 +320,11 @@ export function Fotobox() {
               >
                 {phase === "countdown" ? "Lächeln!" : "Foto machen"}
               </button>
+              {gallery && (
+                <button type="button" className="fb-again" onClick={() => setShowGallery(true)} disabled={phase === "countdown"}>
+                  Galerie ansehen
+                </button>
+              )}
             </div>
           )}
           {message && <p className="fb-message">{message}</p>}
@@ -304,8 +337,10 @@ export function Fotobox() {
       <button type="button" className="fb-gear" aria-label="Einstellungen" onClick={() => setPanel(true)}>
         ⚙
       </button>
+      {showGallery && <Gallery close={() => setShowGallery(false)} />}
       {panel && (
         <SettingsPanel
+          gallery={gallery}
           settings={settings}
           update={update}
           cameras={camera.cameras}
@@ -325,6 +360,7 @@ export function Fotobox() {
 }
 
 function SettingsPanel({
+  gallery,
   settings,
   update,
   cameras,
@@ -332,6 +368,7 @@ function SettingsPanel({
   direct,
   close,
 }: {
+  gallery: boolean;
   settings: Settings;
   update: (patch: Partial<Settings>) => void;
   cameras: MediaDeviceInfo[];
@@ -445,6 +482,7 @@ function SettingsPanel({
             </label>
           ))}
         </fieldset>
+        {gallery && <GalleryAdmin />}
         <div className="fb-panel-actions">
           <button
             type="button"
@@ -463,5 +501,31 @@ function SettingsPanel({
         </div>
       </div>
     </div>
+  );
+}
+
+/** In the settings: how full the gallery is, and emptying it after the party. */
+function GalleryAdmin() {
+  const [count, setCount] = useState<number | null>(null);
+  useEffect(() => {
+    void loadGallery().then((g) => setCount(g.items.length));
+  }, []);
+  const empty = async () => {
+    if (!window.confirm(`Alle ${count} Etiketten aus der Galerie löschen? Das lässt sich nicht rückgängig machen.`)) return;
+    await removeFromGallery("all");
+    setCount((await loadGallery()).items.length);
+  };
+  return (
+    <fieldset>
+      <legend>Galerie</legend>
+      <p className="fb-note">
+        {count === null ? "…" : `${count} Etiketten`}, gespeichert nur auf diesem Rechner. Nach der Feier bitte leeren.
+      </p>
+      <div className="fb-panel-actions">
+        <button type="button" onClick={() => void empty()} disabled={!count}>
+          Galerie leeren
+        </button>
+      </div>
+    </fieldset>
   );
 }
