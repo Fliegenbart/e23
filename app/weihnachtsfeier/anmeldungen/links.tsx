@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Guest } from "./guest-list";
+import { fragenFuer } from "@/lib/feier-fragen";
 
 export type Link = {
   id: string;
@@ -18,9 +19,9 @@ const several = (asks: string[]) =>
     .filter(Boolean)
     .slice(0, 3)
     .join("\n");
-const quoted = (question: string) =>
-  question
-    .split("\n")
+/** What the big screen offers this connection: three questions from the pool. */
+const quoted = (id: string) =>
+  fragenFuer(id)
     .map((ask) => `„${ask}“`)
     .join("\n");
 type Draft = { guests: string[]; reason: string; question: string; host: string };
@@ -70,7 +71,6 @@ export function Links({
   const [active, setActive] = useState<string | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [reason, setReason] = useState("");
-  const [question, setQuestion] = useState("");
   const [host, setHost] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -176,10 +176,9 @@ export function Links({
     setBusy(true);
     setError("");
     try {
-      if ((await create([{ guests: picked, reason: reason.trim(), question: several(question.split(" / ")), host }])) !== null) {
+      if ((await create([{ guests: picked, reason: reason.trim(), question: "", host }])) !== null) {
         setPicked([]);
         setReason("");
-        setQuestion("");
         setHost("");
         setBusy(false);
         return;
@@ -228,10 +227,9 @@ export function Links({
         saved = part === null ? null : saved + part;
       }
       if (saved !== null) {
-        const asked = items.filter((item) => item.question).length;
         setReport(
           [
-            `${saved} ${saved === 1 ? "Verknüpfung" : "Verknüpfungen"} importiert oder aktualisiert, ${asked} davon mit Frage.`,
+            `${saved} ${saved === 1 ? "Verknüpfung" : "Verknüpfungen"} importiert oder aktualisiert.`,
             ...problems,
           ].join(" · "),
         );
@@ -475,7 +473,7 @@ export function Links({
                   .map((id) => byId.get(id)!.name)
                   .join(" · ")}
               </strong>
-              {litLink.question && <p className="feier-links-ask">{quoted(litLink.question)}</p>}
+              <p className="feier-links-ask">{quoted(litLink.id)}</p>
               {litLink.reason && <p>{litLink.reason}</p>}
               {litLink.host && <small>Stellt vor: {litLink.host}</small>}
             </div>
@@ -530,7 +528,7 @@ export function Links({
                             .map((id) => byId.get(id)!.name)
                             .join(" · ")}
                         </strong>
-                        {link.question && <p className="feier-links-ask">{quoted(link.question)}</p>}
+                        <p className="feier-links-ask">{quoted(link.id)}</p>
                         <p>{link.reason || "Noch keine Begründung eingetragen."}</p>
                         {link.host && <small>Stellt vor: {link.host}</small>}
                         {link.done && <small>Schon vorgestellt.</small>}
@@ -627,11 +625,9 @@ export function Links({
                     })}
                 </p>
                 {link.reason && <p className="feier-links-reason">{link.reason}</p>}
-                {link.question && (
-                  <p className="feier-links-reason feier-links-asks">
-                    <em>{quoted(link.question)}</em>
-                  </p>
-                )}
+                <p className="feier-links-reason feier-links-asks">
+                  <em>{quoted(link.id)}</em>
+                </p>
                 {link.host && <p className="feier-links-host">Stellt vor: {link.host}</p>}
               </div>
               <button type="button" className="feier-delete" onClick={() => remove(link)}>
@@ -671,15 +667,6 @@ export function Links({
             onChange={(event) => setReason(event.target.value)}
           />
         </label>
-        <label className="feier-add-note">
-          <span>Icebreaker-Fragen (optional)</span>
-          <input
-            maxLength={590}
-            placeholder="Bis zu drei Fragen zur Auswahl, getrennt mit  / "
-            value={question}
-            onChange={(event) => setQuestion(event.target.value)}
-          />
-        </label>
         <label>
           <span>Stellt vor</span>
           <select value={host} onChange={(event) => setHost(event.target.value)}>
@@ -709,23 +696,19 @@ export function Links({
         )}
       </form>
 
-      {links.length > 0 && (
-        <p className="feier-links-host">
-          {links.filter((link) => link.question).length} von {links.length}{" "}
-          Verknüpfungen haben eine Icebreaker-Frage.
-        </p>
-      )}
+      <p className="feier-links-host">
+        Jede Verknüpfung bekommt drei Icebreaker-Fragen zu Business und KI aus
+        einem festen Vorrat. Sie sind bewusst nicht auf einzelne Gäste
+        zugeschnitten.
+      </p>
       <details className="feier-links-import">
         <summary>Vorschläge importieren</summary>
         <p>
           Eine Verknüpfung je Zeile: Namen mit Komma getrennt, dann Aufhänger,
-          dann wer vorstellt, dann bis zu drei Icebreaker-Fragen zur Auswahl –
-          getrennt mit senkrechtem Strich. Sind genau diese Gäste schon verknüpft, wird die
-          bestehende Verknüpfung ergänzt statt doppelt angelegt. Beispiel:{" "}
-          <code>
-            Anna Beispiel, Ben Muster | Beide bauen Lernplattformen | Daniel | Was
-            hat euch zuletzt überrascht? | Was würdet ihr heute anders bauen?
-          </code>
+          dann wer vorstellt – getrennt mit senkrechtem Strich. Sind genau diese
+          Gäste schon verknüpft, wird die bestehende Verknüpfung ergänzt statt
+          doppelt angelegt. Beispiel:{" "}
+          <code>Anna Beispiel, Ben Muster | Beide bauen Lernplattformen | Daniel</code>
         </p>
         <textarea
           rows={6}

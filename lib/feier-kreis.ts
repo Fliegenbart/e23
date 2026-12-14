@@ -1,10 +1,11 @@
 import "server-only";
 import { hosts, listAnmeldungen, listVerknuepfungen, type Host } from "@/lib/feier-db";
+import { fragenFuer } from "@/lib/feier-fragen";
 
 /**
  * What the big screen at the party may show: names, portraits the hosts
  * uploaded, which host they come from, who is connected to whom and the
- * question for that connection.
+ * questions for that connection (from the shared pool, not written per guest).
  * No e-mail addresses, guest notes, status or the hosts' topic notes:
  * everyone on the list is shown, also guests who are unsure or declined.
  */
@@ -45,11 +46,7 @@ export async function loadKreis(): Promise<Kreis> {
       .map((link) => ({
         id: link.id,
         guests: link.guests.filter((id) => there.has(id)),
-        questions: (link.question ?? "")
-          .split("\n")
-          .map((line) => line.trim())
-          .filter(Boolean)
-          .slice(0, 3),
+        questions: fragenFuer(link.id),
         done: link.done,
       }))
       .filter((link) => link.guests.length >= 2),
