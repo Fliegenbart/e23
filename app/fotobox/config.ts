@@ -111,7 +111,7 @@ export const defaults: Settings = {
   mirror: true,
   brightness: 0.15,
   zoom: 2,
-  countdown: 3,
+  countdown: 5,
   cameraId: "",
   art: true,
 };
