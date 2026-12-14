@@ -50,3 +50,13 @@ test("Kubismus takes shards from the other moments", () => {
   for (let i = 0; i < alone.data.length; i++) diff += alone.data[i] !== mixed.data[i] ? 1 : 0;
   assert.ok(diff > alone.data.length * 0.1, `${diff}`);
 });
+
+test("every effect copes with odd picture sizes, like the live preview's", () => {
+  for (const [w, h] of [[160, 90], [90, 160], [333, 211], [517, 518], [41, 77]]) {
+    const gray = ramp(w, h);
+    for (const fx of effects) {
+      const bits = applyEffect(fx.id, gray, w / 600);
+      assert.equal(bits.data.length, w * h, `${fx.id} ${w}x${h}`);
+    }
+  }
+});

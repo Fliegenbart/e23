@@ -21,6 +21,7 @@ export type EffectId =
   | "duerer"
   | "kubismus"
   | "verwischt"
+  | "kreise"
   | "ki-duerer"
   | "ki-picasso"
   | "ki-arcimboldo";
@@ -39,6 +40,7 @@ export const effects: { id: EffectId; name: string; hint: string; ki?: true }[] 
   { id: "duerer", name: "Dürer", hint: "Kreuzschraffur wie ein Holzschnitt" },
   { id: "kubismus", name: "Kubismus", hint: "Scherben aus mehreren Momenten" },
   { id: "verwischt", name: "Verwischt", hint: "Linien im Wellenspiegel" },
+  { id: "kreise", name: "Kreise", hint: "Wie durch einen Haufen Glaskugeln" },
   // Drawn by ComfyUI on this Mac after the photo (app/api/fotobox/ki); shown only when it runs.
   { id: "ki-duerer", name: "KI: Dürer", hint: "Die KI sticht dich in Holz", ki: true },
   { id: "ki-picasso", name: "KI: Picasso", hint: "Die KI malt dich kubistisch", ki: true },
@@ -726,6 +728,109 @@ function funhouse(bits: Bits): Bits {
 }
 
 /**
+ * A heap of glass balls of one size right in front of the camera, pushed
+ * together so every ball leans on its neighbours, in no particular order.
+ * Each ball bulges what is behind it like real glass: magnified in the
+ * middle, squeezed hard towards the edge, dark at the rim, with a small
+ * shine. The picture stays the right way up, so from a step back the
+ * person is still there. Always the same heap.
+ */
+function glassBalls(gray: Gray, scale: number): Bits {
+  const { width: w, height: h } = gray;
+  const src = gray.data;
+  const rnd = seeded(1312);
+  const r = w * 0.075;
+  // Scatter enough balls to fill the picture, then let them push each other
+  // apart until they just touch: a jumble, but no gaps and no stragglers.
+  const x0 = -r * 0.6;
+  const y0 = -r * 0.6;
+  const x1 = w + r * 0.6;
+  const y1 = h + r * 0.6;
+  const count = Math.round(((x1 - x0) * (y1 - y0) * 0.95) / (Math.PI * r * r));
+  const px = Float64Array.from({ length: count }, () => x0 + rnd() * (x1 - x0));
+  const py = Float64Array.from({ length: count }, () => y0 + rnd() * (y1 - y0));
+  const touch = r * 1.9;
+  for (let step = 0; step < 300; step++) {
+    for (let a = 0; a < count; a++) {
+      for (let b = a + 1; b < count; b++) {
+        const dx = px[b] - px[a];
+        const dy = py[b] - py[a];
+        const d = Math.hypot(dx, dy) || 0.01;
+        if (d >= touch) continue;
+        const push = (touch - d) / 2 / d;
+        px[a] -= dx * push;
+        py[a] -= dy * push;
+        px[b] += dx * push;
+        py[b] += dy * push;
+      }
+    }
+    for (let a = 0; a < count; a++) {
+      px[a] = Math.max(x0, Math.min(x1, px[a]));
+      py[a] = Math.max(y0, Math.min(y1, py[a]));
+    }
+  }
+  // Which balls might cover a pixel: a coarse grid of ball lists.
+  const cell = r * 2;
+  const cols = Math.ceil((x1 - x0) / cell) + 1;
+  const rows = Math.ceil((y1 - y0) / cell) + 1;
+  const grid: number[][] = Array.from({ length: cols * rows }, () => []);
+  const cellX = (x: number) => Math.max(0, Math.min(cols - 1, Math.floor((x - x0) / cell)));
+  const cellY = (y: number) => Math.max(0, Math.min(rows - 1, Math.floor((y - y0) / cell)));
+  for (let a = 0; a < count; a++) grid[cellY(py[a]) * cols + cellX(px[a])].push(a);
+  const sample = (x: number, y: number) =>
+    src[Math.max(0, Math.min(h - 1, Math.round(y))) * w + Math.max(0, Math.min(w - 1, Math.round(x)))];
+  const out = new Float32Array(w * h);
+  const rim = new Uint8Array(w * h);
+  const shine = new Uint8Array(w * h);
+  const rimWidth = Math.max(1, 1.4 * scale);
+  for (let y = 0; y < h; y++) {
+    const gy = cellY(y);
+    for (let x = 0; x < w; x++) {
+      const gx = cellX(x);
+      // The nearest ball wins, so balls pressed together meet in a seam.
+      let best = Infinity;
+      let second = Infinity;
+      let bx = 0;
+      let by = 0;
+      for (let j = gy - 1; j <= gy + 1; j++) {
+        for (let i = gx - 1; i <= gx + 1; i++) {
+          if (i < 0 || j < 0 || i >= cols || j >= rows) continue;
+          for (const n of grid[j * cols + i]) {
+            const d = Math.hypot(px[n] - x, py[n] - y);
+            if (d < best) {
+              second = best;
+              best = d;
+              bx = px[n];
+              by = py[n];
+            } else if (d < second) second = d;
+          }
+        }
+      }
+      const i = y * w + x;
+      if (best >= r) {
+        // The small gaps deep between the balls.
+        out[i] = sample(x, y) * 0.3;
+        continue;
+      }
+      const dx = x - bx;
+      const dy = y - by;
+      const u = best / r;
+      // Strong bulge: magnified almost twice in the middle, squeezed at the edge.
+      const k = 0.55 / Math.sqrt(1 - 0.85 * u * u);
+      out[i] = sample(bx + dx * k, by + dy * k) * (1 - 0.5 * u ** 6);
+      if (best > r - rimWidth || second - best < rimWidth) rim[i] = 1;
+      if (Math.hypot(dx + r * 0.4, dy + r * 0.4) < r * 0.1) shine[i] = 1;
+    }
+  }
+  const bits = diffuse(sharpen({ data: out, width: w, height: h }, 0.8));
+  for (let i = 0; i < w * h; i++) {
+    if (rim[i]) bits.data[i] = 1;
+    if (shine[i]) bits.data[i] = 0;
+  }
+  return bits;
+}
+
+/**
  * Apply an effect. `scale` is the picture's width divided by 600, so the
  * screen preview (small) and the print (300 dpi) show the same pattern.
  * `moments` are extra frames from the countdown, the same size as `gray`;
@@ -756,6 +861,8 @@ export function applyEffect(id: EffectId, gray: Gray, scale: number, brightness 
       return durer(clarity(g, 16 * scale, 1.2), scale);
     case "kubismus":
       return cubist(g, scale, moments.map((m) => levels(m, brightness)));
+    case "kreise":
+      return glassBalls(g, scale);
     case "verwischt":
       return funhouse(lineScreen(clarity(g, 16 * scale, 1.2), Math.max(3, 6 * scale)));
     // The KI looks get this ink drawing as their starting point, and the
