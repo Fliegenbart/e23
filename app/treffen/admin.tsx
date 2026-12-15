@@ -37,6 +37,8 @@ export function Admin({ events, open, guests, failed }: { events: Treffen[]; ope
     }
   };
   const link = (guest: GastZeile) => `${location.origin}/g/${guest.token}`;
+  /** What the QR code on the name tag opens; hosts need it when a tag has to be reprinted or tested. */
+  const tagLink = (guest: GastZeile) => `${location.origin}/b/${guest.tag}`;
   const copy = async (key: string, text: string) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -181,7 +183,10 @@ export function Admin({ events, open, guests, failed }: { events: Treffen[]; ope
                       <td>{guest.checked_in ? "ja" : "–"}</td>
                       <td className="tr-actions">
                         <button type="button" onClick={() => void copy(guest.id, link(guest))}>
-                          {copied === guest.id ? "Kopiert" : "Link kopieren"}
+                          {copied === guest.id ? "Kopiert" : "Einladungslink kopieren"}
+                        </button>
+                        <button type="button" onClick={() => void copy(`tag-${guest.id}`, tagLink(guest))}>
+                          {copied === `tag-${guest.id}` ? "Kopiert" : "Schild-Link kopieren"}
                         </button>
                         <button
                           type="button"
