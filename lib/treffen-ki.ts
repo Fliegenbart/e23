@@ -1,12 +1,13 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { auswahl } from "@/lib/feier-fragen";
-import { einstiege, material, type Antwort } from "@/lib/treffen-fragen";
+import { ausListe, einstiege, material, type Antwort } from "@/lib/treffen-fragen";
 
 /**
  * Writes the one question a guest sees after scanning someone's name tag.
  * With a key for the Claude API and something to go on, the question is
- * written for this pair; otherwise it comes from the general openers.
+ * written for this pair; otherwise, and for one pair in three anyway, it
+ * comes from the general openers.
  *
  * No names go to the API, and of the scanned person only the answers they
  * released (see `material`).
@@ -24,7 +25,7 @@ Schreib in der Du-Form, auf Deutsch, höchstens 160 Zeichen, ohne Anrede, ohne N
 export async function frageFuer(pair: string, scanner: Antwort[], scanned: Antwort[]): Promise<{ question: string; source: "ki" | "pool" }> {
   const pool = { question: auswahl(einstiege, pair)[0]!, source: "pool" as const };
   const stuff = material(scanner, scanned);
-  if (!process.env.ANTHROPIC_API_KEY || (!stuff.du.length && !stuff.gegenueber.length)) return pool;
+  if (!process.env.ANTHROPIC_API_KEY || (!stuff.du.length && !stuff.gegenueber.length) || ausListe(pair)) return pool;
   try {
     // A guest is standing in front of someone, so a slow answer is worse than a general question.
     const client = new Anthropic({ timeout: 20_000, maxRetries: 0 });
