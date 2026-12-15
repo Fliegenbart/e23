@@ -54,6 +54,10 @@ test("an event with guests, answers, scans and ratings", async () => {
   assert.equal(await store.rateScan(sql, scan.id, jonas!.id, 3), true);
   await store.checkIn(sql, clara!.id);
 
+  const globe = await store.listBegegnungen(sql, event);
+  assert.deepEqual(globe.guests.map((guest) => [guest.name, guest.present]), [["Clara Öztürk", true], ["Jonas Beispiel", false]]);
+  assert.deepEqual(globe.links, [[jonas!.id, clara!.id]]);
+
   const [summary] = await store.listTreffen(sql);
   assert.deepEqual(
     { guests: summary!.guests, answered: summary!.answered, checked_in: summary!.checked_in, scans: summary!.scans, rated: summary!.rated, good: summary!.good },

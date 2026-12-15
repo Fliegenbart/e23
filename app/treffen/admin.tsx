@@ -109,6 +109,9 @@ export function Admin({ events, open, guests, failed }: { events: Treffen[]; ope
           <input value={day} onChange={(e) => setDay(e.target.value)} placeholder="Datum (frei)" maxLength={40} />
           <button disabled={busy}>Anlegen</button>
         </form>
+        <p className="tr-quiet">
+          <a href="/treffen/globus">Globus mit 400 erfundenen Gästen ansehen</a>
+        </p>
       </section>
 
       {current && (
@@ -116,6 +119,7 @@ export function Admin({ events, open, guests, failed }: { events: Treffen[]; ope
           <h2>{current.name}</h2>
           <p className="tr-links">
             <a href={`/fotobox/checkin?event=${current.id}`}>Check-in-Station öffnen</a>
+            <a href={`/treffen/globus?event=${current.id}`}>Globus für den großen Bildschirm</a>
             <button
               type="button"
               className="tr-danger"

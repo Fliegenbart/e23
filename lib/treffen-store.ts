@@ -164,3 +164,15 @@ export async function rateScan(sql: Sql, id: string, scanner: string, rating: nu
   const rows = (await sql`UPDATE e23_treffen_scans SET rating=${rating} WHERE id=${id} AND scanner=${scanner} RETURNING id`) as unknown[];
   return rows.length > 0;
 }
+
+/** For the globe on the big screen: who is in the room and who has scanned whom. */
+export async function listBegegnungen(sql: Sql, event: string) {
+  const [guests, scans] = await Promise.all([
+    sql`SELECT id, name, checked_in_at IS NOT NULL AS present FROM e23_treffen_gaeste WHERE event=${event} ORDER BY lower(name)`,
+    sql`SELECT scanner, scanned FROM e23_treffen_scans WHERE event=${event} ORDER BY created_at`,
+  ]);
+  return {
+    guests: guests as { id: string; name: string; present: boolean }[],
+    links: (scans as { scanner: string; scanned: string }[]).map((scan) => [scan.scanner, scan.scanned] as [string, string]),
+  };
+}
