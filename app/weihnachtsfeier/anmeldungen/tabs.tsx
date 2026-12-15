@@ -56,6 +56,7 @@ export function Tabs({ guests, links }: { guests: Guest[]; links: Link[] | null 
                 name: guest.name,
                 photo: guest.photo,
                 host: guest.host,
+                coming: guest.status !== "abgesagt",
               })),
               // The latest connections are fetched as soon as the tab opens.
               links: [],

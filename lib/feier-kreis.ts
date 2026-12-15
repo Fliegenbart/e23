@@ -6,11 +6,19 @@ import { fragenFuer } from "@/lib/feier-fragen";
  * What the big screen at the party may show: names, portraits the hosts
  * uploaded, which host they come from, who is connected to whom and the
  * questions for that connection (from the shared pool, not written per guest).
- * No e-mail addresses, guest notes, status or the hosts' topic notes:
- * everyone on the list is shown, also guests who are unsure or declined.
+ * No e-mail addresses, guest notes or the hosts' topic notes. Everyone on
+ * the list is shown, also guests who are unsure or declined; of the status
+ * the screen only learns whether a guest declined.
  */
 export type Kreis = {
-  guests: { id: string; name: string; photo: string | null; host: Host | "" }[];
+  guests: {
+    id: string;
+    name: string;
+    photo: string | null;
+    host: Host | "";
+    /** Not declined: may be suggested to a guest who has no connection yet. */
+    coming: boolean;
+  }[];
   links: { id: string; guests: string[]; questions: string[]; done: boolean }[];
 };
 
@@ -38,6 +46,7 @@ export async function loadKreis(): Promise<Kreis> {
     name: row.name,
     photo: row.photo ?? null,
     host: row.host || likely(row.id),
+    coming: row.status !== "abgesagt",
   }));
   const there = new Set(guests.map((guest) => guest.id));
   return {

@@ -1,6 +1,7 @@
 "use client";
 import { useId, useEffect, useMemo, useRef, useState } from "react";
 import type { Kreis } from "@/lib/feier-kreis";
+import { fragenFuer } from "@/lib/feier-fragen";
 import { modes, useCircleMotion, usePanelFit } from "./motion";
 import "./kreis.css";
 
@@ -27,8 +28,17 @@ const size = { w: 1100, h: 1100, r: 338 };
 const STAY = 12000;
 const REFRESH = 15000;
 /** A tapped name lets go again by itself, and the pointer hides when idle. */
-const HOLD = 45000;
+const HOLD = 60000;
 const IDLE = 4000;
+/** How many of a guest's connections fit beside the circle. */
+const SHOWN = 6;
+/** Names are found without caring about case or accents. */
+const plain = (text: string) =>
+  text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
 
 /** The circle on the big screen: everyone's name, who should meet whom. */
 export function KreisScreen({
@@ -45,6 +55,11 @@ export function KreisScreen({
   /** A guest someone tapped: the screen shows all of that guest's connections. */
   const [picked, setPicked] = useState<string | null>(null);
   const [idle, setIdle] = useState(false);
+  /** What someone typed to find their own name. */
+  const [query, setQuery] = useState("");
+  const find = useRef<HTMLInputElement>(null);
+  /** Counts up whenever the picked guest's panel is used, so it stays open. */
+  const [used, setUsed] = useState(0);
   const prefix = useId().replace(/:/g, "");
 
   useEffect(() => {
@@ -58,7 +73,18 @@ export function KreisScreen({
       window.clearTimeout(timer);
       window.removeEventListener("keydown", key);
     };
-  }, [picked]);
+  }, [picked, used]);
+
+  // Typing anywhere starts the search, so nobody has to aim at the field.
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.target instanceof Element && event.target.closest("input,textarea,select,button,[contenteditable=true]")) return;
+      if (event.key.length === 1 && /\p{L}/u.test(event.key)) find.current?.focus();
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
 
   // The pointer only shows while somebody is using it.
   useEffect(() => {
@@ -186,23 +212,80 @@ export function KreisScreen({
   };
 
   const chosen = picked ? (byId.get(picked) ?? null) : null;
-  /** While a guest is picked the spotlight waits and their connections show. */
+  /**
+   * While a guest is picked the spotlight waits and their connections show,
+   * the ones that have not happened yet first.
+   */
   const own = chosen
-    ? data.links.filter((link) => link.guests.includes(chosen.id))
+    ? data.links
+        .filter((link) => link.guests.includes(chosen.id))
+        .sort((a, b) => Number(a.done) - Number(b.done))
     : [];
+  /**
+   * A guest nobody connected yet still gets someone to meet: another guest
+   * who is coming, preferably one who is also without a connection. The
+   * same two always find each other, and they get questions like everyone.
+   */
+  const chance = useMemo(() => {
+    if (!chosen || own.length) return null;
+    const others = data.guests.filter((guest) => guest.coming && guest.id !== chosen.id);
+    const loose = others.filter((guest) => !ties.get(guest.id));
+    const pool = loose.length ? loose : others;
+    const pairKey = (id: string) => [chosen.id, id].sort().join(" ");
+    const partner = [...pool].sort(
+      (a, b) => seat(pairKey(a.id)) - seat(pairKey(b.id)) || a.id.localeCompare(b.id),
+    )[0];
+    return partner ? { partner, questions: fragenFuer(pairKey(partner.id)) } : null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chosen?.id, own.length, data.guests, ties]);
+  const found = useMemo(() => {
+    const wanted = plain(query);
+    if (!wanted) return [];
+    const names = data.guests.map((guest) => ({ guest, name: plain(guest.name) }));
+    const starts = names.filter(({ name }) => name.split(/\s+/).some((word) => word.startsWith(wanted)));
+    const rest = names.filter((entry) => !starts.includes(entry) && entry.name.includes(wanted));
+    return [...starts, ...rest].slice(0, 6).map((entry) => entry.guest);
+  }, [query, data.guests]);
+  const choose = (id: string) => {
+    setPicked(id);
+    setQuery("");
+    find.current?.blur();
+  };
+  /** Guests tick off a meeting themselves; the screen shows it at once. */
+  const tick = async (id: string, done: boolean) => {
+    setUsed((n) => n + 1);
+    const set = (value: boolean) =>
+      setData((old) => ({
+        ...old,
+        links: old.links.map((link) => (link.id === id ? { ...link, done: value } : link)),
+      }));
+    set(done);
+    try {
+      const response = await fetch("/api/anmeldung/verknuepfungen", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, done }),
+      });
+      if (!response.ok) set(!done);
+    } catch {
+      set(!done);
+    }
+  };
   const litLink = chosen
     ? null
     : (data.links.find((link) => link.id === lit) ?? null);
   const active = new Set(chosen ? own.map((link) => link.id) : litLink ? [litLink.id] : []);
   const litGuests = new Set(
     chosen
-      ? [chosen.id, ...own.flatMap((link) => link.guests)]
+      ? [chosen.id, ...own.flatMap((link) => link.guests), ...(chance ? [chance.partner.id] : [])]
       : litLink?.guests,
   );
   const dimming = Boolean(chosen || litLink);
   const met = data.links.filter((link) => link.done).length;
   /** The guests in the spotlight, shown with their faces if they have one. */
-  const faces = [...litGuests].slice(0, 6).flatMap((id) => byId.get(id) ?? []);
+  const faces = chosen
+    ? [chosen, ...(chance ? [chance.partner] : [])]
+    : [...litGuests].slice(0, 6).flatMap((id) => byId.get(id) ?? []);
   const pair = litLink?.guests;
   const start = pair?.length ? spot(pair[0]) : null;
   const end = pair && pair.length > 1 ? spot(pair[1]) : null;
@@ -244,6 +327,38 @@ export function KreisScreen({
               </b>
             ))}
           </p>
+
+          <div className="kreis-find" onClick={(event) => event.stopPropagation()}>
+            <input
+              ref={find}
+              type="search"
+              value={query}
+              placeholder="Finde dich: Namen tippen"
+              aria-label="Eigenen Namen suchen"
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && found[0]) choose(found[0].id);
+                if (event.key === "Escape") {
+                  setQuery("");
+                  event.currentTarget.blur();
+                }
+              }}
+            />
+            {query.trim() && (
+              <ul>
+                {found.map((guest) => (
+                  <li key={guest.id}>
+                    <button type="button" onClick={() => choose(guest.id)}>
+                      {guest.name}
+                    </button>
+                  </li>
+                ))}
+                {found.length === 0 && <li className="is-none">Kein Name passt</li>}
+              </ul>
+            )}
+          </div>
 
           <div className="kreis-modes" role="group" aria-label="Bewegung"
             onClick={event => event.stopPropagation()}>
@@ -392,7 +507,11 @@ export function KreisScreen({
           </svg>
 
           {/* Beside the circle on a wide screen, in its middle on a narrow one. */}
-          <div className="kreis-center" key={chosen?.id ?? litLink?.id ?? "idle"}>
+          <div
+            className="kreis-center"
+            key={chosen?.id ?? litLink?.id ?? "idle"}
+            onClick={chosen ? (event) => event.stopPropagation() : undefined}
+          >
             {faces.some((guest) => guest.photo) && (
               <p className="kreis-faces">
                 {faces.map(
@@ -413,40 +532,66 @@ export function KreisScreen({
               <>
                 <small>
                   {own.length === 0
-                    ? "Noch ohne Verbindung"
+                    ? chance
+                      ? "Eine Begegnung für"
+                      : "Noch ohne Verbindung"
                     : own.length === 1
                       ? "Eine Verbindung von"
                       : `${own.length} Verbindungen von`}
                 </small>
                 <strong>{chosen.name}</strong>
+                {chance && (
+                  <>
+                    <small className="kreis-chance">Lern doch kennen</small>
+                    <strong>{chance.partner.name}</strong>
+                    <q>{chance.questions[0]}</q>
+                  </>
+                )}
                 <ul className="kreis-own">
-                  {own.slice(0, 4).map((link) => (
-                    <li
-                      key={link.id}
-                      style={
-                        {
-                          "--c":
-                            hostColour(
-                              byId.get(
-                                link.guests.find((id) => id !== chosen.id) ?? "",
-                              )?.host ?? "",
-                            ) ?? "#f3f0e8",
-                        } as React.CSSProperties
-                      }
-                    >
-                      <b>
-                        {link.guests
-                          .filter((id) => id !== chosen.id)
-                          .map((id) => byId.get(id)?.name)
-                          .join(" · ")}
-                      </b>
-                      {link.questions.slice(0, 2).map((ask) => (
-                        <q key={ask}>{ask}</q>
-                      ))}
-                    </li>
-                  ))}
+                  {own.slice(0, SHOWN).map((link) => {
+                    const others = link.guests
+                      .filter((id) => id !== chosen.id)
+                      .flatMap((id) => byId.get(id) ?? []);
+                    return (
+                      <li
+                        key={link.id}
+                        className={link.done ? "is-done" : undefined}
+                        style={
+                          {
+                            "--c": hostColour(others[0]?.host ?? "") ?? "#f3f0e8",
+                          } as React.CSSProperties
+                        }
+                      >
+                        <span className="kreis-own-faces">
+                          {others.map(
+                            (guest) =>
+                              guest.photo && (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  key={guest.id}
+                                  src={`/api/anmeldung/foto?id=${guest.id}&v=${guest.photo}`}
+                                  alt=""
+                                />
+                              ),
+                          )}
+                        </span>
+                        <b>{others.map((guest) => guest.name).join(" · ")}</b>
+                        {link.questions.slice(0, 1).map((ask) => (
+                          <q key={ask}>{ask}</q>
+                        ))}
+                        <button
+                          type="button"
+                          className="kreis-met"
+                          aria-pressed={link.done}
+                          onClick={() => tick(link.id, !link.done)}
+                        >
+                          {link.done ? "✓ Getroffen" : "Getroffen?"}
+                        </button>
+                      </li>
+                    );
+                  })}
                 </ul>
-                {own.length > 4 && <small>und {own.length - 4} weitere</small>}
+                {own.length > SHOWN && <small className="kreis-more">und {own.length - SHOWN} weitere</small>}
               </>
             ) : litLink ? (
               <>

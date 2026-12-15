@@ -475,3 +475,125 @@
 @media (prefers-reduced-motion: reduce) {
   .kreis-faces img { animation: none }
 }
+
+/* Find yourself: type a name instead of searching the rim for it. */
+.kreis-find {
+  position: absolute;
+  z-index: 4;
+  right: 4cqh;
+  bottom: 3cqh;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 0.6cqh;
+  width: min(44cqh, 36cqw);
+}
+.kreis-find input {
+  width: 100%;
+  padding: 1cqh 1.6cqh;
+  border: 1px solid #ffffff3d;
+  border-radius: 999px;
+  background: #10130ff5;
+  color: #f3f0e8;
+  font: inherit;
+  font-size: clamp(14px, 2cqh, 30px);
+  outline: 0;
+}
+.kreis-find input::placeholder { color: #a9aca2 }
+.kreis-find input:focus { border-color: #ffcb52 }
+.kreis-find ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0.6cqh;
+  list-style: none;
+  background: #10130ff5;
+  border: 1px solid #ffffff24;
+  border-radius: 1.6cqh;
+}
+.kreis-find button {
+  width: 100%;
+  padding: 1cqh 1.2cqh;
+  border: 0;
+  border-radius: 1cqh;
+  background: transparent;
+  color: #f3f0e8;
+  font: inherit;
+  font-size: clamp(14px, 2.2cqh, 32px);
+  text-align: left;
+  cursor: pointer;
+}
+.kreis-find li:first-child button,
+.kreis-find button:hover,
+.kreis-find button:focus-visible { background: #ffffff1f }
+.kreis-find .is-none {
+  padding: 1cqh 1.2cqh;
+  color: #a9aca2;
+  font-size: clamp(13px, 1.8cqh, 26px);
+}
+/* One tapped guest: a tick per meeting, faces of the others beside the circle. */
+.kreis-own li.is-done :is(b, q) { opacity: 0.5 }
+.kreis-own-faces { display: none }
+/* Inside the circle only the next three meetings fit. */
+.kreis-own li:nth-child(n + 4),
+.kreis-more { display: none }
+.kreis-met {
+  justify-self: center;
+  margin-top: 0.4cqh;
+  padding: 0.5cqh 1.4cqh;
+  border: 1px solid #ffffff52;
+  border-radius: 999px;
+  background: transparent;
+  color: #f3f0e8;
+  font: inherit;
+  font-size: clamp(11px, 1.5cqh, 22px);
+  cursor: pointer;
+}
+.kreis-met[aria-pressed="true"] {
+  border-color: #00e08f;
+  background: #00e08f;
+  color: #10130f;
+}
+.kreis-center .kreis-chance {
+  margin: 2cqh 0 0.6cqh;
+  color: #a9aca2;
+}
+@container (min-aspect-ratio: 8 / 5) {
+  .kreis-find {
+    top: 3cqh;
+    bottom: auto;
+    left: 110cqh;
+    right: 5cqh;
+    flex-direction: column;
+    width: auto;
+  }
+  .kreis-head { top: 11cqh }
+  .kreis-own li:nth-child(n + 4) { display: grid }
+  .kreis-more { display: block }
+  .kreis-own-faces:empty { display: none }
+  .kreis-own li {
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    column-gap: 1.6cqh;
+  }
+  .kreis-own-faces {
+    display: flex;
+    grid-row: span 2;
+    min-width: 6cqh;
+  }
+  .kreis-own-faces img {
+    width: 6cqh;
+    height: 6cqh;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 2px solid var(--c);
+  }
+  .kreis-own-faces img + img { margin-left: -1.6cqh }
+  .kreis-own b,
+  .kreis-own q { grid-column: 2 }
+  .kreis-met {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    justify-self: end;
+    margin: 0;
+  }
+}
