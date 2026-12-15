@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PGlite } from "@electric-sql/pglite";
 import * as store from "../lib/treffen-store.ts";
-import { antworten, material } from "../lib/treffen-fragen.ts";
+import { antworten, ausListe, material } from "../lib/treffen-fragen.ts";
 
 /** The same tagged-template shape as the real database client. */
 async function database() {
@@ -96,4 +96,11 @@ test("only released answers of the scanned person reach the question writer", ()
   assert.deepEqual(seen.gegenueber.map((entry) => entry.antwort), ["Ich baue eine Druckerei um."]);
   assert.ok(!JSON.stringify(seen).includes("Tochter"));
   assert.ok(!JSON.stringify(seen).includes("Geheim"));
+});
+
+test("about one pair in three gets a general opener, always the same pairs", () => {
+  const pairs = Array.from({ length: 3000 }, (_, i) => `${crypto.randomUUID()}:${crypto.randomUUID()}:${i}`);
+  const share = pairs.filter(ausListe).length / pairs.length;
+  assert.ok(share > 0.29 && share < 0.38, `share was ${share}`);
+  for (const pair of pairs.slice(0, 50)) assert.equal(ausListe(pair), ausListe(pair));
 });

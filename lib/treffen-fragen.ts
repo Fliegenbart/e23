@@ -101,3 +101,15 @@ export const einstiege = [
   "Was haben wir beide wohl gemeinsam, ohne es zu wissen? Lass uns drei Dinge finden.",
   "Was hat dich zuletzt so begeistert, dass du die Zeit vergessen hast?",
 ];
+
+/**
+ * One scan in three gets a general opener even when both guests have
+ * answered, so an evening is not made of tailored questions only. Decided
+ * by the pair, so the same two people always get the same kind.
+ */
+export function ausListe(pair: string): boolean {
+  let seed = 2166136261;
+  for (let i = 0; i < pair.length; i++) seed = Math.imul(seed ^ pair.charCodeAt(i), 16777619) >>> 0;
+  // The low bits pick the opener itself; these decide independently of them.
+  return (seed >>> 16) % 3 === 0;
+}
