@@ -1,6 +1,7 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useId, useEffect, useMemo, useRef, useState } from "react";
 import type { Kreis } from "@/lib/feier-kreis";
+import { modes, useCircleMotion, usePanelFit } from "./motion";
 import "./kreis.css";
 
 /** The dot shows which host a guest comes from, so people know whom to ask. */
@@ -14,49 +15,6 @@ const hostColour = (host: string) =>
 /** Connections are plain; the ones in the spotlight glow. */
 const LINE = "#d9d6cc";
 const GLOW = "#ffcb52";
-/** Now and then Santa's sleigh flies along one of the lines. */
-const SLEIGH_FIRST = 12000;
-const SLEIGH_EVERY = 40000;
-const SLEIGH_TIME = 5000;
-/** A few slow snowflakes; fixed values so the page renders the same everywhere. */
-const flakes = Array.from({ length: 22 }, (_, i) => ({
-  left: (i * 47) % 100,
-  size: 2 + ((i * 7) % 3),
-  time: 16 + ((i * 11) % 14),
-  delay: -((i * 13) % 30),
-  drift: ((i * 29) % 40) - 20,
-}));
-
-/** Santa, two reindeer and the sleigh, drawn facing right, about 70 by 30. */
-function Sleigh() {
-  const deer = (x: number) => (
-    <g transform={`translate(${x} 0)`}>
-      <path d="M-2 7 l-1.5 -4 M-2 6 l-3 -1.5 M0 7 l1 -4.5 M0 6 l2.5 -2" className="kreis-antler" />
-      <ellipse cx="-7" cy="14" rx="7" ry="3.4" fill="#a8743f" />
-      <path d="M-3 12 L0 8" stroke="#a8743f" strokeWidth="2.6" strokeLinecap="round" />
-      <circle cx="0.5" cy="8.5" r="2.6" fill="#a8743f" />
-      <path d="M-11 16 l-2 6 M-9 16 l1 6 M-4 16 l-1 6 M-2 16 l2 6" className="kreis-leg" />
-    </g>
-  );
-  return (
-    <g transform="translate(-35 -14) scale(1.5)">
-      <path d="M22 14 L46 12.5 M22 15 L62 12.5" className="kreis-rein" />
-      {deer(48)}
-      {deer(66)}
-      <circle cx="68.6" cy="8.6" r="1.2" fill="#ff3b30" className="kreis-nose" />
-      <circle cx="5.5" cy="9.5" r="4.2" fill="#7a4e26" />
-      <circle cx="12" cy="9" r="5" fill="#d62d2d" />
-      <circle cx="13.2" cy="3.2" r="2.6" fill="#f3c9a8" />
-      <circle cx="14.4" cy="5.2" r="2" fill="#fff" />
-      <path d="M10.6 2.4 Q13 -3 15.6 1.8 Z" fill="#d62d2d" />
-      <circle cx="15.8" cy="-0.6" r="0.9" fill="#fff" />
-      <path d="M1 12 H22 Q25 12 25 16 V19 H4 Q1 19 1 15 Z" fill="#c62828" />
-      <path d="M2 13.5 H22" stroke="#ffcb52" strokeWidth="0.8" />
-      <path d="M6 19 V23 M19 19 V23 M-1 23.5 H24 Q28 23.5 28 20" className="kreis-runner" />
-    </g>
-  );
-}
-
 /** A fixed number per guest, so everyone keeps their seat between reloads. */
 const seat = (id: string) => {
   let hash = 2166136261;
@@ -64,7 +22,7 @@ const seat = (id: string) => {
     hash = Math.imul(hash ^ id.charCodeAt(i), 16777619);
   return hash >>> 0;
 };
-const size = { w: 1100, h: 1100, r: 300 };
+const size = { w: 1100, h: 1100, r: 338 };
 /** How long the spotlight stays on one connection, and how often data is fetched. */
 const STAY = 12000;
 const REFRESH = 15000;
@@ -86,7 +44,8 @@ export function KreisScreen({
   const [lit, setLit] = useState<string | null>(null);
   /** A guest someone tapped: the screen shows all of that guest's connections. */
   const [picked, setPicked] = useState<string | null>(null);
-  const [idle, setIdle] = useState(true);
+  const [idle, setIdle] = useState(false);
+  const prefix = useId().replace(/:/g, "");
 
   useEffect(() => {
     if (!picked) return;
@@ -109,6 +68,7 @@ export function KreisScreen({
       window.clearTimeout(timer);
       timer = window.setTimeout(() => setIdle(true), IDLE);
     };
+    move();
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerdown", move);
     return () => {
@@ -129,7 +89,11 @@ export function KreisScreen({
           window.location.href = "/?next=weihnachtsfeier/kreis";
           return;
         }
-        if (response.ok) setData((await response.json()) as Kreis);
+        if (response.ok) {
+          const next = (await response.json()) as Kreis;
+          setData(old => JSON.stringify(old) === JSON.stringify(next) ? old : next);
+          setPicked(id => next.guests.some(g => g.id === id) ? id : null);
+        }
       } catch {
         // Offline for a moment: keep showing what is there.
       }
@@ -142,23 +106,13 @@ export function KreisScreen({
 
   // The spotlight walks through the connections that have not happened yet.
   useEffect(() => {
-    if (data.links.length === 0) return;
-    const next = () =>
-      setLit((current) => {
-        const open = data.links.filter((link) => !link.done);
-        const pool = open.length ? open : data.links;
-        const at = pool.findIndex((link) => link.id === current);
-        return pool[(at + 1) % pool.length].id;
-      });
-    const first = window.setTimeout(next, lit ? STAY : 2500);
-    const timer = window.setInterval(next, STAY);
-    return () => {
-      window.clearTimeout(first);
-      window.clearInterval(timer);
-    };
-    // The spotlight itself must not restart its own timer.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data.links]);
+    if (!data.links.length || picked) return;
+    const open = data.links.filter(link => !link.done);
+    const pool = open.length ? open : data.links;
+    const at = pool.findIndex(link => link.id === lit);
+    const timer = window.setTimeout(() => setLit(pool[(at+1) % pool.length].id), at < 0 ? 2500 : STAY);
+    return () => window.clearTimeout(timer);
+  }, [data.links, lit, picked]);
 
   const byId = useMemo(
     () => new Map(data.guests.map((guest) => [guest.id, guest])),
@@ -249,39 +203,12 @@ export function KreisScreen({
   const met = data.links.filter((link) => link.done).length;
   /** The guests in the spotlight, shown with their faces if they have one. */
   const faces = [...litGuests].slice(0, 6).flatMap((id) => byId.get(id) ?? []);
-  // Santa picks a line every so often and flies along it from left to right.
-  const [sleigh, setSleigh] = useState<{ key: number; a: string; b: string } | null>(null);
-  const links = useRef(data.links);
-  links.current = data.links;
-  useEffect(() => {
-    let away = 0;
-    const fly = () => {
-      const pool = links.current;
-      if (!pool.length) return;
-      const link = pool[Math.floor(Math.random() * pool.length)];
-      const [a, b] = link.guests;
-      setSleigh({ key: Date.now(), a, b });
-      window.clearTimeout(away);
-      away = window.setTimeout(() => setSleigh(null), SLEIGH_TIME + 200);
-    };
-    const first = window.setTimeout(fly, SLEIGH_FIRST);
-    const timer = window.setInterval(fly, SLEIGH_EVERY);
-    return () => {
-      window.clearTimeout(first);
-      window.clearTimeout(away);
-      window.clearInterval(timer);
-    };
-  }, []);
-  /** Starts the flight once, when a new sleigh appears; stable so re-renders do not restart it. */
-  const launch = useCallback((motion: SVGElement | null) => {
-    (motion as SVGAnimationElement | null)?.beginElement();
-  }, []);
-  const flight =
-    sleigh && byId.has(sleigh.a) && byId.has(sleigh.b)
-      ? spot(sleigh.a).x <= spot(sleigh.b).x
-        ? curve(sleigh.a, sleigh.b)
-        : curve(sleigh.b, sleigh.a)
-      : null;
+  const pair = litLink?.guests;
+  const start = pair?.length ? spot(pair[0]) : null;
+  const end = pair && pair.length > 1 ? spot(pair[1]) : null;
+  const direction = start && end ? Math.atan2(end.y-start.y, end.x-start.x) : null;
+  const motion = useCircleMotion(frame, seats, litLink?.id ?? null, direction, picked);
+  usePanelFit(frame, data, chosen?.id ?? litLink?.id ?? null);
 
   const toggle = (id: string) => setPicked((now) => (now === id ? null : id));
 
@@ -290,7 +217,7 @@ export function KreisScreen({
     <>
       <div
         ref={frame}
-        className={`kreis-frame ${embedded ? "is-embedded" : "is-page"}${idle ? " is-idle" : ""}`}
+        className={`kreis-frame${motion.running === "Ruhe" ? " is-still" : ""} ${embedded ? "is-embedded" : "is-page"}${idle ? " is-idle" : ""}`}
         onClick={() => setPicked(null)}
       >
         <Stage className="kreis">
@@ -318,29 +245,25 @@ export function KreisScreen({
             ))}
           </p>
 
-          <div className="kreis-snow" aria-hidden>
-            {flakes.map((flake, i) => (
-              <i
-                key={i}
-                style={
-                  {
-                    left: `${flake.left}%`,
-                    "--s": `${flake.size}px`,
-                    "--t": `${flake.time}s`,
-                    "--x": `${flake.drift}px`,
-                    animationDelay: `${flake.delay}s`,
-                  } as React.CSSProperties
-                }
-              />
+          <div className="kreis-modes" role="group" aria-label="Bewegung"
+            onClick={event => event.stopPropagation()}>
+            {modes.map((mode, i) => (
+              <button type="button" key={mode}
+                disabled={motion.reduced && i !== 0}
+                title={motion.reduced ? "Reduzierte Bewegung ist aktiv" : mode + " (" + (i+1) + ")"}
+                aria-pressed={mode === motion.running}
+                onClick={() => motion.setMode(mode)}>{mode}</button>
             ))}
           </div>
 
           <svg
             className="kreis-map"
+            onPointerMove={motion.hold} onPointerDown={motion.hold}
             viewBox={`0 0 ${size.w} ${size.h}`}
             role="img"
             aria-label={`Kreis aus ${data.guests.length} Gästen mit ${data.links.length} Verbindungen.`}
           >
+            <g ref={motion.turn}>
             <circle
               cx={size.w / 2}
               cy={size.h / 2}
@@ -352,14 +275,24 @@ export function KreisScreen({
                 link.guests.slice(i + 1).map((b) => {
                   const d = curve(a, b);
                   const shining = active.has(link.id);
+                  const from = spot(a), to = spot(b);
+                  const gradient = prefix + "-" + index + "-" + i + "-" + seats.get(b);
                   return (
-                    <g key={`${link.id}-${a}-${b}`}>
+                    <g key={link.id + "-" + a + "-" + b}>
+                      <defs>
+                        <linearGradient id={gradient} gradientUnits="userSpaceOnUse"
+                          x1={from.x} y1={from.y} x2={to.x} y2={to.y}>
+                          <stop stopColor={hostColour(byId.get(a)?.host ?? "") ?? LINE} />
+                          <stop offset=".5" stopColor={shining ? "#fff6de" : LINE} />
+                          <stop offset="1" stopColor={hostColour(byId.get(b)?.host ?? "") ?? LINE} />
+                        </linearGradient>
+                      </defs>
                       <path
                         d={d}
                         fill="none"
-                        stroke={shining ? GLOW : LINE}
-                        strokeWidth={shining ? 4.5 : 1.6}
-                        opacity={shining ? 1 : dimming ? 0.16 : 0.5}
+                        stroke={"url(#" + gradient + ")"}
+                        strokeWidth={shining ? 2.8 : 1.25}
+                        opacity={shining ? 1 : dimming ? 0.32 : 0.65}
                         pathLength={1}
                         className={`kreis-line${link.done ? " is-done" : ""}`}
                         style={
@@ -368,18 +301,14 @@ export function KreisScreen({
                           } as React.CSSProperties
                         }
                       />
-                      {shining && (
-                        <circle
-                          r={6}
-                          fill={GLOW}
-                          className="kreis-pulse"
-                        >
-                          <animateMotion
-                            dur="2.4s"
-                            repeatCount="indefinite"
-                            path={d}
-                          />
-                        </circle>
+                      {shining ? (
+                        <g className="kreis-beam" aria-hidden="true">
+                          <path d={d} pathLength={1} />
+                          <path d={d} pathLength={1} className="is-return" />
+                        </g>
+                      ) : !link.done && index % 3 === 0 && (
+                        <path d={d} pathLength={1} className="kreis-glint"
+                          style={{ animationDelay: -(index % 7) + "s" }} />
                       )}
                     </g>
                   );
@@ -401,7 +330,7 @@ export function KreisScreen({
                 <g
                   key={id}
                   className={`kreis-guest${tie ? "" : " is-loose"}${shining ? " is-lit" : ""}`}
-                  opacity={dimming && !shining ? 0.62 : 1}
+                  opacity={dimming && !shining ? 0.92 : 1}
                   role="button"
                   tabIndex={0}
                   aria-pressed={picked === id}
@@ -434,7 +363,7 @@ export function KreisScreen({
                     <circle
                       cx={x}
                       cy={y}
-                      r={radius}
+                      r={radius+6}
                       className="kreis-halo"
                       style={{ stroke: from ?? GLOW }}
                     />
@@ -459,18 +388,7 @@ export function KreisScreen({
                 </g>
               );
             })}
-            {flight && (
-              <g key={sleigh!.key} className="kreis-sleigh" aria-hidden>
-                <animateMotion
-                  ref={launch}
-                  begin="indefinite"
-                  dur={`${SLEIGH_TIME / 1000}s`}
-                  fill="freeze"
-                  path={flight}
-                />
-                <Sleigh />
-              </g>
-            )}
+            </g>
           </svg>
 
           {/* Beside the circle on a wide screen, in its middle on a narrow one. */}
@@ -484,6 +402,7 @@ export function KreisScreen({
                       <img
                         key={guest.id}
                         src={`/api/anmeldung/foto?id=${guest.id}&v=${guest.photo}`}
+                        style={{ "--host": hostColour(guest.host) ?? GLOW } as React.CSSProperties}
                         alt=""
                       />
                     ),
