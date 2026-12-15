@@ -116,7 +116,7 @@ export function layout(settings: Settings): Layout {
   }
   const qrSize = hasQr ? mmToPx(H > mmToPx(80) ? 17 : 14) : 0;
   // Without a QR code the words need less height and the photo gets it.
-  const textH = Math.max(qrSize + mmToPx(2.2), mmToPx(hasQr ? 12 : 10));
+  const textH = Math.max(qrSize + mmToPx(2.2), mmToPx(settings.words ?? (hasQr ? 12 : 10)));
   const footer = textH + gap + logosH;
   const photoTop = t + headerH + gap;
   const room = H - b - footer - gap - photoTop;
@@ -252,7 +252,8 @@ function drawText(ctx: CanvasRenderingContext2D, box: Box, claim: string, cta: s
 function drawHeader(ctx: CanvasRenderingContext2D, box: Box, headline: string, event: string) {
   let px = Math.round(box.h * 1.05);
   font(ctx, 900, px, WIDE, true);
-  while (ctx.measureText(headline).width > box.w * 0.55 && px > 10) {
+  // Without the occasion beside it, a name may use the whole width.
+  while (ctx.measureText(headline).width > box.w * (event ? 0.55 : 1) && px > 10) {
     px -= 2;
     font(ctx, 900, px, WIDE, true);
   }

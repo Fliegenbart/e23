@@ -575,3 +575,62 @@
     opacity: 0;
   }
 }
+
+/* Check-in: Namenswahl */
+.fb-who {
+  display: grid;
+  gap: 0.8vh;
+  padding-bottom: 1.4vh;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+.fb-who input {
+  width: 100%;
+  padding: 0.7rem 0.9rem;
+  border: 2px solid var(--neon);
+  border-radius: 0.6rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 1.1rem;
+}
+.fb-who ul {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fb-who li button {
+  width: 100%;
+  padding: 0.55rem 0.9rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: rgba(255, 255, 255, 0.1);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.fb-who li button:hover,
+.fb-who li button:focus-visible {
+  background: var(--neon);
+  color: var(--ink);
+}
+.fb-who li.is-none,
+.fb-who-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+.fb-who-change {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.85rem;
+  text-decoration: underline;
+  cursor: pointer;
+}

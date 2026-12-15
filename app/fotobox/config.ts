@@ -97,6 +97,11 @@ export type Settings = {
    * sits in it, and the sentence underneath is left out (portrait labels).
    */
   art: boolean;
+  /**
+   * Height of the words under the picture in millimetres, for the name tag
+   * of the check-in; the picture gives way. Not set: the usual height.
+   */
+  words?: number;
 };
 
 export const defaults: Settings = {

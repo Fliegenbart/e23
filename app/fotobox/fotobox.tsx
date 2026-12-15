@@ -1,5 +1,7 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { Kreis } from "@/lib/feier-kreis";
+import { findGuests, introductions, loadKreisData, portrait, savePortrait, tagSettings, type Guest } from "./checkin";
 import { effects, isKi, type EffectId } from "./effects";
 import { defaults, labelSizes, loadSettings, logos, printArea, saveSettings, type LabelSize, type Settings } from "./config";
 import { labelAspect, loadAssets, renderLabel } from "./label";
@@ -14,8 +16,18 @@ type Phase = "live" | "countdown" | "review" | "printing" | "done";
 const IDLE_MS = 90_000;
 const DONE_MS = 7_000;
 
-export function Fotobox() {
-  const [settings, setSettings] = useState<Settings>(defaults);
+export function Fotobox({ checkin = false }: { /** The check-in station: name first, the label becomes a name tag. */ checkin?: boolean }) {
+  const [saved, setSettings] = useState<Settings>(defaults);
+  // Check-in: the circle's guests, who is standing here, and their consent.
+  const [kreis, setKreis] = useState<Kreis | "signin" | null>(null);
+  const [guest, setGuest] = useState<Guest | null>(null);
+  const [query, setQuery] = useState("");
+  const [inKreis, setInKreis] = useState(false);
+  /** With a guest chosen the label is laid out as their name tag. */
+  const settings = useMemo(
+    () => (guest && kreis && kreis !== "signin" ? tagSettings(saved, kreis, guest) : saved),
+    [saved, guest, kreis],
+  );
   const [effect, setEffect] = useState<EffectId>("klassik");
   const [phase, setPhase] = useState<Phase>("live");
   const [count, setCount] = useState(0);
@@ -45,6 +57,7 @@ export function Fotobox() {
     void loadAssets();
     void kiAvailable().then(setKi);
     void loadGallery().then((g) => setGallery(g.on));
+    if (checkin) void loadKreisData().then(setKreis);
     fetch("/api/fotobox/print")
       .then((r) => (r.ok ? r.json() : { direct: false }))
       .then((r: { direct?: boolean }) => setDirect(Boolean(r.direct)))
@@ -169,6 +182,13 @@ export function Fotobox() {
         window.print();
       }
       setPhase("done");
+      if (guest && inKreis && frameRef.current) {
+        try {
+          await savePortrait(guest.id, portrait(frameRef.current, saved));
+        } catch (error) {
+          setMessage(error instanceof Error ? error.message : "Das Foto kam nicht im Kreis an.");
+        }
+      }
       if (gallery && share) {
         try {
           await shareLabel(label);
@@ -180,13 +200,16 @@ export function Fotobox() {
       setMessage(error instanceof Error ? error.message : "Drucken hat nicht geklappt.");
       setPhase("review");
     }
-  }, [label, phase, direct, gallery, share]);
+  }, [label, phase, direct, gallery, share, guest, inKreis, saved]);
 
   const again = () => {
     setPhase("live");
     setLabel("");
     setMessage("");
     setShare(false);
+    setGuest(null);
+    setQuery("");
+    setInKreis(false);
     frameRef.current = null;
     momentsRef.current = [];
     paintedRef.current.clear();
@@ -204,7 +227,7 @@ export function Fotobox() {
   // Space takes the picture or prints it; Escape starts over; E opens settings.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (panel || showGallery || (event.target as HTMLElement)?.closest?.("input, textarea, select")) return;
+      if (panel || showGallery || (event.target as HTMLElement)?.closest?.("input, textarea, select, button, a")) return;
       if (event.key === " " || event.key === "Enter") {
         event.preventDefault();
         if (phase === "live") void shoot();
@@ -225,12 +248,12 @@ export function Fotobox() {
       <style>{`@page { size: ${size.width}mm ${size.height}mm; margin: ${area.top}mm ${area.right}mm ${area.bottom}mm ${area.left}mm; }`}</style>
       <header className="fb-top">
         <p className="fb-brand">
-          E23<span>.</span> <em>Fotobox</em>
+          E23<span>.</span> <em>{checkin ? "Check-in" : "Fotobox"}</em>
         </p>
         <p className="fb-steps">
-          <b className={phase === "live" || phase === "countdown" ? "on" : ""}>1 Effekt wählen</b>
+          <b className={phase === "live" || phase === "countdown" ? "on" : ""}>{checkin ? "1 Namen und Look wählen" : "1 Effekt wählen"}</b>
           <b className={phase === "countdown" ? "on" : ""}>2 Foto machen</b>
-          <b className={phase === "review" || phase === "printing" || phase === "done" ? "on" : ""}>3 Etikett drucken</b>
+          <b className={phase === "review" || phase === "printing" || phase === "done" ? "on" : ""}>{checkin ? "3 Namensschild drucken" : "3 Etikett drucken"}</b>
         </p>
       </header>
 
@@ -262,13 +285,81 @@ export function Fotobox() {
           )}
           {phase === "done" && (
             <div className="fb-done">
-              <strong>Dein Etikett kommt!</strong>
+              <strong>{checkin ? "Dein Namensschild kommt!" : "Dein Etikett kommt!"}</strong>
               <span>Nimm es mit. Und frag uns, was wir sonst so bauen.</span>
             </div>
           )}
         </div>
 
         <aside className="fb-side">
+          {checkin && (
+            <div className="fb-who">
+              {kreis === "signin" ? (
+                <p className="fb-message">
+                  Für die Gästeliste bitte erst <a href="/?next=fotobox/checkin">anmelden</a>.
+                </p>
+              ) : kreis === null ? (
+                <p className="fb-who-note">Die Gästeliste lädt oder ist gerade nicht erreichbar.</p>
+              ) : guest ? (
+                <>
+                  <h2>Hallo {guest.name.trim().split(/\s+/)[0]}!</h2>
+                  <p className="fb-who-note">
+                    {(() => {
+                      const { people, more } = introductions(kreis, guest);
+                      return people.length
+                        ? `Auf deinem Schild: ${people.join(", ")}${more ? ` und ${more} weitere` : ""}.`
+                        : "Für dich gibt es noch keine Verbindung. Dein Schild bekommt trotzdem eine Frage.";
+                    })()}
+                  </p>
+                  {phase === "live" && (
+                    <button type="button" className="fb-who-change" onClick={() => setGuest(null)}>
+                      Ich bin jemand anderes
+                    </button>
+                  )}
+                </>
+              ) : (
+                <>
+                  <h2>Wer bist du?</h2>
+                  <input
+                    type="search"
+                    value={query}
+                    placeholder="Namen tippen"
+                    aria-label="Eigenen Namen suchen"
+                    autoComplete="off"
+                    spellCheck={false}
+                    disabled={phase !== "live"}
+                    onChange={(e) => setQuery(e.target.value)}
+                    onKeyDown={(e) => {
+                      const first = findGuests(kreis.guests, query)[0];
+                      if (e.key === "Enter" && first) {
+                        setGuest(first);
+                        setQuery("");
+                      }
+                    }}
+                  />
+                  {query.trim() && (
+                    <ul>
+                      {findGuests(kreis.guests, query).map((g) => (
+                        <li key={g.id}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setGuest(g);
+                              setQuery("");
+                            }}
+                          >
+                            {g.name}
+                          </button>
+                        </li>
+                      ))}
+                      {findGuests(kreis.guests, query).length === 0 && <li className="is-none">Kein Name passt</li>}
+                    </ul>
+                  )}
+                  <p className="fb-who-note">Ohne Namen druckt die Box ein Etikett ohne Verbindungen.</p>
+                </>
+              )}
+            </div>
+          )}
           <h2>{phase === "review" ? "Gefällt’s dir?" : "Wähle deinen Look"}</h2>
           <div className="fb-effects" role="radiogroup" aria-label="Effekt">
             {effects.filter((fx) => ki || !fx.ki).map((fx) => (
@@ -303,6 +394,20 @@ export function Fotobox() {
                   </span>
                 </label>
               )}
+              {guest && (
+                <label className="fb-share">
+                  <input
+                    type="checkbox"
+                    checked={inKreis}
+                    onChange={(e) => setInKreis(e.target.checked)}
+                    disabled={phase !== "review"}
+                  />
+                  <span>
+                    <b>Mein Foto im Kreis zeigen</b>
+                    <small>Es erscheint neben deinem Namen auf dem großen Bildschirm.</small>
+                  </span>
+                </label>
+              )}
               <button type="button" className="fb-go" onClick={() => void print()} disabled={phase !== "review" || !label}>
                 {phase === "printing" ? "Druckt …" : phase === "done" ? "Gedruckt" : "Drucken"}
               </button>
@@ -329,7 +434,7 @@ export function Fotobox() {
           )}
           {message && <p className="fb-message">{message}</p>}
           <p className="fb-made">
-            {settings.claim} {settings.cta}
+            {saved.claim} {saved.cta}
           </p>
         </aside>
       </section>
@@ -341,7 +446,7 @@ export function Fotobox() {
       {panel && (
         <SettingsPanel
           gallery={gallery}
-          settings={settings}
+          settings={saved}
           update={update}
           cameras={camera.cameras}
           active={camera.active}
