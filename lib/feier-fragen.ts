@@ -31,14 +31,20 @@ export const fragen = [
   "Für welche Arbeit würdest du auch in zwanzig Jahren lieber einen Menschen bezahlen?",
 ];
 
-/** Three different questions, chosen by the connection's id. */
-export function fragenFuer(id: string): string[] {
+/** Three different entries of a list, always the same three for the same id. */
+export function auswahl(list: readonly string[], id: string): string[] {
   let seed = 2166136261;
   for (let i = 0; i < id.length; i++) {
     seed = Math.imul(seed ^ id.charCodeAt(i), 16777619) >>> 0;
   }
-  const start = seed % fragen.length;
-  // A step that shares no factor with the pool size visits every question.
-  const step = [5, 7, 11][(seed >>> 8) % 3]!;
-  return [0, 1, 2].map((n) => fragen[(start + n * step) % fragen.length]!);
+  const start = seed % list.length;
+  // A step that shares no factor with the list's length visits every entry.
+  const steps = [5, 7, 11].filter((n) => list.length % n !== 0);
+  const step = steps[(seed >>> 8) % steps.length] ?? 1;
+  return [0, 1, 2].map((n) => list[(start + n * step) % list.length]!);
+}
+
+/** Three different questions, chosen by the connection's id. */
+export function fragenFuer(id: string): string[] {
+  return auswahl(fragen, id);
 }

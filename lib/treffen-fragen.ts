@@ -70,3 +70,34 @@ export const bewertungen = [
   { wert: 2, text: "Ging so" },
   { wert: 1, text: "Passte nicht" },
 ] as const;
+
+/**
+ * General conversation openers, in the spirit of the mission cards at the
+ * E23 Christmas party: anyone can answer them, and they are about the person
+ * rather than the job title. Used when nothing personal is known about a
+ * pair, and as the tone the written questions aim for.
+ */
+export const einstiege = [
+  "Wofür bist du in diesem Jahr besonders dankbar?",
+  "Was ist dir im letzten Jahr gelungen, worauf du stolz bist?",
+  "Welchen Rat würdest du deinem 20-jährigen Ich fürs Berufsleben geben?",
+  "Wenn du drei Wünsche für dein Berufsleben frei hättest: Welche wären das?",
+  "Welche Superkraft wäre in deinem Job besonders praktisch – und warum?",
+  "Was kannst du besonders gut, das kaum jemand über dich weiß?",
+  "Wie sähe dein perfekter Arbeitstag aus, wenn Zeit und Geld keine Rolle spielten?",
+  "Welcher Mensch hat dich in diesem Jahr besonders beeindruckt oder unterstützt?",
+  "In welchen völlig anderen Beruf würdest du gern einen Tag hineinschnuppern?",
+  "Was wolltest du früher unbedingt einmal ausprobieren – und hast du es gewagt?",
+  "Wenn du ein Jahr nicht arbeiten müsstest: Was würdest du tun?",
+  "Was würde man dir auf den ersten Blick nicht zutrauen?",
+  "Was möchtest du in den nächsten fünf Jahren unbedingt erleben oder erreichen?",
+  "Welche kleine Sache macht dir im Alltag zuverlässig gute Laune?",
+  "Was war dein lustigstes oder chaotischstes Erlebnis im Berufsleben?",
+  "Was wünschst du dir für das kommende Jahr?",
+  "Stell dir vor, du bist 85 und blickst zurück: Was war wirklich wichtig?",
+  "Von welcher verrückten Geschäftsidee träumst du schon lange?",
+  "Wann warst du im letzten Jahr richtig glücklich?",
+  "Wenn wir beide heute ein Unternehmen gründen würden: Was würden wir anbieten?",
+  "Was haben wir beide wohl gemeinsam, ohne es zu wissen? Lass uns drei Dinge finden.",
+  "Was hat dich zuletzt so begeistert, dass du die Zeit vergessen hast?",
+];
