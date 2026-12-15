@@ -1,0 +1,189 @@
+.gl {
+  --ink: #0d0f0c;
+  --paper: #f4f2ec;
+  --neon: #00ffa1;
+  --muted: #9a9d96;
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(18rem, 1fr);
+  background: radial-gradient(circle at 32% 50%, #1b201a 0%, var(--ink) 62%);
+  color: var(--paper);
+  font-family: "Sora", system-ui, sans-serif;
+  overflow: hidden;
+}
+.gl-stage {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+.gl-stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.gl-names {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.gl-name {
+  position: absolute;
+  top: 0;
+  left: 0;
+  margin: -0.6em 0 0 0.7em;
+  font-size: clamp(0.7rem, 1.05vw, 1.05rem);
+  line-height: 1.2;
+  white-space: nowrap;
+  text-shadow: 0 0 6px var(--ink), 0 0 2px var(--ink);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.gl-name[data-rank="1"] {
+  color: var(--neon);
+  font-weight: 600;
+}
+.gl-name[data-rank="2"] {
+  color: var(--neon);
+  font-weight: 800;
+  font-size: clamp(1rem, 1.7vw, 1.7rem);
+}
+.gl-side {
+  display: flex;
+  flex-direction: column;
+  gap: 3vh;
+  min-height: 0;
+  padding: 5vh 4vw 5vh 1vw;
+}
+.gl-mark,
+.gl h1,
+.gl h2 {
+  margin: 0;
+  font-family: "Archivo", sans-serif;
+  font-stretch: 125%;
+  font-weight: 800;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+.gl-mark {
+  font-weight: 900;
+  font-size: 1.3rem;
+}
+.gl-mark span {
+  color: var(--neon);
+}
+.gl h1 {
+  margin-top: 1.2vh;
+  font-size: clamp(1.1rem, 1.8vw, 1.9rem);
+}
+.gl h2 {
+  font-size: clamp(1.8rem, 3.6vw, 4rem);
+}
+.gl p {
+  margin: 0;
+  line-height: 1.45;
+}
+.gl-quiet {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.gl-find input {
+  width: 100%;
+  padding: 0.8rem 1.1rem;
+  border: 1.5px solid rgba(244, 242, 236, 0.25);
+  border-radius: 999px;
+  background: rgba(13, 15, 12, 0.6);
+  color: inherit;
+  font: inherit;
+  font-size: clamp(1rem, 1.3vw, 1.3rem);
+}
+.gl-find input:focus-visible,
+.gl button:focus-visible {
+  outline: 2px solid var(--neon);
+  outline-offset: 2px;
+}
+.gl-find ul,
+.gl-met {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.gl-find li button {
+  width: 100%;
+  padding: 0.6rem 1.1rem;
+  border: 0;
+  border-radius: 0.6rem;
+  background: rgba(244, 242, 236, 0.1);
+  color: inherit;
+  font: inherit;
+  font-size: clamp(1rem, 1.3vw, 1.3rem);
+  text-align: left;
+  cursor: pointer;
+}
+.gl-find li:first-child button,
+.gl-find li button:hover {
+  background: var(--neon);
+  color: var(--ink);
+}
+.gl-focus {
+  display: grid;
+  align-content: center;
+  gap: 1.4vh;
+  flex: 1;
+  min-height: 0;
+  font-size: clamp(1rem, 1.3vw, 1.35rem);
+}
+.gl-eyebrow {
+  color: var(--neon);
+  font-size: 0.8em;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.gl-met {
+  font-size: 1.15em;
+}
+.gl-met li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gl-problem {
+  color: #ff8a6a;
+}
+.gl-back {
+  justify-self: start;
+  margin-top: 1vh;
+  padding: 0.5rem 1rem;
+  border: 1.5px solid rgba(244, 242, 236, 0.25);
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.85em;
+  cursor: pointer;
+}
+.gl footer {
+  color: var(--muted);
+  font-size: clamp(0.8rem, 1vw, 1rem);
+  letter-spacing: 0.04em;
+}
+.gl footer b {
+  color: var(--paper);
+}
+
+/* Upright screens and phones: the globe on top, the words below. */
+@media (max-aspect-ratio: 1/1) {
+  .gl {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1.1fr) minmax(0, 1fr);
+  }
+  .gl-side {
+    gap: 2vh;
+    padding: 0 16px 3vh;
+    overflow: auto;
+  }
+}

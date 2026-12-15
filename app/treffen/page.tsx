@@ -1,0 +1,31 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { authenticated } from "@/lib/auth";
+import { treffenDb } from "@/lib/treffen-db";
+import { listGaeste, listTreffen, type GastZeile, type Treffen } from "@/lib/treffen-store";
+import { Admin } from "./admin";
+
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Treffen — E23" };
+
+/**
+ * The hosts' side: events, guest lists and personal links. Answers are
+ * deliberately not shown here; hosts only see who has filled in the form.
+ */
+export default async function TreffenPage(props: PageProps<"/treffen">) {
+  if (!(await authenticated())) redirect("/?next=treffen");
+  const query = await props.searchParams;
+  const open = typeof query.e === "string" ? query.e : "";
+  let events: Treffen[] = [];
+  let guests: GastZeile[] = [];
+  let failed = false;
+  try {
+    const sql = await treffenDb();
+    events = await listTreffen(sql);
+    if (events.some((event) => event.id === open)) guests = await listGaeste(sql, open);
+  } catch (error) {
+    console.error("treffen page failed", error instanceof Error ? error.name : "unknown");
+    failed = true;
+  }
+  return <Admin events={events} open={open} guests={guests} failed={failed} />;
+}

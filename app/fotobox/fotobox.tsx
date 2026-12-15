@@ -1,7 +1,8 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Kreis } from "@/lib/feier-kreis";
-import { findGuests, introductions, loadKreisData, portrait, savePortrait, tagSettings, type Guest } from "./checkin";
+import QRCode from "qrcode";
+import { findGuests, introductions, linkUrl, loadKreisData, loadStationData, markCheckedIn, portrait, savePortrait, tagSettings, type Guest, type Station } from "./checkin";
 import { effects, isKi, type EffectId } from "./effects";
 import { defaults, labelSizes, loadSettings, logos, printArea, saveSettings, type LabelSize, type Settings } from "./config";
 import { labelAspect, loadAssets, renderLabel } from "./label";
@@ -15,6 +16,8 @@ type Phase = "live" | "countdown" | "review" | "printing" | "done";
 /** After this long without a click, a finished picture gives way to the camera. */
 const IDLE_MS = 90_000;
 const DONE_MS = 7_000;
+/** Long enough to scan the code that connects a guest's phone. */
+const CONNECT_MS = 40_000;
 
 export function Fotobox({ checkin = false }: { /** The check-in station: name first, the label becomes a name tag. */ checkin?: boolean }) {
   const [saved, setSettings] = useState<Settings>(defaults);
@@ -23,10 +26,13 @@ export function Fotobox({ checkin = false }: { /** The check-in station: name fi
   const [guest, setGuest] = useState<Guest | null>(null);
   const [query, setQuery] = useState("");
   const [inKreis, setInKreis] = useState(false);
+  // An event of its own: tags carry a code, and the screen offers the guest's link.
+  const [station, setStation] = useState<Station | null>(null);
+  const [connect, setConnect] = useState("");
   /** With a guest chosen the label is laid out as their name tag. */
   const settings = useMemo(
-    () => (guest && kreis && kreis !== "signin" ? tagSettings(saved, kreis, guest) : saved),
-    [saved, guest, kreis],
+    () => (guest && kreis && kreis !== "signin" ? tagSettings(saved, kreis, guest, station) : saved),
+    [saved, guest, kreis, station],
   );
   const [effect, setEffect] = useState<EffectId>("klassik");
   const [phase, setPhase] = useState<Phase>("live");
@@ -57,7 +63,13 @@ export function Fotobox({ checkin = false }: { /** The check-in station: name fi
     void loadAssets();
     void kiAvailable().then(setKi);
     void loadGallery().then((g) => setGallery(g.on));
-    if (checkin) void loadKreisData().then(setKreis);
+    const event = new URLSearchParams(location.search).get("event");
+    if (checkin && event)
+      void loadStationData(event).then((loaded) => {
+        setKreis(loaded.kreis);
+        setStation(loaded.station);
+      });
+    else if (checkin) void loadKreisData().then(setKreis);
     fetch("/api/fotobox/print")
       .then((r) => (r.ok ? r.json() : { direct: false }))
       .then((r: { direct?: boolean }) => setDirect(Boolean(r.direct)))
@@ -182,7 +194,11 @@ export function Fotobox({ checkin = false }: { /** The check-in station: name fi
         window.print();
       }
       setPhase("done");
-      if (guest && inKreis && frameRef.current) {
+      if (guest && station) {
+        void markCheckedIn(guest.id);
+        void QRCode.toDataURL(linkUrl(station, guest), { margin: 1, width: 360 }).then(setConnect, () => setConnect(""));
+      }
+      if (guest && inKreis && !station && frameRef.current) {
         try {
           await savePortrait(guest.id, portrait(frameRef.current, saved));
         } catch (error) {
@@ -200,7 +216,7 @@ export function Fotobox({ checkin = false }: { /** The check-in station: name fi
       setMessage(error instanceof Error ? error.message : "Drucken hat nicht geklappt.");
       setPhase("review");
     }
-  }, [label, phase, direct, gallery, share, guest, inKreis, saved]);
+  }, [label, phase, direct, gallery, share, guest, inKreis, saved, station]);
 
   const again = () => {
     setPhase("live");
@@ -210,6 +226,7 @@ export function Fotobox({ checkin = false }: { /** The check-in station: name fi
     setGuest(null);
     setQuery("");
     setInKreis(false);
+    setConnect("");
     frameRef.current = null;
     momentsRef.current = [];
     paintedRef.current.clear();
@@ -220,9 +237,9 @@ export function Fotobox({ checkin = false }: { /** The check-in station: name fi
   // Back to the camera by itself, so the next guest finds it ready.
   useEffect(() => {
     if (phase !== "done" && phase !== "review") return;
-    const t = setTimeout(again, phase === "done" ? DONE_MS : IDLE_MS);
+    const t = setTimeout(again, phase === "done" ? (connect ? CONNECT_MS : DONE_MS) : IDLE_MS);
     return () => clearTimeout(t);
-  }, [phase, label]);
+  }, [phase, label, connect]);
 
   // Space takes the picture or prints it; Escape starts over; E opens settings.
   useEffect(() => {
@@ -286,10 +303,25 @@ export function Fotobox({ checkin = false }: { /** The check-in station: name fi
           {phase === "done" && (
             <div className="fb-done">
               <strong>{checkin ? "Dein Namensschild kommt!" : "Dein Etikett kommt!"}</strong>
-              <span>Nimm es mit. Und frag uns, was wir sonst so bauen.</span>
+              <span>{station ? "Kleb es dir an. Andere scannen den Code darauf." : "Nimm es mit. Und frag uns, was wir sonst so bauen."}</span>
             </div>
           )}
         </div>
+
+        {phase === "done" && connect && (
+          <div className="fb-connect">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={connect} alt="Code, der dein Handy verbindet" />
+            <p>
+              <strong>Jetzt dein Handy verbinden</strong>
+              <span>Scanne diesen Code mit der Kamera. Danach zeigt dir dein Handy bei jedem Namensschild eine Frage.</span>
+              <small>Der Code gehört nur dir. Dein Namensschild kommt gerade aus dem Drucker.</small>
+              <button type="button" className="fb-go" onClick={again}>
+                Fertig
+              </button>
+            </p>
+          </div>
+        )}
 
         <aside className="fb-side">
           {checkin && (
@@ -306,6 +338,7 @@ export function Fotobox({ checkin = false }: { /** The check-in station: name fi
                   <p className="fb-who-note">
                     {(() => {
                       const { people, more } = introductions(kreis, guest);
+                      if (station) return "Auf dein Schild kommt ein Code. Wer ihn scannt, bekommt eine Frage für euch beide.";
                       return people.length
                         ? `Auf deinem Schild: ${people.join(", ")}${more ? ` und ${more} weitere` : ""}.`
                         : "Für dich gibt es noch keine Verbindung. Dein Schild bekommt trotzdem eine Frage.";
@@ -394,7 +427,7 @@ export function Fotobox({ checkin = false }: { /** The check-in station: name fi
                   </span>
                 </label>
               )}
-              {guest && (
+              {guest && !station && (
                 <label className="fb-share">
                   <input
                     type="checkbox"

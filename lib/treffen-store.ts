@@ -1,0 +1,178 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import { antworten, type Antwort } from "./treffen-fragen.ts";
+
+/**
+ * Events with guests who scan each other's name tags. Every function takes
+ * the database as its first argument, so the same statements run against
+ * the real database and against the one in the tests.
+ *
+ * Kept apart from the Weihnachtsfeier tables: deleting an event removes its
+ * guests, their answers and every scan with it.
+ */
+export type Sql = (strings: TemplateStringsArray, ...values: unknown[]) => PromiseLike<unknown>;
+
+/** Enough for a large reception; also the ceiling against runaway lists. */
+export const GUEST_LIMIT = 400;
+/** Nobody scans more people than this in an evening; caps what one link can cost. */
+export const SCAN_LIMIT = 300;
+
+export type Treffen = {
+  id: string;
+  name: string;
+  day: string;
+  guests: number;
+  answered: number;
+  checked_in: number;
+  scans: number;
+  rated: number;
+  good: number;
+};
+
+/** What the hosts see of a guest: never the answers themselves. */
+export type GastZeile = {
+  id: string;
+  name: string;
+  token: string;
+  tag: string;
+  answered: boolean;
+  checked_in: boolean;
+};
+
+export type Gast = {
+  id: string;
+  event: string;
+  event_name: string;
+  name: string;
+  answers: Antwort[];
+  profile: string;
+  consented: boolean;
+};
+
+export type Scan = { id: string; question: string; source: "ki" | "pool"; rating: number | null };
+
+export async function schema(sql: Sql) {
+  await sql`CREATE TABLE IF NOT EXISTS e23_treffen (id uuid PRIMARY KEY, name varchar(120) NOT NULL, day varchar(40) NOT NULL DEFAULT '', created_at timestamptz NOT NULL DEFAULT now())`;
+  // token: the guest's own secret link. tag: printed on the name tag for everyone to scan.
+  await sql`CREATE TABLE IF NOT EXISTS e23_treffen_gaeste (id uuid PRIMARY KEY, event uuid NOT NULL REFERENCES e23_treffen(id) ON DELETE CASCADE, name varchar(80) NOT NULL, token text NOT NULL UNIQUE, tag text NOT NULL UNIQUE, answers jsonb NOT NULL DEFAULT '[]', profile varchar(300) NOT NULL DEFAULT '', consent_at timestamptz, checked_in_at timestamptz, created_at timestamptz NOT NULL DEFAULT now())`;
+  await sql`CREATE INDEX IF NOT EXISTS e23_treffen_gaeste_event ON e23_treffen_gaeste(event)`;
+  await sql`CREATE TABLE IF NOT EXISTS e23_treffen_scans (id uuid PRIMARY KEY, event uuid NOT NULL REFERENCES e23_treffen(id) ON DELETE CASCADE, scanner uuid NOT NULL REFERENCES e23_treffen_gaeste(id) ON DELETE CASCADE, scanned uuid NOT NULL REFERENCES e23_treffen_gaeste(id) ON DELETE CASCADE, question text NOT NULL, source text NOT NULL CHECK(source IN ('ki','pool')), rating smallint CHECK(rating BETWEEN 1 AND 3), created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(scanner, scanned))`;
+}
+
+export async function listTreffen(sql: Sql) {
+  return (await sql`SELECT t.id, t.name, t.day,
+    (SELECT count(*)::int FROM e23_treffen_gaeste g WHERE g.event=t.id) AS guests,
+    (SELECT count(*)::int FROM e23_treffen_gaeste g WHERE g.event=t.id AND g.consent_at IS NOT NULL) AS answered,
+    (SELECT count(*)::int FROM e23_treffen_gaeste g WHERE g.event=t.id AND g.checked_in_at IS NOT NULL) AS checked_in,
+    (SELECT count(*)::int FROM e23_treffen_scans s WHERE s.event=t.id) AS scans,
+    (SELECT count(*)::int FROM e23_treffen_scans s WHERE s.event=t.id AND s.rating IS NOT NULL) AS rated,
+    (SELECT count(*)::int FROM e23_treffen_scans s WHERE s.event=t.id AND s.rating=3) AS good
+    FROM e23_treffen t ORDER BY t.created_at DESC`) as Treffen[];
+}
+
+export async function createTreffen(sql: Sql, name: string, day: string) {
+  const id = randomUUID();
+  await sql`INSERT INTO e23_treffen (id, name, day) VALUES (${id}, ${name}, ${day})`;
+  return id;
+}
+
+/** Removes the event with all guests, answers and scans. */
+export async function deleteTreffen(sql: Sql, id: string) {
+  await sql`DELETE FROM e23_treffen WHERE id=${id}`;
+}
+
+/** Adds the names that fit under the limit and says how many were added. */
+export async function addGaeste(sql: Sql, event: string, names: string[]) {
+  const [found] = (await sql`SELECT (SELECT count(*)::int FROM e23_treffen WHERE id=${event}) AS events, (SELECT count(*)::int FROM e23_treffen_gaeste WHERE event=${event}) AS guests`) as {
+    events: number;
+    guests: number;
+  }[];
+  if (!found?.events) return 0;
+  const room = names.slice(0, Math.max(0, GUEST_LIMIT - found.guests));
+  for (const name of room)
+    await sql`INSERT INTO e23_treffen_gaeste (id, event, name, token, tag) VALUES (${randomUUID()}, ${event}, ${name}, ${randomBytes(16).toString("base64url")}, ${randomBytes(6).toString("base64url")})`;
+  return room.length;
+}
+
+export async function removeGast(sql: Sql, id: string) {
+  await sql`DELETE FROM e23_treffen_gaeste WHERE id=${id}`;
+}
+
+export async function listGaeste(sql: Sql, event: string) {
+  return (await sql`SELECT id, name, token, tag, consent_at IS NOT NULL AS answered, checked_in_at IS NOT NULL AS checked_in FROM e23_treffen_gaeste WHERE event=${event} ORDER BY lower(name)`) as GastZeile[];
+}
+
+type Row = {
+  id: string;
+  event: string;
+  event_name: string;
+  name: string;
+  answers: unknown;
+  profile: string;
+  consented: boolean;
+};
+const gast = (row: Row | undefined): Gast | null => (row ? { ...row, answers: antworten(row.answers) } : null);
+
+/** The guest behind a personal link. */
+export async function gastByToken(sql: Sql, token: string) {
+  const [row] = (await sql`SELECT g.id, g.event, t.name AS event_name, g.name, g.answers, g.profile, g.consent_at IS NOT NULL AS consented FROM e23_treffen_gaeste g JOIN e23_treffen t ON t.id=g.event WHERE g.token=${token}`) as Row[];
+  return gast(row);
+}
+
+/** The guest behind the code printed on a name tag. */
+export async function gastByTag(sql: Sql, tag: string) {
+  const [row] = (await sql`SELECT g.id, g.event, t.name AS event_name, g.name, g.answers, g.profile, g.consent_at IS NOT NULL AS consented FROM e23_treffen_gaeste g JOIN e23_treffen t ON t.id=g.event WHERE g.tag=${tag}`) as Row[];
+  return gast(row);
+}
+
+/** Saving the form is the consent; the time is kept as proof. */
+export async function saveAntworten(sql: Sql, token: string, answers: Antwort[], profile: string) {
+  const rows = (await sql`UPDATE e23_treffen_gaeste SET answers=${JSON.stringify(answers)}::jsonb, profile=${profile}, consent_at=now() WHERE token=${token} RETURNING id`) as unknown[];
+  return rows.length > 0;
+}
+
+/** Withdrawal: answers, profile and consent go; questions written from them go too. */
+export async function clearAntworten(sql: Sql, token: string) {
+  const rows = (await sql`UPDATE e23_treffen_gaeste SET answers='[]'::jsonb, profile='', consent_at=NULL WHERE token=${token} RETURNING id`) as { id: string }[];
+  const id = rows[0]?.id;
+  if (!id) return false;
+  await sql`DELETE FROM e23_treffen_scans WHERE source='ki' AND (scanner=${id} OR scanned=${id})`;
+  return true;
+}
+
+export async function checkIn(sql: Sql, id: string) {
+  await sql`UPDATE e23_treffen_gaeste SET checked_in_at=COALESCE(checked_in_at, now()) WHERE id=${id}`;
+}
+
+export async function findScan(sql: Sql, scanner: string, scanned: string) {
+  const [row] = (await sql`SELECT id, question, source, rating FROM e23_treffen_scans WHERE scanner=${scanner} AND scanned=${scanned}`) as Scan[];
+  return row ?? null;
+}
+
+export async function countScans(sql: Sql, scanner: string) {
+  const [row] = (await sql`SELECT count(*)::int AS n FROM e23_treffen_scans WHERE scanner=${scanner}`) as { n: number }[];
+  return row?.n ?? 0;
+}
+
+/** Two phones asking at once: the first question stays. */
+export async function saveScan(sql: Sql, scan: { event: string; scanner: string; scanned: string; question: string; source: "ki" | "pool" }) {
+  await sql`INSERT INTO e23_treffen_scans (id, event, scanner, scanned, question, source) VALUES (${randomUUID()}, ${scan.event}, ${scan.scanner}, ${scan.scanned}, ${scan.question}, ${scan.source}) ON CONFLICT (scanner, scanned) DO NOTHING`;
+  return (await findScan(sql, scan.scanner, scan.scanned))!;
+}
+
+/** Only the guest who scanned may rate that scan. */
+export async function rateScan(sql: Sql, id: string, scanner: string, rating: number) {
+  const rows = (await sql`UPDATE e23_treffen_scans SET rating=${rating} WHERE id=${id} AND scanner=${scanner} RETURNING id`) as unknown[];
+  return rows.length > 0;
+}
+
+/** For the globe on the big screen: who is in the room and who has scanned whom. */
+export async function listBegegnungen(sql: Sql, event: string) {
+  const [guests, scans] = await Promise.all([
+    sql`SELECT id, name, checked_in_at IS NOT NULL AS present FROM e23_treffen_gaeste WHERE event=${event} ORDER BY lower(name)`,
+    sql`SELECT scanner, scanned FROM e23_treffen_scans WHERE event=${event} ORDER BY created_at`,
+  ]);
+  return {
+    guests: guests as { id: string; name: string; present: boolean }[],
+    links: (scans as { scanner: string; scanned: string }[]).map((scan) => [scan.scanner, scan.scanned] as [string, string]),
+  };
+}

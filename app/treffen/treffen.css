@@ -1,0 +1,342 @@
+@font-face {
+  font-family: "Archivo";
+  src: url("/fonts/archivo-latin-standard-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Sora";
+  src: url("/fonts/sora-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 800;
+  font-display: swap;
+}
+
+.tr {
+  --ink: #0d0f0c;
+  --paper: #f4f2ec;
+  --neon: #00ffa1;
+  --muted: #9a9d96;
+  --line: rgba(244, 242, 236, 0.16);
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: clamp(1.2rem, 4vw, 3rem) 16px 4rem;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: "Sora", system-ui, sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+body:has(.tr) {
+  background: #0d0f0c;
+}
+.tr > * {
+  max-width: 40rem;
+  margin-inline: auto;
+}
+.tr-admin > * {
+  max-width: 60rem;
+}
+.tr h1,
+.tr h2,
+.tr-mark {
+  font-family: "Archivo", sans-serif;
+  font-stretch: 125%;
+  font-weight: 800;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+.tr h1 {
+  margin: 0.6rem 0 1rem;
+  font-size: clamp(1.8rem, 7vw, 2.8rem);
+}
+.tr h2 {
+  margin: 0 0 0.8rem;
+  font-size: 1.15rem;
+}
+.tr-mark {
+  display: inline-block;
+  margin: 0 auto 1.2rem;
+  color: inherit;
+  font-size: 1.4rem;
+  font-weight: 900;
+  text-decoration: none;
+}
+.tr > .tr-mark {
+  display: block;
+}
+.tr-mark span {
+  color: var(--neon);
+}
+.tr p {
+  margin: 0 0 0.9rem;
+}
+.tr a {
+  color: var(--neon);
+}
+.tr section,
+.tr form {
+  margin-top: 2rem;
+}
+.tr-quiet {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.tr input:not([type="checkbox"]),
+.tr textarea {
+  width: 100%;
+  padding: 0.75rem 0.9rem;
+  border: 1.5px solid var(--line);
+  border-radius: 0.6rem;
+  background: rgba(244, 242, 236, 0.05);
+  color: inherit;
+  font: inherit;
+}
+.tr input:focus-visible,
+.tr textarea:focus-visible,
+.tr button:focus-visible,
+.tr a:focus-visible {
+  outline: 2px solid var(--neon);
+  outline-offset: 2px;
+}
+.tr button {
+  padding: 0.6rem 1rem;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.tr button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.tr .tr-go,
+.tr-row button,
+.tr-add button {
+  border-color: var(--neon);
+  background: var(--neon);
+  color: var(--ink);
+  font-weight: 700;
+}
+.tr .tr-danger {
+  border-color: transparent;
+  color: #ff8a6a;
+}
+.tr .tr-plain {
+  margin-top: 0.6rem;
+  padding-inline: 0;
+  border: 0;
+  color: var(--muted);
+  text-decoration: underline;
+}
+.tr-note {
+  padding: 0.7rem 1rem;
+  border: 1.5px solid var(--neon);
+  border-radius: 0.6rem;
+}
+.tr-note.is-bad {
+  border-color: #ff8a6a;
+}
+
+/* Guest form */
+.tr-promise {
+  padding: 1.2rem;
+  border: 1.5px solid var(--neon);
+  border-radius: 0.9rem;
+}
+.tr-promise ul {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding-left: 1.1rem;
+}
+.tr fieldset {
+  margin: 0 0 1.8rem;
+  padding: 0;
+  border: 0;
+}
+.tr fieldset > label:first-child {
+  display: block;
+  margin-bottom: 0.4rem;
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+.tr-check {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+  cursor: pointer;
+}
+.tr-check input {
+  flex: none;
+  width: 1.4rem;
+  height: 1.4rem;
+  accent-color: var(--neon);
+}
+.tr .tr-go {
+  width: 100%;
+  padding: 1rem;
+  font-size: 1.1rem;
+}
+.tr-status {
+  min-height: 1.5rem;
+  margin-top: 0.8rem;
+}
+.tr-guest footer {
+  margin-top: 2.5rem;
+  padding-top: 1.2rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+}
+
+/* Scan */
+.tr-scan {
+  display: flex;
+  flex-direction: column;
+}
+.tr-scan > * {
+  width: 100%;
+}
+.tr-ask {
+  margin-top: 8vh;
+  color: var(--neon);
+  font-weight: 700;
+  font-size: 1.2rem;
+}
+.tr .tr-question {
+  margin-top: 0.4rem;
+  font-size: clamp(1.7rem, 7.5vw, 2.8rem);
+  font-stretch: 100%;
+  hyphens: auto;
+}
+.tr-wait {
+  margin-top: 30vh;
+  color: var(--muted);
+  text-align: center;
+}
+.tr-rate {
+  margin-top: 4rem;
+  padding-top: 1.4rem;
+  border-top: 1px solid var(--line);
+}
+.tr-rate div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+}
+.tr-rate button {
+  flex: 1 1 8rem;
+  padding: 0.9rem 1rem;
+}
+.tr-rate button[aria-pressed="true"] {
+  border-color: var(--neon);
+  background: var(--neon);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* Hosts */
+.tr-events {
+  display: grid;
+  gap: 0.8rem;
+  margin: 0 0 1.2rem;
+  padding: 0;
+  list-style: none;
+}
+.tr-events li {
+  padding: 1rem 1.2rem;
+  border: 1.5px solid var(--line);
+  border-radius: 0.9rem;
+}
+.tr-events li.is-open {
+  border-color: var(--neon);
+}
+.tr-events a {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1rem;
+  align-items: baseline;
+  color: inherit;
+  text-decoration: none;
+}
+.tr-events a b {
+  font-size: 1.15rem;
+}
+.tr-events a span {
+  color: var(--muted);
+}
+.tr-events dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.6rem;
+  margin: 0.8rem 0 0;
+}
+.tr-events dt {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.tr-events dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.tr-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.tr-row input {
+  flex: 1 1 12rem;
+  width: auto;
+}
+.tr-add {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+.tr-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.2rem;
+  align-items: center;
+}
+.tr table {
+  width: 100%;
+  margin-top: 1rem;
+  border-collapse: collapse;
+}
+.tr th,
+.tr td {
+  padding: 0.55rem 0.6rem 0.55rem 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: middle;
+}
+.tr th {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+.tr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  justify-content: flex-end;
+}
+.tr-actions button {
+  padding: 0.35rem 0.8rem;
+  font-size: 0.85rem;
+}
+@media (max-width: 34rem) {
+  .tr th:nth-child(3),
+  .tr td:nth-child(3) {
+    display: none;
+  }
+}
+.tr-add + .tr-links {
+  margin-top: 2rem;
+}
