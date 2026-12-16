@@ -1,0 +1,126 @@
+/*
+ * The circle on a light stage, for events: warm paper, dark ink and a
+ * colour per guest. The Christmas party keeps its dark room.
+ */
+:root:has(.kreis-frame.is-hell.is-page) {
+  background: #fdf7ec;
+}
+.kreis-frame.is-hell,
+.kreis-frame.is-hell .kreis {
+  background-color: #fdf7ec;
+}
+.kreis-frame.is-hell .kreis {
+  background-image:
+    radial-gradient(60cqh 60cqh at 8% 6%, #ffd9c7 0%, transparent 70%),
+    radial-gradient(70cqh 70cqh at 96% 96%, #c9f0dd 0%, transparent 70%),
+    radial-gradient(55cqh 55cqh at 92% 4%, #d6e8ff 0%, transparent 70%),
+    radial-gradient(50cqh 50cqh at 4% 98%, #fff0b8 0%, transparent 70%);
+  color: #1f2430;
+}
+.is-hell :is(.kreis-head, .kreis-count) {
+  color: #6f6a60;
+}
+.is-hell .kreis-head strong,
+.is-hell .kreis-count b {
+  color: #1f2430;
+}
+.is-hell .kreis-track {
+  stroke: #1f243024;
+}
+.is-hell .kreis-line {
+  stroke-linecap: round;
+}
+.is-hell :is(.kreis-beam path, .kreis-glint) {
+  stroke: #ff5a4e;
+}
+.is-hell .kreis-dot {
+  fill: #b9b2a4;
+  stroke: #fdf7ec;
+  stroke-width: 2;
+}
+.is-hell .kreis-name {
+  fill: #2a2f3b;
+}
+.is-hell .kreis-guest.is-loose .kreis-name {
+  fill: #8d8779;
+}
+.is-hell .kreis-guest.is-lit .kreis-name {
+  fill: #11141b;
+}
+.is-hell .kreis-center small {
+  color: #f0503f;
+}
+.is-hell .kreis-center q {
+  color: #3b4252;
+}
+.is-hell .kreis-center .kreis-pick {
+  color: #7a7468;
+  border-top-color: #1f24301f;
+}
+.is-hell .kreis-asks li {
+  border-left-color: #ff9a1f;
+}
+.is-hell .kreis-asks q,
+.is-hell .kreis-own q {
+  color: #2a2f3b;
+}
+.is-hell .kreis-modes,
+.is-hell .kreis-find ul {
+  background: #fffffff0;
+  border-color: #1f24301f;
+  box-shadow: 0 1cqh 3cqh #5a44201a;
+}
+.is-hell .kreis-modes button,
+.is-hell .kreis-find button {
+  color: #1f2430;
+}
+.is-hell .kreis-modes button[aria-pressed="true"] {
+  background: #1f2430;
+  color: #fff;
+}
+.is-hell .kreis-find input {
+  border-color: #1f243029;
+  background: #ffffffe6;
+  color: #1f2430;
+  box-shadow: 0 0.6cqh 2cqh #5a442014;
+}
+.is-hell .kreis-find input::placeholder,
+.is-hell .kreis-find .is-none {
+  color: #8d8779;
+}
+.is-hell .kreis-find input:focus {
+  border-color: #ff9a1f;
+}
+.is-hell .kreis-find :is(li:first-child button, button:hover, button:focus-visible) {
+  background: #ff9a1f2e;
+}
+.is-hell .kreis-met {
+  border-color: #1f24303d;
+  color: #3b4252;
+  background: #ffffffb3;
+}
+.is-hell .kreis-met.is-done {
+  border-color: #22b573;
+  background: #22b573;
+  color: #fff;
+}
+@container (max-aspect-ratio: 159 / 100) {
+  .is-hell .kreis-center {
+    background: #fffffff2;
+    box-shadow: 0 1cqh 4cqh #5a442024;
+  }
+}
+.is-hell .kreis-center .kreis-chance { color: #7a7468 }
+/* Yellow letters are hard to read on paper: the name stays dark and carries its colour as a dot. */
+.is-hell .kreis-own b {
+  color: #1f2430;
+}
+.is-hell .kreis-own b::before {
+  content: "";
+  display: inline-block;
+  width: 0.62em;
+  height: 0.62em;
+  margin-right: 0.45em;
+  border-radius: 50%;
+  background: var(--c);
+}

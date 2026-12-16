@@ -50,6 +50,8 @@ export function KreisScreen({
   legend = true,
   ticking = true,
   pool = fragenFuer,
+  bright = false,
+  tint,
 }: {
   initial: Kreis;
   /** Inside the guest page's tab instead of filling the page. */
@@ -64,7 +66,13 @@ export function KreisScreen({
   ticking?: boolean;
   /** Questions for two guests who meet without a connection. */
   pool?: (id: string) => string[];
+  /** A light stage instead of the dark one. */
+  bright?: boolean;
+  /** A colour per guest, where guests do not come from a host. */
+  tint?: (id: string) => string;
 }) {
+  const colourOf = (guest?: { id: string; host: string }) => (guest ? (tint?.(guest.id) ?? hostColour(guest.host)) : undefined);
+  const line = bright ? "#cfc6b6" : LINE;
   const [data, setData] = useState(initial);
   const frame = useRef<HTMLDivElement>(null);
   const [lit, setLit] = useState<string | null>(null);
@@ -317,7 +325,7 @@ export function KreisScreen({
     <>
       <div
         ref={frame}
-        className={`kreis-frame${motion.running === "Ruhe" ? " is-still" : ""} ${embedded ? "is-embedded" : "is-page"}${idle ? " is-idle" : ""}`}
+        className={`kreis-frame${motion.running === "Ruhe" ? " is-still" : ""} ${embedded ? "is-embedded" : "is-page"}${idle ? " is-idle" : ""}${bright ? " is-hell" : ""}`}
         onClick={() => setPicked(null)}
       >
         <Stage className="kreis">
@@ -416,9 +424,9 @@ export function KreisScreen({
                       <defs>
                         <linearGradient id={gradient} gradientUnits="userSpaceOnUse"
                           x1={from.x} y1={from.y} x2={to.x} y2={to.y}>
-                          <stop stopColor={hostColour(byId.get(a)?.host ?? "") ?? LINE} />
-                          <stop offset=".5" stopColor={shining ? "#fff6de" : LINE} />
-                          <stop offset="1" stopColor={hostColour(byId.get(b)?.host ?? "") ?? LINE} />
+                          <stop stopColor={colourOf(byId.get(a)) ?? line} />
+                          <stop offset=".5" stopColor={shining ? (bright ? "#1f2430" : "#fff6de") : line} />
+                          <stop offset="1" stopColor={colourOf(byId.get(b)) ?? line} />
                         </linearGradient>
                       </defs>
                       <path
@@ -455,7 +463,7 @@ export function KreisScreen({
               const left = Math.cos(angle) < 0;
               const degrees = (angle * 180) / Math.PI + (left ? 180 : 0);
               const tie = ties.get(id) ?? 0;
-              const from = hostColour(guest.host);
+              const from = colourOf(guest);
               const radius = tie ? Math.min(6 + tie * 1.8, 12) : 5.5;
               const shining = litGuests.has(id);
               const tx = x + Math.cos(angle) * 22;
@@ -540,7 +548,7 @@ export function KreisScreen({
                       <img
                         key={guest.id}
                         src={`/api/anmeldung/foto?id=${guest.id}&v=${guest.photo}`}
-                        style={{ "--host": hostColour(guest.host) ?? GLOW } as React.CSSProperties}
+                        style={{ "--host": colourOf(guest) ?? GLOW } as React.CSSProperties}
                         alt=""
                       />
                     ),
@@ -577,7 +585,7 @@ export function KreisScreen({
                         className={link.done ? "is-done" : undefined}
                         style={
                           {
-                            "--c": hostColour(others[0]?.host ?? "") ?? "#f3f0e8",
+                            "--c": colourOf(others[0]) ?? (bright ? "#1f2430" : "#f3f0e8"),
                           } as React.CSSProperties
                         }
                       >

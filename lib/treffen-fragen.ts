@@ -132,3 +132,11 @@ export function alsKreis(welt: Welt): Kreis {
     links: welt.links,
   };
 }
+
+/** Friendly colours for guests on the big screen; every guest keeps theirs. */
+export const FARBEN = ["#ff5a4e", "#ff9a1f", "#f2b705", "#22b573", "#10b3a8", "#2f96f5", "#7d68f0", "#ee5aa0"] as const;
+export function farbe(id: string) {
+  let seed = 0;
+  for (let i = 0; i < id.length; i++) seed = (Math.imul(seed, 31) + id.charCodeAt(i)) >>> 0;
+  return FARBEN[seed % FARBEN.length]!;
+}

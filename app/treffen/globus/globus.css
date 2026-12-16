@@ -1,16 +1,21 @@
 .gl {
-  --ink: #000;
-  --paper: #f5f5f7;
-  --accent: #00ffa1;
-  --muted: rgba(245, 245, 247, 0.56);
-  --glass: rgba(30, 32, 36, 0.58);
-  --hair: rgba(255, 255, 255, 0.12);
+  --ink: #1f2430;
+  --paper: #fdf7ec;
+  --accent: #f0503f;
+  --muted: rgba(31, 36, 48, 0.62);
+  --glass: rgba(255, 255, 255, 0.78);
+  --hair: rgba(31, 36, 48, 0.1);
   --pad: clamp(20px, 3.4vw, 64px);
   position: fixed;
   inset: 0;
-  background: radial-gradient(120% 90% at 50% 55%, #0b0d11 0%, #030304 55%, var(--ink) 100%);
-  color: var(--paper);
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", Manrope, system-ui, sans-serif;
+  background:
+    radial-gradient(60vh 60vh at 6% 4%, #ffd9c7 0%, transparent 70%),
+    radial-gradient(70vh 70vh at 97% 97%, #c9f0dd 0%, transparent 70%),
+    radial-gradient(55vh 55vh at 94% 3%, #d6e8ff 0%, transparent 70%),
+    radial-gradient(50vh 50vh at 3% 98%, #fff0b8 0%, transparent 70%),
+    var(--paper);
+  color: var(--ink);
+  font-family: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", Manrope, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
 }
@@ -45,7 +50,7 @@
   letter-spacing: -0.005em;
   line-height: 1.25;
   white-space: nowrap;
-  text-shadow: 0 0 10px #000, 0 0 3px #000;
+  text-shadow: 0 0 8px #fff, 0 0 3px #fff, 0 0 2px #fff;
   opacity: 0;
   transition: opacity 0.5s ease;
   will-change: transform, opacity;
@@ -150,7 +155,7 @@
   background: var(--glass);
   -webkit-backdrop-filter: blur(40px) saturate(180%);
   backdrop-filter: blur(40px) saturate(180%);
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 24px 70px rgba(90, 68, 32, 0.16);
 }
 .gl-card h2 {
   font-size: clamp(1.6rem, 2.3vw, 2.8rem);
@@ -192,7 +197,7 @@
   text-wrap: pretty;
 }
 .gl-met small {
-  color: var(--accent);
+  color: #16a366;
   font-size: 0.78em;
   font-weight: 600;
 }
@@ -201,7 +206,7 @@
 }
 .gl-problem {
   margin-bottom: 1rem !important;
-  color: #ff9f8a;
+  color: #d23b2b;
   font-size: 0.9rem;
 }
 .gl-back {
@@ -209,7 +214,7 @@
   padding: 0.55rem 1.15rem;
   border: 0;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(31, 36, 48, 0.08);
   color: inherit;
   font: inherit;
   font-size: 0.92rem;
@@ -218,7 +223,7 @@
   transition: background 0.2s ease;
 }
 .gl-back:hover {
-  background: rgba(255, 255, 255, 0.22);
+  background: rgba(31, 36, 48, 0.14);
 }
 
 .gl-find {
@@ -237,12 +242,12 @@
   background: var(--glass);
   -webkit-backdrop-filter: blur(40px) saturate(180%);
   backdrop-filter: blur(40px) saturate(180%);
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 16px 50px rgba(90, 68, 32, 0.14);
   transition: border-color 0.25s ease, background 0.25s ease;
 }
 .gl-find label:focus-within {
-  border-color: rgba(255, 255, 255, 0.34);
-  background: rgba(44, 46, 52, 0.7);
+  border-color: rgba(255, 154, 31, 0.8);
+  background: rgba(255, 255, 255, 0.95);
 }
 .gl-find svg {
   flex: none;
@@ -278,10 +283,10 @@
   border: 1px solid var(--hair);
   border-radius: 1.4rem;
   /* Denser than the other glass: names on the globe must not read through the list. */
-  background: rgba(24, 26, 30, 0.9);
+  background: rgba(255, 255, 255, 0.96);
   -webkit-backdrop-filter: blur(40px) saturate(180%);
   backdrop-filter: blur(40px) saturate(180%);
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 16px 50px rgba(90, 68, 32, 0.16);
   list-style: none;
   animation: gl-rise 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
@@ -303,7 +308,7 @@
 }
 .gl-find li:first-child button,
 .gl-find li button:hover {
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 154, 31, 0.18);
 }
 .gl button:focus-visible {
   outline: 2px solid var(--accent);
@@ -401,8 +406,8 @@
   display: flex;
   padding: 3px;
   border-radius: 999px;
-  background: rgba(120, 124, 132, 0.22);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.8);
+  border: 1px solid rgba(31, 36, 48, 0.12);
   backdrop-filter: blur(24px) saturate(1.4);
   -webkit-backdrop-filter: blur(24px) saturate(1.4);
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Manrope, system-ui, sans-serif;
@@ -413,16 +418,16 @@
   padding: 0.45em 1.15em;
   border-radius: 999px;
   background: none;
-  color: rgba(255, 255, 255, 0.66);
+  color: rgba(31, 36, 48, 0.66);
   font: 500 clamp(0.8rem, 0.85vw, 1rem) / 1.2 inherit;
   cursor: pointer;
 }
 .gl-switch button[aria-pressed="true"] {
-  background: rgba(255, 255, 255, 0.92);
-  color: #0b0c0e;
+  background: #1f2430;
+  color: #fff;
 }
 .gl-switch button:focus-visible {
-  outline: 2px solid #00ffa1;
+  outline: 2px solid #ff9a1f;
   outline-offset: 2px;
 }
 /* Upright screens: each picture has a different free corner. */
@@ -452,3 +457,12 @@
     max-width: 36cqw;
   }
 }
+
+/* A little colour in the words and numbers. */
+.gl-hero h2 em {
+  color: var(--accent);
+}
+.gl-stats div:nth-child(1) dd { color: #2f96f5 }
+.gl-stats div:nth-child(2) dd { color: #ff9a1f }
+.gl-stats div:nth-child(3) dd { color: #7d68f0 }
+.gl-stats div:nth-child(4) dd { color: #22b573 }

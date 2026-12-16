@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import type { Welt } from "@/lib/treffen-fragen";
+import { farbe, type Welt } from "@/lib/treffen-fragen";
 import "./globus.css";
 
 const REFRESH = 15_000;
@@ -9,8 +9,10 @@ const REFRESH = 15_000;
 const HOLD = 45_000;
 /** Names shown at once; more than this and nobody can read any of them. */
 const LABELS = 26;
-const ACCENT = 0x00ffa1;
-const WHITE = 0xffffff;
+/** Suggested meetings, meetings that happened, and the chosen guest's own. */
+const PLAIN = 0x8a8fa0;
+const MET = 0x22b573;
+const OWN = 0xff5a4e;
 const FOV = 30;
 /** How far the camera stands back on a wide screen. */
 const FAR = 4.7;
@@ -51,7 +53,7 @@ type Scene = {
   dispose(): void;
 };
 
-/** A dark, softly lit ball: the light stays with the room while the globe turns under it. */
+/** A light, softly lit ball with a hint of colour at its edge: the light stays with the room while the globe turns under it. */
 const BODY = {
   vertexShader: `varying vec3 vNormal; varying vec3 vView;
     void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vNormal = normalize(normalMatrix * normal); vView = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
@@ -60,8 +62,10 @@ const BODY = {
       vec3 n = normalize(vNormal);
       float light = clamp(dot(n, normalize(vec3(-0.55, 0.65, 0.6))) * 0.5 + 0.5, 0.0, 1.0);
       float rim = pow(1.0 - clamp(dot(n, normalize(vView)), 0.0, 1.0), 3.2);
-      vec3 color = mix(vec3(0.020, 0.022, 0.027), vec3(0.085, 0.092, 0.108), light * light);
-      gl_FragColor = vec4(color + vec3(0.36, 0.50, 0.58) * rim * 0.55, 1.0);
+      vec3 color = mix(vec3(0.93, 0.90, 0.875), vec3(1.0, 1.0, 1.0), light * light);
+      // Warm on the lit side, cool in the shade, like a ball in daylight.
+      vec3 edge = mix(vec3(0.62, 0.80, 1.0), vec3(1.0, 0.72, 0.60), light);
+      gl_FragColor = vec4(mix(color, edge, rim * 0.85), 1.0);
     }`,
 };
 
@@ -70,10 +74,10 @@ const HALO = {
   vertexShader: `varying vec3 vNormal;
     void main() { vNormal = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: `varying vec3 vNormal; uniform float edge;
-    void main() { float d = clamp(-normalize(vNormal).z / edge, 0.0, 1.0); gl_FragColor = vec4(vec3(0.42, 0.62, 0.74), pow(d, 3.4) * 0.5); }`,
+    void main() { float d = clamp(-normalize(vNormal).z / edge, 0.0, 1.0); gl_FragColor = vec4(vec3(1.0, 0.78, 0.62), pow(d, 3.0) * 0.42); }`,
 };
 
-/** Guests as small lights with a soft glow instead of hard dots. */
+/** Guests as coloured dots with a soft edge. */
 const LIGHTS = {
   vertexShader: `attribute float size; attribute vec4 tint; attribute float beat; uniform float scale; uniform float time; varying vec4 vTint;
     void main() {
@@ -85,9 +89,9 @@ const LIGHTS = {
   fragmentShader: `varying vec4 vTint;
     void main() {
       float d = length(gl_PointCoord - 0.5) * 2.0;
-      float core = smoothstep(0.34, 0.24, d);
-      float glow = exp(-d * d * 5.0) * 0.42 * smoothstep(1.0, 0.7, d);
-      gl_FragColor = vec4(vTint.rgb, (core + glow) * vTint.a);
+      float core = smoothstep(0.46, 0.36, d);
+      float glow = exp(-d * d * 4.0) * 0.3 * smoothstep(1.0, 0.7, d);
+      gl_FragColor = vec4(vTint.rgb, min(1.0, core + glow) * vTint.a);
     }`,
 };
 
@@ -98,7 +102,7 @@ const ARCS = {
   fragmentShader: `uniform vec3 tint; uniform float strength; uniform float time; uniform float speed; varying float vAlong; varying float vSeed; varying float vFacing;
     void main() {
       // Arcs soften towards the edge of the ball, so its outline stays clean.
-      float front = smoothstep(0.16, 0.6, vFacing);
+      float front = smoothstep(0.28, 0.72, vFacing);
       float body = 0.25 + 0.75 * sin(3.14159 * vAlong);
       float at = fract(time * speed * (0.7 + 0.6 * vSeed) + vSeed * 7.0);
       float spark = exp(-pow((vAlong - at) * 9.0, 2.0));
@@ -121,7 +125,7 @@ function createScene(canvas: HTMLCanvasElement, layer: HTMLElement, still: boole
   const haloSize = 1.16;
   const halo = new THREE.Mesh(
     new THREE.SphereGeometry(haloSize, 64, 48),
-    new THREE.ShaderMaterial({ ...HALO, uniforms: { edge: { value: Math.sqrt(1 - 1 / (haloSize * haloSize)) } }, side: THREE.BackSide, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }),
+    new THREE.ShaderMaterial({ ...HALO, uniforms: { edge: { value: Math.sqrt(1 - 1 / (haloSize * haloSize)) } }, side: THREE.BackSide, transparent: true, blending: THREE.NormalBlending, depthWrite: false }),
   );
   scene.add(halo);
 
@@ -141,22 +145,22 @@ function createScene(canvas: HTMLCanvasElement, layer: HTMLElement, still: boole
   }
   const gridGeometry = new THREE.BufferGeometry();
   gridGeometry.setAttribute("position", new THREE.Float32BufferAttribute(lines, 3));
-  const grid = new THREE.LineSegments(gridGeometry, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.045 }));
+  const grid = new THREE.LineSegments(gridGeometry, new THREE.LineBasicMaterial({ color: 0x5a4a3a, transparent: true, opacity: 0.07 }));
   globe.add(body, grid);
 
-  const lightMaterial = new THREE.ShaderMaterial({ ...LIGHTS, uniforms: { scale: { value: 1 }, time: clock }, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+  const lightMaterial = new THREE.ShaderMaterial({ ...LIGHTS, uniforms: { scale: { value: 1 }, time: clock }, transparent: true, blending: THREE.NormalBlending, depthWrite: false });
   const arcLook = (tint: number, strength: number, speed: number) =>
     new THREE.ShaderMaterial({
       ...ARCS,
-      uniforms: { tint: { value: new THREE.Color(tint) }, strength: { value: strength }, speed: { value: still ? 0 : speed }, time: clock },
+      uniforms: { tint: { value: new THREE.Color(tint).convertLinearToSRGB() }, strength: { value: strength }, speed: { value: still ? 0 : speed }, time: clock },
       transparent: true,
-      blending: THREE.AdditiveBlending,
+      blending: THREE.NormalBlending,
       depthWrite: false,
     });
-  const arcMaterial = arcLook(WHITE, 0.13, 0.16);
+  const arcMaterial = arcLook(PLAIN, 0.16, 0.16);
   // Meetings that have happened carry the colour.
-  const metMaterial = arcLook(ACCENT, 0.3, 0.16);
-  const brightMaterial = arcLook(ACCENT, 0.75, 0.32);
+  const metMaterial = arcLook(MET, 0.55, 0.16);
+  const brightMaterial = arcLook(OWN, 0.95, 0.32);
   let dots: THREE.Points | null = null;
   let arcs: THREE.LineSegments | null = null;
   let metArcs: THREE.LineSegments | null = null;
@@ -212,10 +216,11 @@ function createScene(canvas: HTMLCanvasElement, layer: HTMLElement, still: boole
     welt.guests.forEach((guest, i) => {
       const lit = chosen === i || partners.has(i);
       // With someone chosen, everyone else steps back.
-      const calm = chosen !== null && !lit ? 0.45 : 1;
-      size.setX(i, chosen === i ? 0.085 : lit ? 0.06 : guest.present ? 0.042 : 0.028);
-      color.setHex(lit ? ACCENT : WHITE);
-      tint.setXYZW(i, color.r, color.g, color.b, (lit ? 1 : guest.present ? 0.95 : 0.4) * calm);
+      const calm = chosen !== null && !lit ? 0.3 : 1;
+      size.setX(i, chosen === i ? 0.1 : lit ? 0.075 : guest.present ? 0.05 : 0.034);
+      // Everyone keeps their own colour; who is not there yet is paler.
+      color.set(farbe(guest.id)).convertLinearToSRGB();
+      tint.setXYZW(i, color.r, color.g, color.b, (lit ? 1 : guest.present ? 1 : 0.4) * calm);
       beat.setX(i, chosen === i && !still ? 1 : 0);
     });
     size.needsUpdate = tint.needsUpdate = beat.needsUpdate = true;
@@ -228,8 +233,8 @@ function createScene(canvas: HTMLCanvasElement, layer: HTMLElement, still: boole
       bright = new THREE.LineSegments(segments([...partners].map((other) => [chosen!, other])), brightMaterial);
       globe.add(bright);
     }
-    arcMaterial.uniforms.strength!.value = (chosen === null ? 0.13 : 0.04) * thin;
-    metMaterial.uniforms.strength!.value = (chosen === null ? 0.3 : 0.07) * thin;
+    arcMaterial.uniforms.strength!.value = (chosen === null ? 0.16 : 0.05) * thin;
+    metMaterial.uniforms.strength!.value = (chosen === null ? 0.55 : 0.12) * thin;
   };
 
   const setWorld = (next: Welt) => {

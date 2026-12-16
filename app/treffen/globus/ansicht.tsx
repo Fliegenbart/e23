@@ -1,11 +1,12 @@
 "use client";
 import { useMemo, useState } from "react";
 import { auswahl } from "@/lib/feier-fragen";
-import { alsKreis, einstiege, KREIS_BIS, type Welt } from "@/lib/treffen-fragen";
+import { alsKreis, einstiege, farbe, KREIS_BIS, type Welt } from "@/lib/treffen-fragen";
 import { KreisScreen } from "@/app/weihnachtsfeier/kreis/kreis";
 import { demo } from "./demo";
 import { Globus } from "./globus";
 import "./globus.css";
+import "./hell.css";
 
 type Form = "kreis" | "globus";
 
@@ -37,6 +38,8 @@ export function Ansicht({ event, welt, wanted }: { event: string; welt: Welt | n
           legend={false}
           ticking={false}
           pool={(id) => auswahl(einstiege, id)}
+          bright
+          tint={farbe}
         />
       ) : (
         <Globus key={`globus-${shown.guests.length}`} event={event} initial={shown} />
