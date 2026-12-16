@@ -607,3 +607,13 @@
     display: none;
   }
 }
+
+/* Wide screens: the globe sits right of the words instead of behind them. */
+@media (min-aspect-ratio: 1/1) {
+  .gl-stage {
+    left: 18vw;
+  }
+  .gl-find {
+    left: calc(50% + 9vw);
+  }
+}
