@@ -17,9 +17,11 @@ const REFRESH = 15_000;
 const HOLD = 45_000;
 /** Names shown at once; more than this and nobody can read any of them. */
 const LABELS = 26;
-const NEON = 0x00ffa1;
-const PAPER = 0xf4f2ec;
-const DIM = 0x5d615a;
+const ACCENT = 0x00ffa1;
+const WHITE = 0xffffff;
+const FOV = 30;
+/** How far the camera stands back on a wide screen. */
+const FAR = 4.7;
 
 const plain = (text: string) =>
   text
@@ -39,7 +41,7 @@ function place(index: number, count: number) {
 /** An arc from a to b that lifts a little off the surface, more the further apart they are. */
 function arc(a: THREE.Vector3, b: THREE.Vector3, steps = 28) {
   const angle = a.angleTo(b);
-  const lift = 0.015 + 0.13 * (angle / Math.PI);
+  const lift = 0.012 + 0.07 * (angle / Math.PI);
   const points: THREE.Vector3[] = [];
   const axis = new THREE.Vector3().crossVectors(a, b);
   if (axis.lengthSq() < 1e-8) axis.set(0, 1, 0).cross(a);
@@ -57,28 +59,111 @@ type Scene = {
   dispose(): void;
 };
 
+/** A dark, softly lit ball: the light stays with the room while the globe turns under it. */
+const BODY = {
+  vertexShader: `varying vec3 vNormal; varying vec3 vView;
+    void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vNormal = normalize(normalMatrix * normal); vView = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+  fragmentShader: `varying vec3 vNormal; varying vec3 vView;
+    void main() {
+      vec3 n = normalize(vNormal);
+      float light = clamp(dot(n, normalize(vec3(-0.55, 0.65, 0.6))) * 0.5 + 0.5, 0.0, 1.0);
+      float rim = pow(1.0 - clamp(dot(n, normalize(vView)), 0.0, 1.0), 3.2);
+      vec3 color = mix(vec3(0.020, 0.022, 0.027), vec3(0.085, 0.092, 0.108), light * light);
+      gl_FragColor = vec4(color + vec3(0.36, 0.50, 0.58) * rim * 0.55, 1.0);
+    }`,
+};
+
+/** The glow around the ball: strongest at its edge, gone a little further out. */
+const HALO = {
+  vertexShader: `varying vec3 vNormal;
+    void main() { vNormal = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `varying vec3 vNormal; uniform float edge;
+    void main() { float d = clamp(-normalize(vNormal).z / edge, 0.0, 1.0); gl_FragColor = vec4(vec3(0.42, 0.62, 0.74), pow(d, 3.4) * 0.5); }`,
+};
+
+/** Guests as small lights with a soft glow instead of hard dots. */
+const LIGHTS = {
+  vertexShader: `attribute float size; attribute vec4 tint; attribute float beat; uniform float scale; uniform float time; varying vec4 vTint;
+    void main() {
+      vTint = tint;
+      vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      gl_PointSize = size * (1.0 + beat * 0.16 * sin(time * 2.2)) * scale / -mv.z;
+      gl_Position = projectionMatrix * mv;
+    }`,
+  fragmentShader: `varying vec4 vTint;
+    void main() {
+      float d = length(gl_PointCoord - 0.5) * 2.0;
+      float core = smoothstep(0.34, 0.24, d);
+      float glow = exp(-d * d * 5.0) * 0.42 * smoothstep(1.0, 0.7, d);
+      gl_FragColor = vec4(vTint.rgb, (core + glow) * vTint.a);
+    }`,
+};
+
+/** Arcs fade towards their ends, and a small light travels along each one. */
+const ARCS = {
+  vertexShader: `attribute float along; attribute float seed; varying float vAlong; varying float vSeed; varying float vFacing;
+    void main() { vAlong = along; vSeed = seed; vFacing = normalize(normalMatrix * normalize(position)).z; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `uniform vec3 tint; uniform float strength; uniform float time; uniform float speed; varying float vAlong; varying float vSeed; varying float vFacing;
+    void main() {
+      // Arcs soften towards the edge of the ball, so its outline stays clean.
+      float front = smoothstep(0.16, 0.6, vFacing);
+      float body = 0.25 + 0.75 * sin(3.14159 * vAlong);
+      float at = fract(time * speed * (0.7 + 0.6 * vSeed) + vSeed * 7.0);
+      float spark = exp(-pow((vAlong - at) * 9.0, 2.0));
+      gl_FragColor = vec4(tint, (strength * body + spark * min(1.0, strength * 4.0)) * front);
+    }`,
+};
+
 function createScene(canvas: HTMLCanvasElement, layer: HTMLElement, still: boolean): Scene {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  const ratio = Math.min(window.devicePixelRatio, 2);
+  renderer.setPixelRatio(ratio);
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 20);
-  camera.position.set(0, 0, 4.3);
+  const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 20);
+  camera.position.set(0, 0, FAR);
   const globe = new THREE.Group();
   scene.add(globe);
 
-  // The body hides the far side; the grid gives the turning something to read.
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.985, 64, 48), new THREE.MeshBasicMaterial({ color: 0x121511 }));
-  const grid = new THREE.LineSegments(
-    new THREE.WireframeGeometry(new THREE.SphereGeometry(0.99, 24, 16)),
-    new THREE.LineBasicMaterial({ color: PAPER, transparent: true, opacity: 0.05 }),
+  const clock = { value: 0 };
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.985, 96, 64), new THREE.ShaderMaterial(BODY));
+  const haloSize = 1.16;
+  const halo = new THREE.Mesh(
+    new THREE.SphereGeometry(haloSize, 64, 48),
+    new THREE.ShaderMaterial({ ...HALO, uniforms: { edge: { value: Math.sqrt(1 - 1 / (haloSize * haloSize)) } }, side: THREE.BackSide, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }),
   );
+  scene.add(halo);
+
+  // Fine lines of latitude and longitude, barely there: they make the turning readable when few guests are on the globe.
+  const lines: number[] = [];
+  const ring = (at: (t: number) => THREE.Vector3) => {
+    for (let i = 0; i < 96; i++) lines.push(...at((i / 96) * Math.PI * 2).toArray(), ...at(((i + 1) / 96) * Math.PI * 2).toArray());
+  };
+  for (let m = 0; m < 12; m++) {
+    const turn = (m / 12) * Math.PI;
+    ring((t) => new THREE.Vector3(Math.cos(t) * Math.cos(turn), Math.sin(t), Math.cos(t) * Math.sin(turn)).multiplyScalar(0.99));
+  }
+  for (let p = 1; p < 8; p++) {
+    const y = Math.cos((p / 8) * Math.PI);
+    const r = Math.sqrt(1 - y * y);
+    ring((t) => new THREE.Vector3(Math.cos(t) * r, y, Math.sin(t) * r).multiplyScalar(0.99));
+  }
+  const gridGeometry = new THREE.BufferGeometry();
+  gridGeometry.setAttribute("position", new THREE.Float32BufferAttribute(lines, 3));
+  const grid = new THREE.LineSegments(gridGeometry, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.045 }));
   globe.add(body, grid);
 
-  const dotGeometry = new THREE.SphereGeometry(1, 12, 10);
-  const dotMaterial = new THREE.MeshBasicMaterial();
-  const arcMaterial = new THREE.LineBasicMaterial({ color: PAPER, transparent: true, opacity: 0.16 });
-  const brightMaterial = new THREE.LineBasicMaterial({ color: NEON, transparent: true, opacity: 0.95 });
-  let dots: THREE.InstancedMesh | null = null;
+  const lightMaterial = new THREE.ShaderMaterial({ ...LIGHTS, uniforms: { scale: { value: 1 }, time: clock }, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+  const arcLook = (tint: number, strength: number, speed: number) =>
+    new THREE.ShaderMaterial({
+      ...ARCS,
+      uniforms: { tint: { value: new THREE.Color(tint) }, strength: { value: strength }, speed: { value: still ? 0 : speed }, time: clock },
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+  const arcMaterial = arcLook(WHITE, 0.13, 0.16);
+  const brightMaterial = arcLook(ACCENT, 0.75, 0.32);
+  let dots: THREE.Points | null = null;
   let arcs: THREE.LineSegments | null = null;
   let bright: THREE.LineSegments | null = null;
   let welt: Welt = { name: "", guests: [], links: [] };
@@ -96,12 +181,22 @@ function createScene(canvas: HTMLCanvasElement, layer: HTMLElement, still: boole
 
   const segments = (pairs: [number, number][]) => {
     const flat: number[] = [];
+    const along: number[] = [];
+    const seed: number[] = [];
     for (const [a, b] of pairs) {
       const points = arc(places[a]!, places[b]!);
-      for (let i = 0; i < points.length - 1; i++) flat.push(...points[i]!.toArray(), ...points[i + 1]!.toArray());
+      // The same pair always gets the same rhythm.
+      const own = ((a * 7919 + b * 104729) % 1000) / 1000;
+      for (let i = 0; i < points.length - 1; i++) {
+        flat.push(...points[i]!.toArray(), ...points[i + 1]!.toArray());
+        along.push(i / (points.length - 1), (i + 1) / (points.length - 1));
+        seed.push(own, own);
+      }
     }
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(flat, 3));
+    geometry.setAttribute("along", new THREE.Float32BufferAttribute(along, 1));
+    geometry.setAttribute("seed", new THREE.Float32BufferAttribute(seed, 1));
     return geometry;
   };
   const pairs = () =>
@@ -111,19 +206,24 @@ function createScene(canvas: HTMLCanvasElement, layer: HTMLElement, still: boole
       return x === undefined || y === undefined || x === y ? [] : [[x, y] as [number, number]];
     });
 
+  // On a small screen the same hairlines would cover the globe, so they are drawn fainter there.
+  let thin = 1;
   const paint = () => {
     if (!dots) return;
-    const matrix = new THREE.Matrix4();
+    const size = dots.geometry.getAttribute("size") as THREE.BufferAttribute;
+    const tint = dots.geometry.getAttribute("tint") as THREE.BufferAttribute;
+    const beat = dots.geometry.getAttribute("beat") as THREE.BufferAttribute;
     const color = new THREE.Color();
     welt.guests.forEach((guest, i) => {
       const lit = chosen === i || partners.has(i);
-      const size = chosen === i ? 0.03 : lit ? 0.022 : guest.present ? 0.013 : 0.009;
-      matrix.makeScale(size, size, size).setPosition(places[i]!);
-      dots!.setMatrixAt(i, matrix);
-      dots!.setColorAt(i, color.setHex(lit ? NEON : guest.present ? PAPER : DIM));
+      // With someone chosen, everyone else steps back.
+      const calm = chosen !== null && !lit ? 0.45 : 1;
+      size.setX(i, chosen === i ? 0.085 : lit ? 0.06 : guest.present ? 0.042 : 0.028);
+      color.setHex(lit ? ACCENT : WHITE);
+      tint.setXYZW(i, color.r, color.g, color.b, (lit ? 1 : guest.present ? 0.95 : 0.4) * calm);
+      beat.setX(i, chosen === i && !still ? 1 : 0);
     });
-    dots.instanceMatrix.needsUpdate = true;
-    if (dots.instanceColor) dots.instanceColor.needsUpdate = true;
+    size.needsUpdate = tint.needsUpdate = beat.needsUpdate = true;
     if (bright) {
       globe.remove(bright);
       bright.geometry.dispose();
@@ -133,7 +233,7 @@ function createScene(canvas: HTMLCanvasElement, layer: HTMLElement, still: boole
       bright = new THREE.LineSegments(segments([...partners].map((other) => [chosen!, other])), brightMaterial);
       globe.add(bright);
     }
-    arcMaterial.opacity = chosen === null ? 0.16 : 0.06;
+    arcMaterial.uniforms.strength!.value = (chosen === null ? 0.13 : 0.04) * thin;
   };
 
   const setWorld = (next: Welt) => {
@@ -145,10 +245,15 @@ function createScene(canvas: HTMLCanvasElement, layer: HTMLElement, still: boole
       places = next.guests.map((_, i) => place(i, next.guests.length));
       if (dots) {
         globe.remove(dots);
-        dots.dispose();
+        dots.geometry.dispose();
       }
-      dots = new THREE.InstancedMesh(dotGeometry, dotMaterial, Math.max(1, next.guests.length));
-      dots.count = next.guests.length;
+      const geometry = new THREE.BufferGeometry();
+      const count = next.guests.length;
+      geometry.setAttribute("position", new THREE.Float32BufferAttribute(places.flatMap((spot) => spot.toArray()), 3));
+      geometry.setAttribute("size", new THREE.Float32BufferAttribute(new Float32Array(count), 1));
+      geometry.setAttribute("tint", new THREE.Float32BufferAttribute(new Float32Array(count * 4), 4));
+      geometry.setAttribute("beat", new THREE.Float32BufferAttribute(new Float32Array(count), 1));
+      dots = new THREE.Points(geometry, lightMaterial);
       globe.add(dots);
     }
     if (arcs) {
@@ -170,35 +275,84 @@ function createScene(canvas: HTMLCanvasElement, layer: HTMLElement, still: boole
         if (b === chosen) partners.add(a);
       }
       // Turn the globe so the chosen guest faces the room, slightly above the middle.
-      const front = new THREE.Vector3(0, 0.18, 1).normalize();
+      const front = new THREE.Vector3(0, 0.16, 1).normalize();
       target = new THREE.Quaternion().setFromUnitVectors(places[chosen]!, front);
     } else target = null;
     paint();
   };
 
+  let reach = FAR;
   const resize = () => {
     const { clientWidth: w, clientHeight: h } = canvas.parentElement!;
     renderer.setSize(w, h, false);
     camera.aspect = w / Math.max(1, h);
     // Keep the whole globe in view on narrow screens too.
-    camera.position.z = camera.aspect < 1 ? 4.3 / camera.aspect : 4.3;
+    reach = camera.aspect < 1 ? FAR / camera.aspect : FAR;
     camera.updateProjectionMatrix();
+    lightMaterial.uniforms.scale!.value = (h * ratio) / (2 * Math.tan((FOV * Math.PI) / 360));
+    thin = Math.min(1, Math.max(0.4, Math.min(w, h) / 900));
+    paint();
   };
   const observer = new ResizeObserver(resize);
   observer.observe(canvas.parentElement!);
   resize();
+  camera.position.z = reach * 1.12;
+
+  // The globe can be turned by hand and keeps a little of the push.
+  const push = { x: 0, y: 0 };
+  let held: { id: number; x: number; y: number } | null = null;
+  let touched = -Infinity;
+  const turn = new THREE.Quaternion();
+  const across = new THREE.Vector3(1, 0, 0);
+  const up = new THREE.Vector3(0, 1, 0);
+  const rotate = (dx: number, dy: number) => {
+    globe.quaternion.premultiply(turn.setFromAxisAngle(up, dx)).premultiply(turn.setFromAxisAngle(across, dy)).normalize();
+  };
+  const down = (e: PointerEvent) => {
+    held = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    canvas.setPointerCapture(e.pointerId);
+    target = null;
+    push.x = push.y = 0;
+  };
+  const move = (e: PointerEvent) => {
+    if (!held || held.id !== e.pointerId) return;
+    const k = 2.6 / Math.max(1, canvas.clientHeight);
+    push.x = (e.clientX - held.x) * k;
+    push.y = (e.clientY - held.y) * k;
+    rotate(push.x, push.y);
+    held.x = e.clientX;
+    held.y = e.clientY;
+    touched = performance.now();
+  };
+  const release = (e: PointerEvent) => {
+    if (held?.id === e.pointerId) held = null;
+  };
+  canvas.addEventListener("pointerdown", down);
+  canvas.addEventListener("pointermove", move);
+  canvas.addEventListener("pointerup", release);
+  canvas.addEventListener("pointercancel", release);
 
   const world = new THREE.Vector3();
-  const spin = new THREE.Quaternion();
-  const up = new THREE.Vector3(0, 1, 0);
   let last = performance.now();
   let frame = 0;
   const tick = (now: number) => {
     frame = requestAnimationFrame(tick);
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
-    if (target) globe.quaternion.slerp(target, 1 - Math.exp(-dt * 3));
-    else if (!still) globe.quaternion.premultiply(spin.setFromAxisAngle(up, dt * 0.07));
+    clock.value += dt;
+    if (target) globe.quaternion.slerp(target, 1 - Math.exp(-dt * 2.6));
+    else if (!held) {
+      if (Math.abs(push.x) + Math.abs(push.y) > 1e-4) {
+        rotate(push.x, push.y);
+        const drag = Math.exp(-dt * 3.2);
+        push.x *= drag;
+        push.y *= drag;
+      }
+      // After a push the slow turning comes back gently.
+      if (!still) rotate(dt * 0.06 * Math.min(1, Math.max(0, (now - touched - 1200) / 2500)), 0);
+    }
+    // A chosen guest brings the globe a little closer.
+    camera.position.z += ((chosen === null ? reach : reach * 0.94) - camera.position.z) * (1 - Math.exp(-dt * 2.2));
     globe.updateMatrixWorld();
     renderer.render(scene, camera);
 
@@ -208,10 +362,10 @@ function createScene(canvas: HTMLCanvasElement, layer: HTMLElement, still: boole
     for (let i = 0; i < places.length; i++) {
       world.copy(places[i]!).applyQuaternion(globe.quaternion);
       const z = world.z;
-      if (z < 0.25) continue;
+      if (z < 0.3) continue;
       const rank = chosen === i ? 2 : partners.has(i) ? 1 : 0;
-      if (chosen !== null && rank === 0 && z < 0.8) continue;
-      world.multiplyScalar(1.04).project(camera);
+      if (chosen !== null && rank === 0 && z < 0.82) continue;
+      world.multiplyScalar(1.03).project(camera);
       seen.push({ i, z, x: (world.x * 0.5 + 0.5) * w, y: (-world.y * 0.5 + 0.5) * h, rank });
     }
     seen.sort((a, b) => b.rank - a.rank || b.z - a.z);
@@ -221,13 +375,13 @@ function createScene(canvas: HTMLCanvasElement, layer: HTMLElement, still: boole
       if (used >= LABELS) break;
       // Two names on top of each other help nobody; the nearer one wins.
       // The chosen name is set larger and needs more room around it.
-      if (entry.rank === 0 && taken.some((other) => Math.abs(other.y - entry.y) < (other.rank === 2 ? 34 : 19) && entry.x - other.x < (other.rank === 2 ? 380 : 150) && other.x - entry.x < 150)) continue;
+      if (entry.rank === 0 && taken.some((other) => Math.abs(other.y - entry.y) < (other.rank === 2 ? 40 : 22) && entry.x - other.x < (other.rank === 2 ? 400 : 160) && other.x - entry.x < 160)) continue;
       taken.push(entry);
       const el = labels[used++]!;
       const guest = welt.guests[entry.i]!;
       if (el.textContent !== guest.name) el.textContent = guest.name;
       el.dataset.rank = String(entry.rank);
-      el.style.opacity = String(entry.rank ? 1 : Math.min(1, (entry.z - 0.25) * 1.6));
+      el.style.opacity = String(entry.rank ? 1 : Math.min(0.78, (entry.z - 0.3) * 1.5));
       el.style.transform = `translate(${entry.x.toFixed(1)}px, ${entry.y.toFixed(1)}px)`;
     }
     for (let i = used; i < LABELS; i++) labels[i]!.style.opacity = "0";
@@ -240,12 +394,18 @@ function createScene(canvas: HTMLCanvasElement, layer: HTMLElement, still: boole
     dispose() {
       cancelAnimationFrame(frame);
       observer.disconnect();
+      canvas.removeEventListener("pointerdown", down);
+      canvas.removeEventListener("pointermove", move);
+      canvas.removeEventListener("pointerup", release);
+      canvas.removeEventListener("pointercancel", release);
       labels.forEach((el) => el.remove());
       scene.traverse((object) => {
         const mesh = object as THREE.Mesh;
         mesh.geometry?.dispose?.();
+        const material = mesh.material as THREE.Material | undefined;
+        material?.dispose?.();
       });
-      [dotMaterial, arcMaterial, brightMaterial].forEach((material) => material.dispose());
+      [lightMaterial, arcMaterial, brightMaterial].forEach((material) => material.dispose());
       renderer.dispose();
     },
   };
@@ -345,27 +505,72 @@ export function Globus({ event }: { event: string }) {
   const present = welt.guests.filter((guest) => guest.present).length;
 
   return (
-    <main className="gl">
+    <main className="gl" data-chosen={person ? "" : undefined}>
       <div className="gl-stage">
         <canvas ref={canvas} aria-label={`Globus mit ${welt.guests.length} Gästen`} />
         <div ref={layer} className="gl-names" aria-hidden="true" />
       </div>
 
-      <aside className="gl-side">
-        <header>
-          <p className="gl-mark">
-            E23<span>.</span>
-          </p>
-          <h1>{welt.name || "Treffen"}</h1>
-          {!event && <p className="gl-quiet">Erfundene Gäste, um das Bild zu beurteilen.</p>}
-        </header>
+      <header className="gl-top">
+        <p className="gl-mark">
+          E23<span>.</span>
+        </p>
+        <h1>{welt.name || "Treffen"}</h1>
+      </header>
 
-        <div className="gl-find">
+      <section className="gl-focus" aria-live="polite">
+        {problem && <p className="gl-problem">{problem}</p>}
+        {person ? (
+          <div className="gl-card" key={person.id}>
+            <p className="gl-eyebrow">{met.length ? `${met.length} ${met.length === 1 ? "Begegnung" : "Begegnungen"}` : "Noch keine Begegnung"}</p>
+            <h2>{person.name}</h2>
+            {met.length ? (
+              <ul className="gl-met">
+                {met.slice(0, 8).map((name, i) => (
+                  <li key={i}>{name}</li>
+                ))}
+                {met.length > 8 && <li className="gl-quiet">und {met.length - 8} weitere</li>}
+              </ul>
+            ) : (
+              <p>Scanne das Namensschild von jemandem, den du noch nicht kennst. Dann erscheint hier euer Bogen.</p>
+            )}
+            <button type="button" className="gl-back" onClick={() => setChosen(null)}>
+              Fertig
+            </button>
+          </div>
+        ) : (
+          <div className="gl-hero" key="hero">
+            <h2>
+              Wer hat wen <em>getroffen?</em>
+            </h2>
+            <p>Jeder Punkt ist ein Gast, jeder Bogen ein gescanntes Namensschild.</p>
+          </div>
+        )}
+      </section>
+
+      <div className="gl-find">
+        {query.trim() && (
+          <ul>
+            {found.map((guest) => (
+              <li key={guest.id}>
+                <button type="button" onClick={() => pick(guest.id)}>
+                  {guest.name}
+                </button>
+              </li>
+            ))}
+            {found.length === 0 && <li className="gl-quiet">Kein Name passt</li>}
+          </ul>
+        )}
+        <label>
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <circle cx="8.5" cy="8.5" r="5.5" />
+            <path d="m13 13 4.5 4.5" />
+          </svg>
           <input
             ref={find}
             type="search"
             value={query}
-            placeholder="Finde dich: Namen tippen"
+            placeholder="Finde dich"
             aria-label="Namen suchen"
             autoComplete="off"
             spellCheck={false}
@@ -374,53 +579,23 @@ export function Globus({ event }: { event: string }) {
               if (e.key === "Enter" && found[0]) pick(found[0].id);
             }}
           />
-          {query.trim() && (
-            <ul>
-              {found.map((guest) => (
-                <li key={guest.id}>
-                  <button type="button" onClick={() => pick(guest.id)}>
-                    {guest.name}
-                  </button>
-                </li>
-              ))}
-              {found.length === 0 && <li className="gl-quiet">Kein Name passt</li>}
-            </ul>
-          )}
+        </label>
+      </div>
+
+      <dl className="gl-stats">
+        <div>
+          <dd>{welt.guests.length}</dd>
+          <dt>Gäste</dt>
         </div>
-
-        <section className="gl-focus" aria-live="polite">
-          {problem && <p className="gl-problem">{problem}</p>}
-          {person ? (
-            <>
-              <p className="gl-eyebrow">{met.length ? `${met.length} ${met.length === 1 ? "Begegnung" : "Begegnungen"} von` : "Noch keine Begegnung für"}</p>
-              <h2>{person.name}</h2>
-              {met.length ? (
-                <ul className="gl-met">
-                  {met.slice(0, 8).map((name, i) => (
-                    <li key={i}>{name}</li>
-                  ))}
-                  {met.length > 8 && <li className="gl-quiet">und {met.length - 8} weitere</li>}
-                </ul>
-              ) : (
-                <p>Scanne das Namensschild von jemandem, den du noch nicht kennst. Dann erscheint hier euer Bogen.</p>
-              )}
-              <button type="button" className="gl-back" onClick={() => setChosen(null)}>
-                Zurück zum ganzen Globus
-              </button>
-            </>
-          ) : (
-            <>
-              <p className="gl-eyebrow">Wer hat</p>
-              <h2>wen getroffen?</h2>
-              <p>Jeder Punkt ist ein Gast, jeder Bogen ein gescanntes Namensschild.</p>
-            </>
-          )}
-        </section>
-
-        <footer>
-          <b>{welt.guests.length}</b> Gäste · <b>{present}</b> da · <b>{welt.links.length}</b> Begegnungen
-        </footer>
-      </aside>
+        <div>
+          <dd>{present}</dd>
+          <dt>sind da</dt>
+        </div>
+        <div>
+          <dd>{welt.links.length}</dd>
+          <dt>Begegnungen</dt>
+        </div>
+      </dl>
     </main>
   );
 }
