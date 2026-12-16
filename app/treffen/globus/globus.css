@@ -466,3 +466,82 @@
 .gl-stats div:nth-child(2) dd { color: #ff9a1f }
 .gl-stats div:nth-child(3) dd { color: #7d68f0 }
 .gl-stats div:nth-child(4) dd { color: #22b573 }
+
+/* Names can be tapped; the ones in the light sit on a small white plate with their colour. */
+.gl-name {
+  cursor: pointer;
+}
+.gl-name[data-rank="1"] {
+  margin: -0.95em 0 0 1.1em;
+  padding: 0.28em 0.7em;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 4px 16px rgba(90, 68, 32, 0.14);
+  color: var(--ink);
+  font-size: clamp(0.8rem, 0.98vw, 1.12rem);
+  text-shadow: none;
+}
+.gl-name[data-rank="1"]::before,
+.gl-pair button::before,
+.gl-met button::before {
+  content: "";
+  display: inline-block;
+  width: 0.6em;
+  height: 0.6em;
+  margin-right: 0.45em;
+  border-radius: 50%;
+  background: var(--c, var(--accent));
+}
+/* The pair in the light, as on the circle: two names and a question. */
+.gl-spot {
+  margin-top: 1.4rem;
+  padding: clamp(1rem, 1.4vw, 1.6rem);
+  border: 1px solid var(--hair);
+  border-radius: 1.5rem;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(30px) saturate(160%);
+  backdrop-filter: blur(30px) saturate(160%);
+  box-shadow: 0 18px 50px rgba(90, 68, 32, 0.12);
+  animation: gl-rise 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.gl-spot p {
+  margin: 0;
+}
+.gl-pair {
+  display: grid;
+  gap: 0.15em;
+  justify-items: start;
+}
+.gl-pair button,
+.gl-met button {
+  appearance: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  text-align: left;
+  cursor: pointer;
+}
+.gl-pair button {
+  font-size: clamp(1.25rem, 1.7vw, 2rem);
+  line-height: 1.2;
+}
+.gl-pair button:hover,
+.gl-met button:hover {
+  text-decoration: underline;
+}
+.gl-spot q {
+  display: block;
+  margin-top: 0.8rem;
+  color: var(--muted);
+  font-size: clamp(0.95rem, 1.05vw, 1.2rem);
+  line-height: 1.4;
+  quotes: "„" "“";
+  text-wrap: pretty;
+}
+.gl-met li[data-done] button {
+  color: var(--muted);
+}

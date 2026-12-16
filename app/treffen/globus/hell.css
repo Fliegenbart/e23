@@ -30,8 +30,11 @@
 .is-hell .kreis-line {
   stroke-linecap: round;
 }
-.is-hell :is(.kreis-beam path, .kreis-glint) {
-  stroke: #ff5a4e;
+.is-hell .kreis-beam path {
+  stroke: #fff;
+}
+.is-hell .kreis-glint {
+  stroke: #ff9a1f;
 }
 .is-hell .kreis-dot {
   fill: #b9b2a4;

@@ -9,10 +9,8 @@ const REFRESH = 15_000;
 const HOLD = 45_000;
 /** Names shown at once; more than this and nobody can read any of them. */
 const LABELS = 26;
-/** Suggested meetings, meetings that happened, and the chosen guest's own. */
-const PLAIN = 0x8a8fa0;
-const MET = 0x22b573;
-const OWN = 0xff5a4e;
+/** How long one suggested pair stays in the light. */
+const SPOT = 7_000;
 const FOV = 30;
 /** How far the camera stands back on a wide screen. */
 const FAR = 4.7;
@@ -33,9 +31,9 @@ function place(index: number, count: number) {
 }
 
 /** An arc from a to b that lifts a little off the surface, more the further apart they are. */
-function arc(a: THREE.Vector3, b: THREE.Vector3, steps = 28) {
+function arc(a: THREE.Vector3, b: THREE.Vector3, steps = 40) {
   const angle = a.angleTo(b);
-  const lift = 0.012 + 0.07 * (angle / Math.PI);
+  const lift = 0.014 + 0.11 * (angle / Math.PI);
   const points: THREE.Vector3[] = [];
   const axis = new THREE.Vector3().crossVectors(a, b);
   if (axis.lengthSq() < 1e-8) axis.set(0, 1, 0).cross(a);
@@ -50,10 +48,12 @@ function arc(a: THREE.Vector3, b: THREE.Vector3, steps = 28) {
 type Scene = {
   setWorld(welt: Welt): void;
   select(id: string | null): void;
+  /** Lights one suggested pair that faces the room and says which; null if there is none or someone is chosen. */
+  spotlight(on: boolean): [string, string] | null;
   dispose(): void;
 };
 
-/** A light, softly lit ball with a hint of colour at its edge: the light stays with the room while the globe turns under it. */
+/** A ball of milky glass: light, with a hint of colour at its edge, and the far side shining through. */
 const BODY = {
   vertexShader: `varying vec3 vNormal; varying vec3 vView;
     void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vNormal = normalize(normalMatrix * normal); vView = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
@@ -61,11 +61,13 @@ const BODY = {
     void main() {
       vec3 n = normalize(vNormal);
       float light = clamp(dot(n, normalize(vec3(-0.55, 0.65, 0.6))) * 0.5 + 0.5, 0.0, 1.0);
-      float rim = pow(1.0 - clamp(dot(n, normalize(vView)), 0.0, 1.0), 3.2);
-      vec3 color = mix(vec3(0.93, 0.90, 0.875), vec3(1.0, 1.0, 1.0), light * light);
+      float rim = pow(1.0 - clamp(dot(n, normalize(vView)), 0.0, 1.0), 2.6);
+      vec3 color = mix(vec3(0.945, 0.915, 0.89), vec3(1.0), light * light);
       // Warm on the lit side, cool in the shade, like a ball in daylight.
-      vec3 edge = mix(vec3(0.62, 0.80, 1.0), vec3(1.0, 0.72, 0.60), light);
-      gl_FragColor = vec4(mix(color, edge, rim * 0.85), 1.0);
+      vec3 edge = mix(vec3(0.60, 0.78, 1.0), vec3(1.0, 0.70, 0.58), light);
+      // A soft highlight where the light meets the glass.
+      float shine = pow(clamp(dot(n, normalize(vec3(-0.45, 0.6, 0.66))), 0.0, 1.0), 26.0) * 0.5;
+      gl_FragColor = vec4(mix(color, edge, rim * 0.8) + shine, 0.8 + 0.2 * rim);
     }`,
 };
 
@@ -74,43 +76,55 @@ const HALO = {
   vertexShader: `varying vec3 vNormal;
     void main() { vNormal = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: `varying vec3 vNormal; uniform float edge;
-    void main() { float d = clamp(-normalize(vNormal).z / edge, 0.0, 1.0); gl_FragColor = vec4(vec3(1.0, 0.78, 0.62), pow(d, 3.0) * 0.42); }`,
+    void main() { float d = clamp(-normalize(vNormal).z / edge, 0.0, 1.0); gl_FragColor = vec4(vec3(1.0, 0.76, 0.6), pow(d, 3.0) * 0.45); }`,
 };
 
-/** Guests as coloured dots with a soft edge. */
-const LIGHTS = {
-  vertexShader: `attribute float size; attribute vec4 tint; attribute float beat; uniform float scale; uniform float time; varying vec4 vTint;
+/** Guests as coloured dots with a white rim, like pins. `back` draws the ones on the far side, smaller. */
+const DOTS = {
+  vertexShader: `attribute float size; attribute vec4 tint; attribute float beat; uniform float scale; uniform float time; uniform float back; varying vec4 vTint;
     void main() {
       vTint = tint;
+      float facing = normalize(normalMatrix * normalize(position)).z;
       vec4 mv = modelViewMatrix * vec4(position, 1.0);
-      gl_PointSize = size * (1.0 + beat * 0.16 * sin(time * 2.2)) * scale / -mv.z;
+      gl_PointSize = size * (1.0 + beat * 0.16 * sin(time * 2.2)) * scale / -mv.z * (back > 0.5 ? 0.7 : 1.0);
       gl_Position = projectionMatrix * mv;
+      if ((back > 0.5) == (facing > 0.0)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     }`,
-  fragmentShader: `varying vec4 vTint;
+  fragmentShader: `varying vec4 vTint; uniform float back;
     void main() {
       float d = length(gl_PointCoord - 0.5) * 2.0;
-      float core = smoothstep(0.46, 0.36, d);
-      float glow = exp(-d * d * 4.0) * 0.3 * smoothstep(1.0, 0.7, d);
-      gl_FragColor = vec4(vTint.rgb, min(1.0, core + glow) * vTint.a);
+      float disc = smoothstep(0.8, 0.72, d);
+      float shade = smoothstep(1.0, 0.72, d) * 0.16;
+      vec3 color = mix(vec3(1.0), vTint.rgb, smoothstep(0.56, 0.48, d));
+      float alpha = max(disc, shade * (1.0 - disc));
+      gl_FragColor = vec4(mix(vec3(0.25, 0.2, 0.15), color, disc), alpha * vTint.a * (back > 0.5 ? 0.3 : 1.0));
     }`,
 };
 
-/** Arcs fade towards their ends, and a small light travels along each one. */
-const ARCS = {
-  vertexShader: `attribute float along; attribute float seed; varying float vAlong; varying float vSeed; varying float vFacing;
-    void main() { vAlong = along; vSeed = seed; vFacing = normalize(normalMatrix * normalize(position)).z; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  fragmentShader: `uniform vec3 tint; uniform float strength; uniform float time; uniform float speed; varying float vAlong; varying float vSeed; varying float vFacing;
+/**
+ * A connection as a soft ribbon that runs from one guest's colour into the
+ * other's, with a small light travelling along it.
+ */
+const RIBBON = {
+  vertexShader: `attribute vec3 color; attribute float along; attribute float across; attribute float seed;
+    varying vec3 vColor; varying float vAlong; varying float vAcross; varying float vSeed; varying float vFacing;
+    void main() { vColor = color; vAlong = along; vAcross = across; vSeed = seed; vFacing = normalize(normalMatrix * normalize(position)).z; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `uniform float strength; uniform float time; uniform float speed; uniform float back;
+    varying vec3 vColor; varying float vAlong; varying float vAcross; varying float vSeed; varying float vFacing;
     void main() {
-      // Arcs soften towards the edge of the ball, so its outline stays clean.
-      float front = smoothstep(0.28, 0.72, vFacing);
-      float body = 0.25 + 0.75 * sin(3.14159 * vAlong);
+      // The far side shines through the glass, faintly; the near side softens towards the edge of the ball.
+      float side = back > 0.5 ? smoothstep(-0.04, -0.4, vFacing) * 0.3 : smoothstep(0.0, 0.42, vFacing);
+      float edge = 1.0 - smoothstep(0.3, 1.0, abs(vAcross));
+      float ends = smoothstep(0.0, 0.05, vAlong) * smoothstep(1.0, 0.95, vAlong);
       float at = fract(time * speed * (0.7 + 0.6 * vSeed) + vSeed * 7.0);
-      float spark = exp(-pow((vAlong - at) * 9.0, 2.0));
-      gl_FragColor = vec4(tint, (strength * body + spark * min(1.0, strength * 4.0)) * front);
+      float spark = exp(-pow((vAlong - at) * 12.0, 2.0)) * step(0.001, speed);
+      float body = 0.6 + 0.4 * sin(3.14159 * vAlong);
+      float alpha = (strength * body + spark * min(1.0, strength * 2.4)) * edge * ends * side;
+      gl_FragColor = vec4(mix(vColor, vec3(1.0), spark * 0.7), alpha);
     }`,
 };
 
-function createScene(canvas: HTMLCanvasElement, layer: HTMLElement, still: boolean): Scene {
+function createScene(canvas: HTMLCanvasElement, layer: HTMLElement, still: boolean, onPick: (id: string | null) => void): Scene {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   const ratio = Math.min(window.devicePixelRatio, 2);
   renderer.setPixelRatio(ratio);
@@ -120,82 +134,121 @@ function createScene(canvas: HTMLCanvasElement, layer: HTMLElement, still: boole
   const globe = new THREE.Group();
   scene.add(globe);
 
+  // Nothing here writes depth: the order below paints far side, glass, near side.
   const clock = { value: 0 };
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.985, 96, 64), new THREE.ShaderMaterial(BODY));
+  const flat = { transparent: true, depthWrite: false, depthTest: false } as const;
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.985, 96, 64), new THREE.ShaderMaterial({ ...BODY, ...flat }));
+  body.renderOrder = 3;
   const haloSize = 1.16;
   const halo = new THREE.Mesh(
     new THREE.SphereGeometry(haloSize, 64, 48),
-    new THREE.ShaderMaterial({ ...HALO, uniforms: { edge: { value: Math.sqrt(1 - 1 / (haloSize * haloSize)) } }, side: THREE.BackSide, transparent: true, blending: THREE.NormalBlending, depthWrite: false }),
+    new THREE.ShaderMaterial({ ...HALO, ...flat, uniforms: { edge: { value: Math.sqrt(1 - 1 / (haloSize * haloSize)) } }, side: THREE.BackSide }),
   );
+  halo.renderOrder = 0;
   scene.add(halo);
+  globe.add(body);
 
-  // Fine lines of latitude and longitude, barely there: they make the turning readable when few guests are on the globe.
-  const lines: number[] = [];
-  const ring = (at: (t: number) => THREE.Vector3) => {
-    for (let i = 0; i < 96; i++) lines.push(...at((i / 96) * Math.PI * 2).toArray(), ...at(((i + 1) / 96) * Math.PI * 2).toArray());
-  };
-  for (let m = 0; m < 12; m++) {
-    const turn = (m / 12) * Math.PI;
-    ring((t) => new THREE.Vector3(Math.cos(t) * Math.cos(turn), Math.sin(t), Math.cos(t) * Math.sin(turn)).multiplyScalar(0.99));
-  }
-  for (let p = 1; p < 8; p++) {
-    const y = Math.cos((p / 8) * Math.PI);
-    const r = Math.sqrt(1 - y * y);
-    ring((t) => new THREE.Vector3(Math.cos(t) * r, y, Math.sin(t) * r).multiplyScalar(0.99));
-  }
-  const gridGeometry = new THREE.BufferGeometry();
-  gridGeometry.setAttribute("position", new THREE.Float32BufferAttribute(lines, 3));
-  const grid = new THREE.LineSegments(gridGeometry, new THREE.LineBasicMaterial({ color: 0x5a4a3a, transparent: true, opacity: 0.07 }));
-  globe.add(body, grid);
+  const dotMaterials = [true, false].map(
+    (back) => new THREE.ShaderMaterial({ ...DOTS, ...flat, uniforms: { scale: { value: 1 }, time: clock, back: { value: back ? 1 : 0 } } }),
+  );
+  let dots: THREE.Points[] = [];
 
-  const lightMaterial = new THREE.ShaderMaterial({ ...LIGHTS, uniforms: { scale: { value: 1 }, time: clock }, transparent: true, blending: THREE.NormalBlending, depthWrite: false });
-  const arcLook = (tint: number, strength: number, speed: number) =>
-    new THREE.ShaderMaterial({
-      ...ARCS,
-      uniforms: { tint: { value: new THREE.Color(tint).convertLinearToSRGB() }, strength: { value: strength }, speed: { value: still ? 0 : speed }, time: clock },
-      transparent: true,
-      blending: THREE.NormalBlending,
-      depthWrite: false,
-    });
-  const arcMaterial = arcLook(PLAIN, 0.16, 0.16);
-  // Meetings that have happened carry the colour.
-  const metMaterial = arcLook(MET, 0.55, 0.16);
-  const brightMaterial = arcLook(OWN, 0.95, 0.32);
-  let dots: THREE.Points | null = null;
-  let arcs: THREE.LineSegments | null = null;
-  let metArcs: THREE.LineSegments | null = null;
-  let bright: THREE.LineSegments | null = null;
   let welt: Welt = { name: "", guests: [], links: [] };
   let places: THREE.Vector3[] = [];
+  let tints: THREE.Color[] = [];
   let index = new Map<string, number>();
   let chosen: number | null = null;
   let partners = new Set<number>();
+  let spot: [number, number] | null = null;
+
+  /** One set of ribbons, drawn twice: behind the glass and in front of it. */
+  const ribbon = (order: number, speed: number) => {
+    const materials = [true, false].map(
+      (back) =>
+        new THREE.ShaderMaterial({
+          ...RIBBON,
+          ...flat,
+          uniforms: { strength: { value: 0 }, speed: { value: still ? 0 : speed }, time: clock, back: { value: back ? 1 : 0 } },
+          side: THREE.DoubleSide,
+        }),
+    );
+    let meshes: THREE.Mesh[] = [];
+    return {
+      set(list: [number, number][], width: number) {
+        meshes.forEach((mesh) => globe.remove(mesh));
+        meshes[0]?.geometry.dispose();
+        meshes = [];
+        if (!list.length) return;
+        const geometry = ribbons(list, width);
+        meshes = materials.map((material, i) => {
+          const mesh = new THREE.Mesh(geometry, material);
+          mesh.renderOrder = i === 0 ? 1 : order;
+          mesh.frustumCulled = false;
+          return mesh;
+        });
+        globe.add(...meshes);
+      },
+      strength(value: number) {
+        materials.forEach((material) => (material.uniforms.strength!.value = value));
+      },
+      dispose() {
+        meshes[0]?.geometry.dispose();
+        materials.forEach((material) => material.dispose());
+      },
+    };
+  };
+  const open = ribbon(5, 0.14);
+  // Meetings that have happened are fuller and wider.
+  const met = ribbon(6, 0.14);
+  const own = ribbon(7, 0.34);
 
   const labels = Array.from({ length: LABELS }, () => {
     const el = document.createElement("span");
     el.className = "gl-name";
+    // A name can be tapped like its dot.
+    el.addEventListener("click", () => onPick(el.dataset.id ?? null));
     layer.append(el);
     return el;
   });
 
-  const segments = (pairs: [number, number][]) => {
-    const flat: number[] = [];
+  const ribbons = (list: [number, number][], width: number) => {
+    const position: number[] = [];
+    const color: number[] = [];
     const along: number[] = [];
+    const across: number[] = [];
     const seed: number[] = [];
-    for (const [a, b] of pairs) {
+    const corners: number[] = [];
+    const tangent = new THREE.Vector3();
+    const out = new THREE.Vector3();
+    const mixed = new THREE.Color();
+    for (const [a, b] of list) {
       const points = arc(places[a]!, places[b]!);
       // The same pair always gets the same rhythm.
       const own = ((a * 7919 + b * 104729) % 1000) / 1000;
-      for (let i = 0; i < points.length - 1; i++) {
-        flat.push(...points[i]!.toArray(), ...points[i + 1]!.toArray());
-        along.push(i / (points.length - 1), (i + 1) / (points.length - 1));
-        seed.push(own, own);
+      const first = position.length / 3;
+      const last = points.length - 1;
+      for (let i = 0; i <= last; i++) {
+        tangent.subVectors(points[Math.min(last, i + 1)]!, points[Math.max(0, i - 1)]!);
+        // The ribbon lies flat over the ball, so it is seen at full width from the front.
+        out.crossVectors(tangent, points[i]!).normalize().multiplyScalar(width);
+        mixed.lerpColors(tints[a]!, tints[b]!, i / last);
+        for (const side of [-1, 1]) {
+          position.push(points[i]!.x + out.x * side, points[i]!.y + out.y * side, points[i]!.z + out.z * side);
+          color.push(mixed.r, mixed.g, mixed.b);
+          along.push(i / last);
+          across.push(side);
+          seed.push(own);
+        }
+        if (i < last) corners.push(first + i * 2, first + i * 2 + 1, first + i * 2 + 2, first + i * 2 + 1, first + i * 2 + 3, first + i * 2 + 2);
       }
     }
     const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute("position", new THREE.Float32BufferAttribute(flat, 3));
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
+    geometry.setAttribute("color", new THREE.Float32BufferAttribute(color, 3));
     geometry.setAttribute("along", new THREE.Float32BufferAttribute(along, 1));
+    geometry.setAttribute("across", new THREE.Float32BufferAttribute(across, 1));
     geometry.setAttribute("seed", new THREE.Float32BufferAttribute(seed, 1));
+    geometry.setIndex(corners);
     return geometry;
   };
   const pairs = (which?: boolean) =>
@@ -205,36 +258,33 @@ function createScene(canvas: HTMLCanvasElement, layer: HTMLElement, still: boole
       return x === undefined || y === undefined || x === y || (which !== undefined && link.done !== which) ? [] : [[x, y] as [number, number]];
     });
 
-  // On a small screen the same hairlines would cover the globe, so they are drawn fainter there.
+  // On a small screen the same ribbons would cover the globe, so they are drawn fainter there.
   let thin = 1;
+  /** Ribbons are as wide as the room allows: fewer guests, wider ribbons. */
+  const width = () => Math.min(0.012, Math.max(0.0042, 0.09 / Math.sqrt(Math.max(1, welt.links.length))));
   const paint = () => {
-    if (!dots) return;
-    const size = dots.geometry.getAttribute("size") as THREE.BufferAttribute;
-    const tint = dots.geometry.getAttribute("tint") as THREE.BufferAttribute;
-    const beat = dots.geometry.getAttribute("beat") as THREE.BufferAttribute;
-    const color = new THREE.Color();
+    if (!dots.length) return;
+    const geometry = dots[0]!.geometry;
+    const size = geometry.getAttribute("size") as THREE.BufferAttribute;
+    const tint = geometry.getAttribute("tint") as THREE.BufferAttribute;
+    const beat = geometry.getAttribute("beat") as THREE.BufferAttribute;
+    const focus = chosen !== null;
     welt.guests.forEach((guest, i) => {
-      const lit = chosen === i || partners.has(i);
+      const lit = chosen === i || partners.has(i) || spot?.includes(i) === true;
       // With someone chosen, everyone else steps back.
-      const calm = chosen !== null && !lit ? 0.3 : 1;
-      size.setX(i, chosen === i ? 0.1 : lit ? 0.075 : guest.present ? 0.05 : 0.034);
+      const calm = focus && !lit ? 0.28 : 1;
+      size.setX(i, chosen === i ? 0.13 : lit ? 0.1 : guest.present ? 0.058 : 0.042);
       // Everyone keeps their own colour; who is not there yet is paler.
-      color.set(farbe(guest.id)).convertLinearToSRGB();
-      tint.setXYZW(i, color.r, color.g, color.b, (lit ? 1 : guest.present ? 1 : 0.4) * calm);
-      beat.setX(i, chosen === i && !still ? 1 : 0);
+      const color = tints[i]!;
+      tint.setXYZW(i, color.r, color.g, color.b, (lit || guest.present ? 1 : 0.45) * calm);
+      beat.setX(i, (chosen === i || spot?.includes(i)) && !still ? 1 : 0);
     });
     size.needsUpdate = tint.needsUpdate = beat.needsUpdate = true;
-    if (bright) {
-      globe.remove(bright);
-      bright.geometry.dispose();
-      bright = null;
-    }
-    if (chosen !== null && partners.size) {
-      bright = new THREE.LineSegments(segments([...partners].map((other) => [chosen!, other])), brightMaterial);
-      globe.add(bright);
-    }
-    arcMaterial.uniforms.strength!.value = (chosen === null ? 0.16 : 0.05) * thin;
-    metMaterial.uniforms.strength!.value = (chosen === null ? 0.55 : 0.12) * thin;
+    const mine: [number, number][] = focus ? [...partners].map((other) => [chosen!, other]) : spot ? [spot] : [];
+    own.set(mine, width() * 2.4);
+    own.strength(1);
+    open.strength((focus ? 0.07 : 0.28) * thin);
+    met.strength((focus ? 0.1 : 0.62) * thin);
   };
 
   const setWorld = (next: Welt) => {
@@ -242,32 +292,28 @@ function createScene(canvas: HTMLCanvasElement, layer: HTMLElement, still: boole
     const rebuilt = next.guests.length !== welt.guests.length;
     welt = next;
     index = new Map(next.guests.map((guest, i) => [guest.id, i]));
-    if (rebuilt || !dots) {
+    tints = next.guests.map((guest) => new THREE.Color(farbe(guest.id)).convertLinearToSRGB());
+    spot = null;
+    if (rebuilt || !dots.length) {
       places = next.guests.map((_, i) => place(i, next.guests.length));
-      if (dots) {
-        globe.remove(dots);
-        dots.geometry.dispose();
-      }
+      dots.forEach((mesh) => globe.remove(mesh));
+      dots[0]?.geometry.dispose();
       const geometry = new THREE.BufferGeometry();
       const count = next.guests.length;
-      geometry.setAttribute("position", new THREE.Float32BufferAttribute(places.flatMap((spot) => spot.toArray()), 3));
+      geometry.setAttribute("position", new THREE.Float32BufferAttribute(places.flatMap((at) => at.toArray()), 3));
       geometry.setAttribute("size", new THREE.Float32BufferAttribute(new Float32Array(count), 1));
       geometry.setAttribute("tint", new THREE.Float32BufferAttribute(new Float32Array(count * 4), 4));
       geometry.setAttribute("beat", new THREE.Float32BufferAttribute(new Float32Array(count), 1));
-      dots = new THREE.Points(geometry, lightMaterial);
-      globe.add(dots);
+      dots = dotMaterials.map((material, i) => {
+        const mesh = new THREE.Points(geometry, material);
+        mesh.renderOrder = i === 0 ? 2 : 8;
+        mesh.frustumCulled = false;
+        return mesh;
+      });
+      globe.add(...dots);
     }
-    if (arcs) {
-      globe.remove(arcs);
-      arcs.geometry.dispose();
-    }
-    if (metArcs) {
-      globe.remove(metArcs);
-      metArcs.geometry.dispose();
-    }
-    arcs = new THREE.LineSegments(segments(pairs(false)), arcMaterial);
-    metArcs = new THREE.LineSegments(segments(pairs(true)), metMaterial);
-    globe.add(arcs, metArcs);
+    open.set(pairs(false), width());
+    met.set(pairs(true), width() * 1.35);
     select(keep);
   };
 
@@ -275,6 +321,7 @@ function createScene(canvas: HTMLCanvasElement, layer: HTMLElement, still: boole
   const select = (id: string | null) => {
     chosen = id === null ? null : index.get(id) ?? null;
     partners = new Set();
+    spot = null;
     if (chosen !== null) {
       for (const [a, b] of pairs()) {
         if (a === chosen) partners.add(b);
@@ -287,6 +334,20 @@ function createScene(canvas: HTMLCanvasElement, layer: HTMLElement, still: boole
     paint();
   };
 
+  const world = new THREE.Vector3();
+  const facing = (i: number) => world.copy(places[i]!).applyQuaternion(globe.quaternion).z;
+  const spotlight = (on: boolean): [string, string] | null => {
+    const before = spot;
+    spot = null;
+    if (on && chosen === null) {
+      // Only pairs the room can see, and not the same one twice in a row.
+      const seen = pairs(false).filter(([a, b]) => facing(a) > 0.45 && facing(b) > 0.45 && !(before && before[0] === a && before[1] === b));
+      spot = seen[Math.floor(Math.random() * seen.length)] ?? null;
+    }
+    paint();
+    return spot ? [welt.guests[spot[0]]!.id, welt.guests[spot[1]]!.id] : null;
+  };
+
   let reach = FAR;
   const resize = () => {
     const { clientWidth: w, clientHeight: h } = canvas.parentElement!;
@@ -295,8 +356,8 @@ function createScene(canvas: HTMLCanvasElement, layer: HTMLElement, still: boole
     // Keep the whole globe in view on narrow screens too.
     reach = camera.aspect < 1 ? FAR / camera.aspect : FAR;
     camera.updateProjectionMatrix();
-    lightMaterial.uniforms.scale!.value = (h * ratio) / (2 * Math.tan((FOV * Math.PI) / 360));
-    thin = Math.min(1, Math.max(0.4, Math.min(w, h) / 900));
+    dotMaterials.forEach((material) => (material.uniforms.scale!.value = (h * ratio) / (2 * Math.tan((FOV * Math.PI) / 360))));
+    thin = Math.min(1, Math.max(0.5, Math.min(w, h) / 900));
     paint();
   };
   const observer = new ResizeObserver(resize);
@@ -306,7 +367,7 @@ function createScene(canvas: HTMLCanvasElement, layer: HTMLElement, still: boole
 
   // The globe can be turned by hand and keeps a little of the push.
   const push = { x: 0, y: 0 };
-  let held: { id: number; x: number; y: number } | null = null;
+  let held: { id: number; x: number; y: number; moved: number } | null = null;
   let touched = -Infinity;
   const turn = new THREE.Quaternion();
   const across = new THREE.Vector3(1, 0, 0);
@@ -315,13 +376,16 @@ function createScene(canvas: HTMLCanvasElement, layer: HTMLElement, still: boole
     globe.quaternion.premultiply(turn.setFromAxisAngle(up, dx)).premultiply(turn.setFromAxisAngle(across, dy)).normalize();
   };
   const down = (e: PointerEvent) => {
-    held = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    held = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 };
     canvas.setPointerCapture(e.pointerId);
-    target = null;
     push.x = push.y = 0;
   };
   const move = (e: PointerEvent) => {
     if (!held || held.id !== e.pointerId) return;
+    held.moved += Math.abs(e.clientX - held.x) + Math.abs(e.clientY - held.y);
+    // A finger never rests completely; only a real pull turns the globe.
+    if (held.moved < 6) return;
+    target = null;
     const k = 2.6 / Math.max(1, canvas.clientHeight);
     push.x = (e.clientX - held.x) * k;
     push.y = (e.clientY - held.y) * k;
@@ -331,14 +395,30 @@ function createScene(canvas: HTMLCanvasElement, layer: HTMLElement, still: boole
     touched = performance.now();
   };
   const release = (e: PointerEvent) => {
-    if (held?.id === e.pointerId) held = null;
+    if (held?.id !== e.pointerId) return;
+    const tap = held.moved < 6 && e.type === "pointerup";
+    held = null;
+    if (!tap) return;
+    // A tap picks the nearest guest on the near side, or lets go of the chosen one.
+    const box = canvas.getBoundingClientRect();
+    let best: number | null = null;
+    let near = 34;
+    for (let i = 0; i < places.length; i++) {
+      if (facing(i) < 0.12) continue;
+      world.project(camera);
+      const far = Math.hypot((world.x * 0.5 + 0.5) * box.width - (e.clientX - box.left), (-world.y * 0.5 + 0.5) * box.height - (e.clientY - box.top));
+      if (far < near) {
+        near = far;
+        best = i;
+      }
+    }
+    onPick(best === null ? null : welt.guests[best]!.id);
   };
   canvas.addEventListener("pointerdown", down);
   canvas.addEventListener("pointermove", move);
   canvas.addEventListener("pointerup", release);
   canvas.addEventListener("pointercancel", release);
 
-  const world = new THREE.Vector3();
   let last = performance.now();
   let frame = 0;
   const tick = (now: number) => {
@@ -355,21 +435,20 @@ function createScene(canvas: HTMLCanvasElement, layer: HTMLElement, still: boole
         push.y *= drag;
       }
       // After a push the slow turning comes back gently.
-      if (!still) rotate(dt * 0.06 * Math.min(1, Math.max(0, (now - touched - 1200) / 2500)), 0);
+      if (!still) rotate(dt * 0.05 * Math.min(1, Math.max(0, (now - touched - 1200) / 2500)), 0);
     }
     // A chosen guest brings the globe a little closer.
     camera.position.z += ((chosen === null ? reach : reach * 0.94) - camera.position.z) * (1 - Math.exp(-dt * 2.2));
     globe.updateMatrixWorld();
     renderer.render(scene, camera);
 
-    // Names: the chosen guest and the people they met first, then whoever is closest to the room.
+    // Names: the chosen guest and the people to meet first, then whoever is closest to the room.
     const { clientWidth: w, clientHeight: h } = canvas;
     const seen: { i: number; z: number; x: number; y: number; rank: number }[] = [];
     for (let i = 0; i < places.length; i++) {
-      world.copy(places[i]!).applyQuaternion(globe.quaternion);
-      const z = world.z;
+      const z = facing(i);
       if (z < 0.3) continue;
-      const rank = chosen === i ? 2 : partners.has(i) ? 1 : 0;
+      const rank = chosen === i ? 2 : partners.has(i) || spot?.includes(i) ? 1 : 0;
       if (chosen !== null && rank === 0 && z < 0.82) continue;
       world.multiplyScalar(1.03).project(camera);
       seen.push({ i, z, x: (world.x * 0.5 + 0.5) * w, y: (-world.y * 0.5 + 0.5) * h, rank });
@@ -381,22 +460,29 @@ function createScene(canvas: HTMLCanvasElement, layer: HTMLElement, still: boole
       if (used >= LABELS) break;
       // Two names on top of each other help nobody; the nearer one wins.
       // The chosen name is set larger and needs more room around it.
-      if (entry.rank === 0 && taken.some((other) => Math.abs(other.y - entry.y) < (other.rank === 2 ? 40 : 22) && entry.x - other.x < (other.rank === 2 ? 400 : 160) && other.x - entry.x < 160)) continue;
+      if (entry.rank === 0 && taken.some((other) => Math.abs(other.y - entry.y) < (other.rank === 2 ? 40 : 24) && entry.x - other.x < (other.rank === 2 ? 400 : 170) && other.x - entry.x < 170)) continue;
       taken.push(entry);
       const el = labels[used++]!;
       const guest = welt.guests[entry.i]!;
       if (el.textContent !== guest.name) el.textContent = guest.name;
       el.dataset.rank = String(entry.rank);
-      el.style.opacity = String(entry.rank ? 1 : Math.min(0.78, (entry.z - 0.3) * 1.5));
+      el.dataset.id = guest.id;
+      el.style.setProperty("--c", farbe(guest.id));
+      el.style.opacity = String(entry.rank ? 1 : Math.min(0.86, (entry.z - 0.3) * 1.6));
+      el.style.pointerEvents = "auto";
       el.style.transform = `translate(${entry.x.toFixed(1)}px, ${entry.y.toFixed(1)}px)`;
     }
-    for (let i = used; i < LABELS; i++) labels[i]!.style.opacity = "0";
+    for (let i = used; i < LABELS; i++) {
+      labels[i]!.style.opacity = "0";
+      labels[i]!.style.pointerEvents = "none";
+    }
   };
   frame = requestAnimationFrame(tick);
 
   return {
     setWorld,
     select,
+    spotlight,
     dispose() {
       cancelAnimationFrame(frame);
       observer.disconnect();
@@ -405,13 +491,13 @@ function createScene(canvas: HTMLCanvasElement, layer: HTMLElement, still: boole
       canvas.removeEventListener("pointerup", release);
       canvas.removeEventListener("pointercancel", release);
       labels.forEach((el) => el.remove());
-      scene.traverse((object) => {
-        const mesh = object as THREE.Mesh;
-        mesh.geometry?.dispose?.();
-        const material = mesh.material as THREE.Material | undefined;
-        material?.dispose?.();
+      [open, met, own].forEach((entry) => entry.dispose());
+      dots[0]?.geometry.dispose();
+      dotMaterials.forEach((material) => material.dispose());
+      [body, halo].forEach((mesh) => {
+        mesh.geometry.dispose();
+        (mesh.material as THREE.Material).dispose();
       });
-      [lightMaterial, arcMaterial, metMaterial, brightMaterial].forEach((material) => material.dispose());
       renderer.dispose();
     },
   };
@@ -427,11 +513,16 @@ export function Globus({ event, initial }: { event: string; initial: Welt }) {
   const [problem, setProblem] = useState("");
   const [query, setQuery] = useState("");
   const [chosen, setChosen] = useState<string | null>(null);
+  /** A suggested pair in the light while nobody is chosen: the screen keeps showing who should meet. */
+  const [spot, setSpot] = useState<[string, string] | null>(null);
 
   useEffect(() => {
     if (!canvas.current || !layer.current) return;
     try {
-      scene.current = createScene(canvas.current, layer.current, matchMedia("(prefers-reduced-motion: reduce)").matches);
+      scene.current = createScene(canvas.current, layer.current, matchMedia("(prefers-reduced-motion: reduce)").matches, (id) => {
+        setChosen(id);
+        if (id) setQuery("");
+      });
     } catch {
       setProblem("Dieser Bildschirm kann den Globus nicht zeichnen (kein WebGL).");
       return;
@@ -475,6 +566,22 @@ export function Globus({ event, initial }: { event: string; initial: Welt }) {
     return () => window.clearTimeout(timer);
   }, [chosen]);
 
+  // While nobody is chosen or typing, the light walks from pair to pair.
+  const busy = chosen !== null || query.trim() !== "";
+  useEffect(() => {
+    if (busy) {
+      scene.current?.spotlight(false);
+      return;
+    }
+    const next = () => setSpot(scene.current?.spotlight(true) ?? null);
+    const first = window.setTimeout(next, 2_500);
+    const timer = window.setInterval(next, SPOT);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(timer);
+    };
+  }, [busy, welt]);
+
   // Typing anywhere starts the search: at a big screen nobody looks for a field first.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -504,7 +611,10 @@ export function Globus({ event, initial }: { event: string; initial: Welt }) {
     const names = new Map(welt.guests.map((guest) => [guest.id, guest.name]));
     return welt.links
       .filter((link) => link.guests.includes(person.id))
-      .map((link) => ({ id: link.id, name: names.get(link.guests[0] === person.id ? link.guests[1] : link.guests[0]) ?? "", question: link.questions[0] ?? "", done: link.done }))
+      .map((link) => {
+        const other = link.guests[0] === person.id ? link.guests[1] : link.guests[0];
+        return { id: link.id, other, name: names.get(other) ?? "", question: link.questions[0] ?? "", done: link.done };
+      })
       .filter((entry) => entry.name)
       .sort((a, b) => Number(a.done) - Number(b.done));
   }, [person, welt]);
@@ -513,6 +623,13 @@ export function Globus({ event, initial }: { event: string; initial: Welt }) {
     setQuery("");
     find.current?.blur();
   };
+  /** The pair in the light, with a question for them. */
+  const shown = useMemo(() => {
+    if (busy || !spot) return null;
+    const link = welt.links.find((entry) => entry.guests.includes(spot[0]) && entry.guests.includes(spot[1]));
+    const pair = spot.flatMap((id) => welt.guests.find((guest) => guest.id === id) ?? []);
+    return link && pair.length === 2 ? { id: link.id, pair, question: link.questions[0] ?? "" } : null;
+  }, [busy, spot, welt]);
   const present = welt.guests.filter((guest) => guest.present).length;
   const happened = welt.links.filter((link) => link.done).length;
 
@@ -538,13 +655,15 @@ export function Globus({ event, initial }: { event: string; initial: Welt }) {
             <h2>{person.name}</h2>
             {own.length ? (
               <ul className="gl-met">
-                {own.slice(0, 4).map((entry) => (
+                {own.slice(0, 5).map((entry) => (
                   <li key={entry.id} data-done={entry.done ? "" : undefined}>
-                    <b>{entry.name}</b>
+                    <button type="button" style={{ "--c": farbe(entry.other) } as React.CSSProperties} onClick={() => pick(entry.other)}>
+                      {entry.name}
+                    </button>
                     {entry.done ? <small>Getroffen</small> : <q>{entry.question}</q>}
                   </li>
                 ))}
-                {own.length > 4 && <li className="gl-quiet">und {own.length - 4} weitere</li>}
+                {own.length > 5 && <li className="gl-quiet">und {own.length - 5} weitere</li>}
               </ul>
             ) : (
               <p>Scanne das Namensschild von jemandem, den du noch nicht kennst. Dann erscheint hier euer Bogen.</p>
@@ -558,7 +677,21 @@ export function Globus({ event, initial }: { event: string; initial: Welt }) {
             <h2>
               Wen solltest du <em>treffen?</em>
             </h2>
-            <p>Jeder Punkt ist ein Gast, jeder Bogen eine Begegnung, die wir vorschlagen. Finde dich.</p>
+            {shown ? (
+              <div className="gl-spot" key={shown.id}>
+                <p className="gl-eyebrow">Sollten sich kennenlernen</p>
+                <p className="gl-pair">
+                  {shown.pair.map((guest) => (
+                    <button type="button" key={guest.id} style={{ "--c": farbe(guest.id) } as React.CSSProperties} onClick={() => pick(guest.id)}>
+                      {guest.name}
+                    </button>
+                  ))}
+                </p>
+                {shown.question && <q>{shown.question}</q>}
+              </div>
+            ) : (
+              <p>Jeder Punkt ist ein Gast, jeder Bogen eine Begegnung, die wir vorschlagen. Tippe auf einen Namen.</p>
+            )}
           </div>
         )}
       </section>

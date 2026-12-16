@@ -425,7 +425,8 @@ export function KreisScreen({
                         <linearGradient id={gradient} gradientUnits="userSpaceOnUse"
                           x1={from.x} y1={from.y} x2={to.x} y2={to.y}>
                           <stop stopColor={colourOf(byId.get(a)) ?? line} />
-                          <stop offset=".5" stopColor={shining ? (bright ? "#1f2430" : "#fff6de") : line} />
+                          {/* On paper a lit connection keeps the guests' colours; in the dark room it glows. */}
+                          {!(bright && shining) && <stop offset=".5" stopColor={shining ? "#fff6de" : line} />}
                           <stop offset="1" stopColor={colourOf(byId.get(b)) ?? line} />
                         </linearGradient>
                       </defs>
