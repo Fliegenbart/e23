@@ -40,6 +40,7 @@ export function Ansicht({ event, welt, wanted }: { event: string; welt: Welt | n
           pool={(id) => auswahl(einstiege, id)}
           bright
           tint={farbe}
+          wake
         />
       ) : (
         <Globus key={`globus-${shown.guests.length}`} event={event} initial={shown} />

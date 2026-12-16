@@ -81,7 +81,8 @@ export function Bogen(props: { token: string; name: string; event: string; answe
             Nur was du mit <b>„Darf ein Gesprächseinstieg sein“</b> freigibst, darf in eine Frage einfließen, die ein anderer Gast über dich bekommt.
           </li>
           <li>Alles andere hilft nur bei den Fragen, die du selbst bekommst.</li>
-          <li>Du kannst hier jederzeit alles löschen. Nach der Veranstaltung löschen wir alles.</li>
+          <li>Auf der Veranstaltung zeigt ein Bildschirm deinen Namen und mit wem ein Gespräch möglich wäre oder stattgefunden hat. Deine Antworten stehen dort nicht.</li>
+          <li>Du kannst hier jederzeit alles löschen. 24 Stunden nach der Veranstaltung wird alles automatisch gelöscht: Name, Antworten und Begegnungen.</li>
         </ul>
       </section>
 

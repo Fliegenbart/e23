@@ -20,6 +20,8 @@ export type Treffen = {
   id: string;
   name: string;
   day: string;
+  /** When the event is over; everything is deleted FRIST_STUNDEN later. Null: nothing is deleted by itself. */
+  ends_at: string | Date | null;
   guests: number;
   answered: number;
   checked_in: number;
@@ -52,6 +54,7 @@ export type Scan = { id: string; question: string; source: "ki" | "pool"; rating
 
 export async function schema(sql: Sql) {
   await sql`CREATE TABLE IF NOT EXISTS e23_treffen (id uuid PRIMARY KEY, name varchar(120) NOT NULL, day varchar(40) NOT NULL DEFAULT '', created_at timestamptz NOT NULL DEFAULT now())`;
+  await sql`ALTER TABLE e23_treffen ADD COLUMN IF NOT EXISTS ends_at timestamptz`;
   // token: the guest's own secret link. tag: printed on the name tag for everyone to scan.
   await sql`CREATE TABLE IF NOT EXISTS e23_treffen_gaeste (id uuid PRIMARY KEY, event uuid NOT NULL REFERENCES e23_treffen(id) ON DELETE CASCADE, name varchar(80) NOT NULL, token text NOT NULL UNIQUE, tag text NOT NULL UNIQUE, answers jsonb NOT NULL DEFAULT '[]', profile varchar(300) NOT NULL DEFAULT '', consent_at timestamptz, checked_in_at timestamptz, created_at timestamptz NOT NULL DEFAULT now())`;
   await sql`CREATE INDEX IF NOT EXISTS e23_treffen_gaeste_event ON e23_treffen_gaeste(event)`;
@@ -61,7 +64,7 @@ export async function schema(sql: Sql) {
 }
 
 export async function listTreffen(sql: Sql) {
-  return (await sql`SELECT t.id, t.name, t.day,
+  return (await sql`SELECT t.id, t.name, t.day, t.ends_at,
     (SELECT count(*)::int FROM e23_treffen_gaeste g WHERE g.event=t.id) AS guests,
     (SELECT count(*)::int FROM e23_treffen_gaeste g WHERE g.event=t.id AND g.consent_at IS NOT NULL) AS answered,
     (SELECT count(*)::int FROM e23_treffen_gaeste g WHERE g.event=t.id AND g.checked_in_at IS NOT NULL) AS checked_in,
@@ -71,10 +74,23 @@ export async function listTreffen(sql: Sql) {
     FROM e23_treffen t ORDER BY t.created_at DESC`) as Treffen[];
 }
 
-export async function createTreffen(sql: Sql, name: string, day: string) {
+export async function createTreffen(sql: Sql, name: string, day: string, end: string | null = null) {
   const id = randomUUID();
-  await sql`INSERT INTO e23_treffen (id, name, day) VALUES (${id}, ${name}, ${day})`;
+  await sql`INSERT INTO e23_treffen (id, name, day, ends_at) VALUES (${id}, ${name}, ${day}, ${end})`;
   return id;
+}
+
+export async function setEnde(sql: Sql, event: string, end: string | null) {
+  await sql`UPDATE e23_treffen SET ends_at=${end} WHERE id=${event}`;
+}
+
+/** Guests are promised that everything is gone this long after the event. */
+export const FRIST_STUNDEN = 24;
+
+/** Deletes every event that ended more than FRIST_STUNDEN ago, with guests, answers, connections and scans. */
+export async function purgeAbgelaufen(sql: Sql, now = new Date()) {
+  const before = new Date(now.getTime() - FRIST_STUNDEN * 3_600_000).toISOString();
+  return ((await sql`DELETE FROM e23_treffen WHERE ends_at IS NOT NULL AND ends_at < ${before} RETURNING id`) as unknown[]).length;
 }
 
 /** Removes the event with all guests, answers and scans. */
@@ -243,8 +259,8 @@ export async function listBegegnungen(sql: Sql, event: string) {
   return {
     guests: guests as { id: string; name: string; present: boolean }[],
     links: [
-      ...links.map((link) => ({ id: link.id, guests: [link.a, link.b] as [string, string], done: met.has(key(link.a, link.b)) })),
-      ...[...met].filter((pair) => !suggested.has(pair)).map((pair) => ({ id: pair, guests: pair.split(":") as [string, string], done: true })),
+      ...links.map((link) => ({ id: link.id, guests: [link.a, link.b] as [string, string], done: met.has(key(link.a, link.b)), chance: link.source === "zufall" })),
+      ...[...met].filter((pair) => !suggested.has(pair)).map((pair) => ({ id: pair, guests: pair.split(":") as [string, string], done: true, chance: false })),
     ],
   };
 }

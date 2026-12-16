@@ -127,3 +127,21 @@
   border-radius: 50%;
   background: var(--c);
 }
+
+/* Asleep and awake: a possible conversation is a fine thread, a meeting makes it solid and coloured. */
+.kreis-line.is-wake.is-done { stroke-dasharray: none }
+/* Chance says so itself: its thread is dashed until two guests take it up. */
+.kreis-line.is-wake.is-chance:not(.is-done) { stroke-dasharray: .012 .012 }
+.kreis-zufall {
+  margin-left: .6em;
+  padding: .1em .55em;
+  border: 1px dashed currentColor;
+  border-radius: 999px;
+  font-style: normal;
+  font-weight: 500;
+  font-size: .62em;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  opacity: .7;
+  vertical-align: middle;
+}
