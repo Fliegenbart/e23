@@ -1,7 +1,14 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import { farbe, type Welt } from "@/lib/treffen-fragen";
+import { farbe, OHNE_WELT, weltFarben, type Welt } from "@/lib/treffen-fragen";
+
+/** With worlds a guest has the colour of their world; without, a colour of their own. */
+function faerbung(welt: Welt) {
+  const palette = weltFarben(welt.guests.map((guest) => guest.welt));
+  const of = new Map(welt.guests.map((guest) => [guest.id, palette.size ? (palette.get(guest.welt ?? "") ?? OHNE_WELT) : farbe(guest.id)]));
+  return { palette, colour: (id: string) => of.get(id) ?? OHNE_WELT };
+}
 import "./globus.css";
 
 const REFRESH = 15_000;
@@ -158,6 +165,7 @@ function createScene(canvas: HTMLCanvasElement, layer: HTMLElement, still: boole
   let welt: Welt = { name: "", guests: [], links: [] };
   let places: THREE.Vector3[] = [];
   let tints: THREE.Color[] = [];
+  let colour: (id: string) => string = farbe;
   let index = new Map<string, number>();
   let chosen: number | null = null;
   let partners = new Set<number>();
@@ -307,7 +315,8 @@ function createScene(canvas: HTMLCanvasElement, layer: HTMLElement, still: boole
     const rebuilt = next.guests.length !== welt.guests.length;
     welt = next;
     index = new Map(next.guests.map((guest, i) => [guest.id, i]));
-    tints = next.guests.map((guest) => new THREE.Color(farbe(guest.id)).convertLinearToSRGB());
+    colour = faerbung(next).colour;
+    tints = next.guests.map((guest) => new THREE.Color(colour(guest.id)).convertLinearToSRGB());
     spot = null;
     if (rebuilt || !dots.length) {
       places = next.guests.map((_, i) => place(i, next.guests.length));
@@ -483,7 +492,7 @@ function createScene(canvas: HTMLCanvasElement, layer: HTMLElement, still: boole
       if (el.textContent !== guest.name) el.textContent = guest.name;
       el.dataset.rank = String(entry.rank);
       el.dataset.id = guest.id;
-      el.style.setProperty("--c", farbe(guest.id));
+      el.style.setProperty("--c", colour(guest.id));
       el.style.opacity = String(entry.rank ? 1 : Math.min(0.86, (entry.z - 0.3) * 1.6));
       el.style.pointerEvents = "auto";
       el.style.transform = `translate(${entry.x.toFixed(1)}px, ${entry.y.toFixed(1)}px)`;
@@ -629,7 +638,7 @@ export function Globus({ event, initial }: { event: string; initial: Welt }) {
       .filter((link) => link.guests.includes(person.id))
       .map((link) => {
         const other = link.guests[0] === person.id ? link.guests[1] : link.guests[0];
-        return { id: link.id, other, name: names.get(other) ?? "", question: link.questions[0] ?? "", done: link.done, chance: link.chance };
+        return { id: link.id, other, name: names.get(other) ?? "", question: link.questions[0] ?? "", done: link.done, chance: link.chance, hint: link.hint ?? "" };
       })
       .filter((entry) => entry.name)
       .sort((a, b) => Number(a.done) - Number(b.done));
@@ -644,8 +653,9 @@ export function Globus({ event, initial }: { event: string; initial: Welt }) {
     if (busy || !spot) return null;
     const link = welt.links.find((entry) => entry.guests.includes(spot[0]) && entry.guests.includes(spot[1]));
     const pair = spot.flatMap((id) => welt.guests.find((guest) => guest.id === id) ?? []);
-    return link && pair.length === 2 ? { id: link.id, pair, question: link.questions[0] ?? "", chance: link.chance } : null;
+    return link && pair.length === 2 ? { id: link.id, pair, question: link.questions[0] ?? "", chance: link.chance, hint: link.hint ?? "" } : null;
   }, [busy, spot, welt]);
+  const { palette, colour } = useMemo(() => faerbung(welt), [welt]);
   const present = welt.guests.filter((guest) => guest.present).length;
   const happened = welt.links.filter((link) => link.done).length;
 
@@ -663,6 +673,16 @@ export function Globus({ event, initial }: { event: string; initial: Welt }) {
         <h1>{welt.name || "Treffen"}</h1>
       </header>
 
+      {palette.size > 0 && (
+        <ul className="gl-worlds" aria-label="Welten der Gäste">
+          {[...palette].map(([name, tone]) => (
+            <li key={name} style={{ "--c": tone } as React.CSSProperties}>
+              {name}
+            </li>
+          ))}
+        </ul>
+      )}
+
       <section className="gl-focus" aria-live="polite">
         {problem && <p className="gl-problem">{problem}</p>}
         {person ? (
@@ -673,11 +693,11 @@ export function Globus({ event, initial }: { event: string; initial: Welt }) {
               <ul className="gl-met">
                 {own.slice(0, 5).map((entry) => (
                   <li key={entry.id} data-done={entry.done ? "" : undefined}>
-                    <button type="button" style={{ "--c": farbe(entry.other) } as React.CSSProperties} onClick={() => pick(entry.other)}>
+                    <button type="button" style={{ "--c": colour(entry.other) } as React.CSSProperties} onClick={() => pick(entry.other)}>
                       {entry.name}
                     </button>
                     {entry.chance && !entry.done && <i className="gl-zufall">Zufall</i>}
-                    {entry.done ? <small>Geweckt</small> : <q>{entry.question}</q>}
+                    {entry.done ? <small>Geweckt</small> : entry.hint ? <q className="is-hint">{entry.hint}</q> : <q>{entry.question}</q>}
                   </li>
                 ))}
                 {own.length > 5 && <li className="gl-quiet">und {own.length - 5} weitere</li>}
@@ -702,11 +722,12 @@ export function Globus({ event, initial }: { event: string; initial: Welt }) {
                 </p>
                 <p className="gl-pair">
                   {shown.pair.map((guest) => (
-                    <button type="button" key={guest.id} style={{ "--c": farbe(guest.id) } as React.CSSProperties} onClick={() => pick(guest.id)}>
+                    <button type="button" key={guest.id} style={{ "--c": colour(guest.id) } as React.CSSProperties} onClick={() => pick(guest.id)}>
                       {guest.name}
                     </button>
                   ))}
                 </p>
+                {shown.hint && <p className="gl-hint">{shown.hint}</p>}
                 {shown.question && <q>{shown.question}</q>}
               </div>
             ) : (

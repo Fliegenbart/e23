@@ -18,8 +18,10 @@ export type Kreis = {
     host: Host | "";
     /** Not declined: may be suggested to a guest who has no connection yet. */
     coming: boolean;
+    /** Only at events where guests come from named worlds. */
+    welt?: string;
   }[];
-  links: { id: string; guests: string[]; questions: string[]; done: boolean; chance?: boolean }[];
+  links: { id: string; guests: string[]; questions: string[]; done: boolean; chance?: boolean; hint?: string }[];
 };
 
 export async function loadKreis(): Promise<Kreis> {

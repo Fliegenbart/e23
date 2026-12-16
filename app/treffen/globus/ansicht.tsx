@@ -41,6 +41,7 @@ export function Ansicht({ event, welt, wanted }: { event: string; welt: Welt | n
           bright
           tint={farbe}
           wake
+          worlds
         />
       ) : (
         <Globus key={`globus-${shown.guests.length}`} event={event} initial={shown} />

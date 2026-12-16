@@ -45,3 +45,8 @@ Die Variante ohne KI und Fragebogen ist der stärkste Hebel: Sie nimmt die heike
 - Was der Fragen-Schreiber sieht: `lib/treffen-ki.ts`, `material()` in `lib/treffen-fragen.ts`
 - Formular und Einwilligung: `app/g/[token]/bogen.tsx`
 - Großer Bildschirm: `app/api/treffen/globus/route.ts`
+
+## Welten und Anknüpfungspunkte
+
+- **Welt:** Die Gastgeber können pro Gast eine Welt eintragen (Branche, Bereich, Ort). Sie steht mit dem Namen auf dem großen Bildschirm. Das gehört in die Information an die Gäste.
+- **Anknüpfungspunkt:** Ein Satz pro Verbindung, von den Gastgebern geschrieben, für alle sichtbar. Er darf nichts aus den Fragebögen enthalten; das Werkzeug füllt ihn nie automatisch.
