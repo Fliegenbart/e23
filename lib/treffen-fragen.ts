@@ -1,3 +1,4 @@
+import type { Kreis } from "@/lib/feier-kreis";
 /**
  * What a guest is asked before an event, and what of it may reach someone
  * else. Shared by the form, the interfaces and the question writer.
@@ -112,4 +113,30 @@ export function ausListe(pair: string): boolean {
   for (let i = 0; i < pair.length; i++) seed = Math.imul(seed ^ pair.charCodeAt(i), 16777619) >>> 0;
   // The low bits pick the opener itself; these decide independently of them.
   return (seed >>> 16) % 3 === 0;
+}
+
+/** What the big screen shows of an event; the circle and the globe read the same thing. */
+export type Welt = {
+  name: string;
+  guests: { id: string; name: string; present: boolean }[];
+  /** Who should meet whom, with questions to start on, and whether they have met. */
+  links: { id: string; guests: [string, string]; questions: string[]; done: boolean }[];
+};
+/** Up to this many guests the circle is the better picture, above it the globe. */
+export const KREIS_BIS = 80;
+
+/** The same event in the shape the circle of the Christmas party draws. */
+export function alsKreis(welt: Welt): Kreis {
+  return {
+    guests: welt.guests.map((guest) => ({ id: guest.id, name: guest.name, photo: null, host: "", coming: true })),
+    links: welt.links,
+  };
+}
+
+/** Friendly colours for guests on the big screen; every guest keeps theirs. */
+export const FARBEN = ["#ff5a4e", "#ff9a1f", "#f2b705", "#22b573", "#10b3a8", "#2f96f5", "#7d68f0", "#ee5aa0"] as const;
+export function farbe(id: string) {
+  let seed = 0;
+  for (let i = 0; i < id.length; i++) seed = (Math.imul(seed, 31) + id.charCodeAt(i)) >>> 0;
+  return FARBEN[seed % FARBEN.length]!;
 }

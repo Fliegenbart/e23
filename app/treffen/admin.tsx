@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import type { GastZeile, Treffen } from "@/lib/treffen-store";
+import { KREIS_BIS } from "@/lib/treffen-fragen";
+import type { GastZeile, Treffen, Verbindung } from "@/lib/treffen-store";
 import "./treffen.css";
 
 async function send(body: unknown) {
@@ -14,7 +15,7 @@ async function send(body: unknown) {
   return (await response.json()) as { id?: string; added?: number };
 }
 
-export function Admin({ events, open, guests, failed }: { events: Treffen[]; open: string; guests: GastZeile[]; failed: boolean }) {
+export function Admin({ events, open, guests, links, failed }: { events: Treffen[]; open: string; guests: GastZeile[]; links: Verbindung[]; failed: boolean }) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [day, setDay] = useState("");
@@ -22,6 +23,10 @@ export function Admin({ events, open, guests, failed }: { events: Treffen[]; ope
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const [copied, setCopied] = useState("");
+  const [one, setOne] = useState("");
+  const [other, setOther] = useState("");
+  const nameOf = new Map(guests.map((guest) => [guest.id, guest.name]));
+  const byChance = links.filter((entry) => entry.source === "zufall").length;
   const current = events.find((event) => event.id === open);
 
   const run = async (work: () => Promise<string | void>) => {
@@ -112,7 +117,7 @@ export function Admin({ events, open, guests, failed }: { events: Treffen[]; ope
           <button disabled={busy}>Anlegen</button>
         </form>
         <p className="tr-quiet">
-          <a href="/treffen/globus">Globus mit 400 erfundenen Gästen ansehen</a>
+          <a href="/treffen/globus?ansicht=kreis">Beispiel ansehen: Kreis mit 60, Globus mit 400 erfundenen Gästen</a>
         </p>
       </section>
 
@@ -121,7 +126,7 @@ export function Admin({ events, open, guests, failed }: { events: Treffen[]; ope
           <h2>{current.name}</h2>
           <p className="tr-links">
             <a href={`/fotobox/checkin?event=${current.id}`}>Check-in-Station öffnen</a>
-            <a href={`/treffen/globus?event=${current.id}`}>Globus für den großen Bildschirm</a>
+            <a href={`/treffen/globus?event=${current.id}`}>Großer Bildschirm</a>
             <button
               type="button"
               className="tr-danger"
@@ -157,6 +162,94 @@ export function Admin({ events, open, guests, failed }: { events: Treffen[]; ope
             <textarea id="tr-names" value={names} onChange={(e) => setNames(e.target.value)} rows={5} placeholder={"Clara Öztürk\nJonas Beispiel"} />
             <button disabled={busy || !names.trim()}>Hinzufügen</button>
           </form>
+
+          {guests.length > 1 && (
+            <div className="tr-meet">
+              <h3>Wer wen treffen sollte</h3>
+              <p className="tr-quiet">
+                Diese Verbindungen sehen die Gäste von Anfang an auf dem großen Bildschirm, mit ein paar Fragen dazu. Ein Scan des Namensschilds hakt sie ab. Bis {KREIS_BIS} Gäste zeigt der Bildschirm den Kreis, darüber den Globus.
+              </p>
+              <p className="tr-links">
+                <span>
+                  {links.length} {links.length === 1 ? "Verbindung" : "Verbindungen"}, davon {byChance} per Zufall
+                </span>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    void run(async () => {
+                      const result = await send({ event: current.id, fill: true });
+                      return result.added ? `${result.added} Verbindungen ergänzt.` : "Alle Gäste haben schon genug Verbindungen.";
+                    })
+                  }
+                >
+                  Per Zufall auffüllen (3 pro Gast)
+                </button>
+                {byChance > 0 && (
+                  <button
+                    type="button"
+                    className="tr-danger"
+                    disabled={busy}
+                    onClick={() => {
+                      if (confirm("Alle zufälligen Verbindungen entfernen? Die von Hand angelegten bleiben.")) void run(async () => void (await send({ event: current.id, clearChance: true })));
+                    }}
+                  >
+                    Zufällige entfernen
+                  </button>
+                )}
+              </p>
+              <form
+                className="tr-pair"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!one || !other || one === other) return;
+                  void run(async () => {
+                    await send({ event: current.id, connect: [one, other] });
+                    setOther("");
+                  });
+                }}
+              >
+                <select value={one} onChange={(e) => setOne(e.target.value)} aria-label="Erster Gast">
+                  <option value="">Gast wählen</option>
+                  {guests.map((guest) => (
+                    <option key={guest.id} value={guest.id}>
+                      {guest.name}
+                    </option>
+                  ))}
+                </select>
+                <span>sollte treffen</span>
+                <select value={other} onChange={(e) => setOther(e.target.value)} aria-label="Zweiter Gast">
+                  <option value="">Gast wählen</option>
+                  {guests
+                    .filter((guest) => guest.id !== one)
+                    .map((guest) => (
+                      <option key={guest.id} value={guest.id}>
+                        {guest.name}
+                      </option>
+                    ))}
+                </select>
+                <button disabled={busy || !one || !other || one === other}>Verbinden</button>
+              </form>
+              {links.length > 0 && (
+                <details>
+                  <summary>Alle Verbindungen zeigen</summary>
+                  <ul className="tr-pairs">
+                    {links.map((entry) => (
+                      <li key={entry.id}>
+                        <span>
+                          {nameOf.get(entry.a)} – {nameOf.get(entry.b)}
+                          {entry.source === "zufall" && <em> Zufall</em>}
+                        </span>
+                        <button type="button" className="tr-danger" disabled={busy} onClick={() => void run(async () => void (await send({ removeLink: entry.id })))}>
+                          Entfernen
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </div>
+          )}
 
           {guests.length > 0 && (
             <>

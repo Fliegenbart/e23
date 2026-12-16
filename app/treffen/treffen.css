@@ -340,3 +340,66 @@ body:has(.tr) {
 .tr-add + .tr-links {
   margin-top: 2rem;
 }
+
+/* Hosts suggest who should meet whom. */
+.tr-meet {
+  display: grid;
+  gap: 0.8rem;
+  margin-top: 2rem;
+  padding-top: 1.4rem;
+  border-top: 1px solid var(--line);
+}
+.tr-meet h3,
+.tr-meet p {
+  margin: 0;
+}
+.tr-pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+.tr-pair select {
+  flex: 1 1 11rem;
+  min-width: 0;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.tr-pair span {
+  color: var(--muted);
+}
+.tr-meet summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.tr-pairs {
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+  max-height: 22rem;
+  overflow: auto;
+}
+.tr-pairs li {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.tr-pairs em {
+  color: var(--muted);
+  font-size: 0.8em;
+  font-style: normal;
+}
+.tr-pairs button {
+  padding: 0.3rem 0.7rem;
+  font-size: 0.8rem;
+}
+.tr-meet + .tr-links {
+  margin-top: 2rem;
+}

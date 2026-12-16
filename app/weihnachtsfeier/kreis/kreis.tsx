@@ -44,11 +44,35 @@ const plain = (text: string) =>
 export function KreisScreen({
   initial,
   embedded = false,
+  feed = "/api/anmeldung/kreis",
+  login = "/?next=weihnachtsfeier/kreis",
+  heading = ["Weihnachtsfeier", "Esplanade 23"],
+  legend = true,
+  ticking = true,
+  pool = fragenFuer,
+  bright = false,
+  tint,
 }: {
   initial: Kreis;
   /** Inside the guest page's tab instead of filling the page. */
   embedded?: boolean;
+  /** Where the circle fetches its guests and connections; empty for a fixed picture. */
+  feed?: string;
+  login?: string;
+  heading?: [string, string];
+  /** The dots say which host a guest comes from; other events have no such thing. */
+  legend?: boolean;
+  /** Guests tick off a meeting on the screen. Where a scan does that, they cannot. */
+  ticking?: boolean;
+  /** Questions for two guests who meet without a connection. */
+  pool?: (id: string) => string[];
+  /** A light stage instead of the dark one. */
+  bright?: boolean;
+  /** A colour per guest, where guests do not come from a host. */
+  tint?: (id: string) => string;
 }) {
+  const colourOf = (guest?: { id: string; host: string }) => (guest ? (tint?.(guest.id) ?? hostColour(guest.host)) : undefined);
+  const line = bright ? "#cfc6b6" : LINE;
   const [data, setData] = useState(initial);
   const frame = useRef<HTMLDivElement>(null);
   const [lit, setLit] = useState<string | null>(null);
@@ -106,13 +130,14 @@ export function KreisScreen({
 
   // New guests, connections and ticks arrive without anyone touching the screen.
   useEffect(() => {
+    if (!feed) return;
     const load = async () => {
       try {
-        const response = await fetch("/api/anmeldung/kreis", {
+        const response = await fetch(feed, {
           cache: "no-store",
         });
         if (response.status === 401) {
-          window.location.href = "/?next=weihnachtsfeier/kreis";
+          window.location.href = login;
           return;
         }
         if (response.ok) {
@@ -128,7 +153,7 @@ export function KreisScreen({
     if (embedded) load();
     const timer = window.setInterval(load, REFRESH);
     return () => window.clearInterval(timer);
-  }, [embedded]);
+  }, [embedded, feed, login]);
 
   // The spotlight walks through the connections that have not happened yet.
   useEffect(() => {
@@ -230,12 +255,12 @@ export function KreisScreen({
     if (!chosen || own.length) return null;
     const others = data.guests.filter((guest) => guest.coming && guest.id !== chosen.id);
     const loose = others.filter((guest) => !ties.get(guest.id));
-    const pool = loose.length ? loose : others;
+    const free = loose.length ? loose : others;
     const pairKey = (id: string) => [chosen.id, id].sort().join(" ");
-    const partner = [...pool].sort(
+    const partner = [...free].sort(
       (a, b) => seat(pairKey(a.id)) - seat(pairKey(b.id)) || a.id.localeCompare(b.id),
     )[0];
-    return partner ? { partner, questions: fragenFuer(pairKey(partner.id)) } : null;
+    return partner ? { partner, questions: pool(pairKey(partner.id)) } : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chosen?.id, own.length, data.guests, ties]);
   const found = useMemo(() => {
@@ -300,13 +325,13 @@ export function KreisScreen({
     <>
       <div
         ref={frame}
-        className={`kreis-frame${motion.running === "Ruhe" ? " is-still" : ""} ${embedded ? "is-embedded" : "is-page"}${idle ? " is-idle" : ""}`}
+        className={`kreis-frame${motion.running === "Ruhe" ? " is-still" : ""} ${embedded ? "is-embedded" : "is-page"}${idle ? " is-idle" : ""}${bright ? " is-hell" : ""}`}
         onClick={() => setPicked(null)}
       >
         <Stage className="kreis">
           <header className="kreis-head">
-            <strong>Weihnachtsfeier</strong>
-            <span>Esplanade 23</span>
+            <strong>{heading[0]}</strong>
+            <span>{heading[1]}</span>
           </header>
           <p className="kreis-count">
             <b>{data.guests.length}</b> Gäste · <b>{data.links.length}</b>{" "}
@@ -319,14 +344,16 @@ export function KreisScreen({
             )}
           </p>
 
-          <p className="kreis-legend">
-            <span>Kontakt von</span>
-            {hosts.map((host) => (
-              <b key={host.id} style={{ "--c": host.colour } as React.CSSProperties}>
-                {host.name}
-              </b>
-            ))}
-          </p>
+          {legend && (
+            <p className="kreis-legend">
+              <span>Kontakt von</span>
+              {hosts.map((host) => (
+                <b key={host.id} style={{ "--c": host.colour } as React.CSSProperties}>
+                  {host.name}
+                </b>
+              ))}
+            </p>
+          )}
 
           <div className="kreis-find" onClick={(event) => event.stopPropagation()}>
             <input
@@ -397,9 +424,9 @@ export function KreisScreen({
                       <defs>
                         <linearGradient id={gradient} gradientUnits="userSpaceOnUse"
                           x1={from.x} y1={from.y} x2={to.x} y2={to.y}>
-                          <stop stopColor={hostColour(byId.get(a)?.host ?? "") ?? LINE} />
-                          <stop offset=".5" stopColor={shining ? "#fff6de" : LINE} />
-                          <stop offset="1" stopColor={hostColour(byId.get(b)?.host ?? "") ?? LINE} />
+                          <stop stopColor={colourOf(byId.get(a)) ?? line} />
+                          <stop offset=".5" stopColor={shining ? (bright ? "#1f2430" : "#fff6de") : line} />
+                          <stop offset="1" stopColor={colourOf(byId.get(b)) ?? line} />
                         </linearGradient>
                       </defs>
                       <path
@@ -436,7 +463,7 @@ export function KreisScreen({
               const left = Math.cos(angle) < 0;
               const degrees = (angle * 180) / Math.PI + (left ? 180 : 0);
               const tie = ties.get(id) ?? 0;
-              const from = hostColour(guest.host);
+              const from = colourOf(guest);
               const radius = tie ? Math.min(6 + tie * 1.8, 12) : 5.5;
               const shining = litGuests.has(id);
               const tx = x + Math.cos(angle) * 22;
@@ -521,7 +548,7 @@ export function KreisScreen({
                       <img
                         key={guest.id}
                         src={`/api/anmeldung/foto?id=${guest.id}&v=${guest.photo}`}
-                        style={{ "--host": hostColour(guest.host) ?? GLOW } as React.CSSProperties}
+                        style={{ "--host": colourOf(guest) ?? GLOW } as React.CSSProperties}
                         alt=""
                       />
                     ),
@@ -558,7 +585,7 @@ export function KreisScreen({
                         className={link.done ? "is-done" : undefined}
                         style={
                           {
-                            "--c": hostColour(others[0]?.host ?? "") ?? "#f3f0e8",
+                            "--c": colourOf(others[0]) ?? (bright ? "#1f2430" : "#f3f0e8"),
                           } as React.CSSProperties
                         }
                       >
@@ -579,14 +606,20 @@ export function KreisScreen({
                         {link.questions.slice(0, 1).map((ask) => (
                           <q key={ask}>{ask}</q>
                         ))}
-                        <button
-                          type="button"
-                          className="kreis-met"
-                          aria-pressed={link.done}
-                          onClick={() => tick(link.id, !link.done)}
-                        >
-                          {link.done ? "✓ Getroffen" : "Getroffen?"}
-                        </button>
+                        {ticking ? (
+                          <button
+                            type="button"
+                            className="kreis-met"
+                            aria-pressed={link.done}
+                            onClick={() => tick(link.id, !link.done)}
+                          >
+                            {link.done ? "✓ Getroffen" : "Getroffen?"}
+                          </button>
+                        ) : (
+                          <span className={`kreis-met is-note${link.done ? " is-done" : ""}`}>
+                            {link.done ? "✓ Getroffen" : "Namensschild scannen"}
+                          </span>
+                        )}
                       </li>
                     );
                   })}

@@ -3,20 +3,23 @@ import { z } from "zod";
 import { authenticated } from "@/lib/auth";
 import { failure, json } from "@/lib/feier-http";
 import { treffenDb } from "@/lib/treffen-db";
-import { listBegegnungen, listTreffen } from "@/lib/treffen-store";
+import { alsKreis } from "@/lib/treffen-fragen";
+import { loadWelt } from "@/lib/treffen-welt";
 
 export const dynamic = "force-dynamic";
 
-/** Internal: guests and scans of one event for the globe, fetched again every few seconds. */
+/** Internal: guests, suggested meetings and what has happened, for the circle and the globe; fetched again every few seconds. */
 export async function GET(req: NextRequest) {
   if (!(await authenticated())) return json({ error: "unauthorized" }, 401);
   const event = z.uuid().safeParse(req.nextUrl.searchParams.get("event"));
   if (!event.success) return json({ error: "invalid" }, 400);
   try {
     const sql = await treffenDb();
-    const found = (await listTreffen(sql)).find((entry) => entry.id === event.data);
-    if (!found) return json({ error: "missing" }, 404);
-    return json({ name: found.name, ...(await listBegegnungen(sql, event.data)) });
+    const welt = await loadWelt(sql, event.data);
+    if (!welt) return json({ error: "missing" }, 404);
+    // The circle of the Christmas party draws the same event in its own shape.
+    if (req.nextUrl.searchParams.get("form") === "kreis") return json(alsKreis(welt));
+    return json(welt);
   } catch (error) {
     return failure(error);
   }
