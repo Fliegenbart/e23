@@ -421,3 +421,18 @@ body:has(.tr) {
   color: #b3261e;
   font-weight: 700;
 }
+
+.tr-pairs li input {
+  flex: 1 1 14rem;
+  min-width: 0;
+  padding: 0.3rem 0.5rem;
+  font-size: 0.85rem;
+}
+.tr-pairs li span {
+  flex: 0 1 16rem;
+}
+.tr .tr-welt {
+  width: 9rem;
+  padding: 0.25rem 0.45rem;
+  font-size: 0.85rem;
+}

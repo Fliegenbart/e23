@@ -1,5 +1,6 @@
 "use client";
 import { useId, useEffect, useMemo, useRef, useState } from "react";
+import { OHNE_WELT, weltFarben } from "@/lib/treffen-fragen";
 import type { Kreis } from "@/lib/feier-kreis";
 import { fragenFuer } from "@/lib/feier-fragen";
 import { modes, useCircleMotion, usePanelFit } from "./motion";
@@ -53,6 +54,7 @@ export function KreisScreen({
   bright = false,
   tint,
   wake = false,
+  worlds = false,
 }: {
   initial: Kreis;
   /** Inside the guest page's tab instead of filling the page. */
@@ -77,11 +79,18 @@ export function KreisScreen({
    * The words invite instead of telling anyone whom to meet.
    */
   wake?: boolean;
+  /**
+   * Guests carry the world they come from. Each world sits together and has
+   * one colour, so a thread from one colour to another crosses worlds.
+   */
+  worlds?: boolean;
 }) {
-  const colourOf = (guest?: { id: string; host: string }) => (guest ? (tint?.(guest.id) ?? hostColour(guest.host)) : undefined);
+  const [data, setData] = useState(initial);
+  const palette = useMemo(() => (worlds ? weltFarben(data.guests.map((guest) => guest.welt)) : new Map<string, string>()), [worlds, data.guests]);
+  const colourOf = (guest?: { id: string; host: string; welt?: string }) =>
+    guest ? (palette.size ? (palette.get(guest.welt ?? "") ?? OHNE_WELT) : (tint?.(guest.id) ?? hostColour(guest.host))) : undefined;
   // Asleep threads carry the picture on their own, so they are a little darker than the plain light lines.
   const line = wake ? "#a2988a" : bright ? "#cfc6b6" : LINE;
-  const [data, setData] = useState(initial);
   const frame = useRef<HTMLDivElement>(null);
   const [lit, setLit] = useState<string | null>(null);
   /** A guest someone tapped: the screen shows all of that guest's connections. */
@@ -183,6 +192,12 @@ export function KreisScreen({
    * the rim.
    */
   const nodes = useMemo(() => {
+    // With worlds, each world sits together; the threads between them then cross the middle by themselves.
+    if (palette.size) {
+      const names = [...palette.keys()];
+      const at = (welt?: string) => (welt && palette.has(welt) ? names.indexOf(welt) : names.length);
+      return [...data.guests].sort((a, b) => at(a.welt) - at(b.welt) || seat(a.id) - seat(b.id) || a.id.localeCompare(b.id)).map((guest) => guest.id);
+    }
     const order = data.guests
       .map((guest) => guest.id)
       .sort((a, b) => seat(a) - seat(b) || a.localeCompare(b));
@@ -210,7 +225,7 @@ export function KreisScreen({
       }
     }
     return order;
-  }, [data]);
+  }, [data, palette]);
   /** How many connections each guest has. */
   const ties = useMemo(() => {
     const map = new Map<string, number>();
@@ -358,6 +373,15 @@ export function KreisScreen({
               {hosts.map((host) => (
                 <b key={host.id} style={{ "--c": host.colour } as React.CSSProperties}>
                   {host.name}
+                </b>
+              ))}
+            </p>
+          )}
+          {palette.size > 0 && (
+            <p className="kreis-legend is-worlds">
+              {[...palette].map(([name, colour]) => (
+                <b key={name} style={{ "--c": colour } as React.CSSProperties}>
+                  {name}
                 </b>
               ))}
             </p>
@@ -619,9 +643,11 @@ export function KreisScreen({
                           {others.map((guest) => guest.name).join(" · ")}
                           {wake && link.chance && <i className="kreis-zufall">Zufall</i>}
                         </b>
-                        {link.questions.slice(0, 1).map((ask) => (
-                          <q key={ask}>{ask}</q>
-                        ))}
+                        {link.hint ? (
+                          <q className="is-hint">{link.hint}</q>
+                        ) : (
+                          link.questions.slice(0, 1).map((ask) => <q key={ask}>{ask}</q>)
+                        )}
                         {ticking ? (
                           <button
                             type="button"
@@ -658,6 +684,7 @@ export function KreisScreen({
                 {litLink.guests.map((id) => (
                   <strong key={id}>{byId.get(id)?.name}</strong>
                 ))}
+                {litLink.hint && <p className="kreis-hint">{litLink.hint}</p>}
                 {litLink.questions.length > 0 && (
                   <>
                     <small className="kreis-pick">

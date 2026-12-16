@@ -34,6 +34,8 @@ export type Treffen = {
 export type GastZeile = {
   id: string;
   name: string;
+  /** Where the guest comes from, as the hosts name it: a trade, a department, a city. Empty if they named none. */
+  welt: string;
   token: string;
   tag: string;
   answered: boolean;
@@ -61,6 +63,8 @@ export async function schema(sql: Sql) {
   await sql`CREATE TABLE IF NOT EXISTS e23_treffen_scans (id uuid PRIMARY KEY, event uuid NOT NULL REFERENCES e23_treffen(id) ON DELETE CASCADE, scanner uuid NOT NULL REFERENCES e23_treffen_gaeste(id) ON DELETE CASCADE, scanned uuid NOT NULL REFERENCES e23_treffen_gaeste(id) ON DELETE CASCADE, question text NOT NULL, source text NOT NULL CHECK(source IN ('ki','pool')), rating smallint CHECK(rating BETWEEN 1 AND 3), created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(scanner, scanned))`;
   // Who the hosts suggest should meet. a < b, so a pair exists once whichever way round it was entered.
   await sql`CREATE TABLE IF NOT EXISTS e23_treffen_verbindungen (id uuid PRIMARY KEY, event uuid NOT NULL REFERENCES e23_treffen(id) ON DELETE CASCADE, a uuid NOT NULL REFERENCES e23_treffen_gaeste(id) ON DELETE CASCADE, b uuid NOT NULL REFERENCES e23_treffen_gaeste(id) ON DELETE CASCADE, source varchar(8) NOT NULL DEFAULT 'hand', created_at timestamptz NOT NULL DEFAULT now(), UNIQUE (a, b))`;
+  await sql`ALTER TABLE e23_treffen_gaeste ADD COLUMN IF NOT EXISTS welt varchar(40) NOT NULL DEFAULT ''`;
+  await sql`ALTER TABLE e23_treffen_verbindungen ADD COLUMN IF NOT EXISTS hint varchar(200) NOT NULL DEFAULT ''`;
 }
 
 export async function listTreffen(sql: Sql) {
@@ -106,9 +110,17 @@ export async function addGaeste(sql: Sql, event: string, names: string[]) {
   }[];
   if (!found?.events) return 0;
   const room = names.slice(0, Math.max(0, GUEST_LIMIT - found.guests));
-  for (const name of room)
-    await sql`INSERT INTO e23_treffen_gaeste (id, event, name, token, tag) VALUES (${randomUUID()}, ${event}, ${name}, ${randomBytes(16).toString("base64url")}, ${randomBytes(6).toString("base64url")})`;
+  for (const line of room) {
+    // "Name; Welt", or the two columns of a spreadsheet pasted in.
+    const [name = "", welt = ""] = line.split(/[;\t]/).map((part) => part.trim());
+    if (!name) continue;
+    await sql`INSERT INTO e23_treffen_gaeste (id, event, name, welt, token, tag) VALUES (${randomUUID()}, ${event}, ${name.slice(0, 80)}, ${welt.slice(0, 40)}, ${randomBytes(16).toString("base64url")}, ${randomBytes(6).toString("base64url")})`;
+  }
   return room.length;
+}
+
+export async function setWelt(sql: Sql, id: string, welt: string) {
+  await sql`UPDATE e23_treffen_gaeste SET welt=${welt} WHERE id=${id}`;
 }
 
 export async function removeGast(sql: Sql, id: string) {
@@ -116,7 +128,7 @@ export async function removeGast(sql: Sql, id: string) {
 }
 
 export async function listGaeste(sql: Sql, event: string) {
-  return (await sql`SELECT id, name, token, tag, consent_at IS NOT NULL AS answered, checked_in_at IS NOT NULL AS checked_in FROM e23_treffen_gaeste WHERE event=${event} ORDER BY lower(name)`) as GastZeile[];
+  return (await sql`SELECT id, name, welt, token, tag, consent_at IS NOT NULL AS answered, checked_in_at IS NOT NULL AS checked_in FROM e23_treffen_gaeste WHERE event=${event} ORDER BY lower(name)`) as GastZeile[];
 }
 
 type Row = {
@@ -183,12 +195,19 @@ export async function rateScan(sql: Sql, id: string, scanner: string, rating: nu
   return rows.length > 0;
 }
 
-export type Verbindung = { id: string; a: string; b: string; source: "hand" | "zufall" };
+export type Verbindung = {
+  id: string;
+  a: string;
+  b: string;
+  source: "hand" | "zufall";
+  /** What the two could start from, in the hosts' words. Shown on the big screen, so never from a guest's answers. */
+  hint: string;
+};
 /** How many suggested meetings every guest should have. */
 export const PRO_GAST = 3;
 
 export async function listVerbindungen(sql: Sql, event: string) {
-  return (await sql`SELECT id, a, b, source FROM e23_treffen_verbindungen WHERE event=${event} ORDER BY created_at, id`) as Verbindung[];
+  return (await sql`SELECT id, a, b, source, hint FROM e23_treffen_verbindungen WHERE event=${event} ORDER BY created_at, id`) as Verbindung[];
 }
 
 /** Suggest that two guests of the same event meet. Returns false if they are not two guests of this event. */
@@ -199,6 +218,10 @@ export async function addVerbindung(sql: Sql, event: string, one: string, other:
   if (found.length !== 2) return false;
   await sql`INSERT INTO e23_treffen_verbindungen (id, event, a, b, source) VALUES (${randomUUID()}, ${event}, ${a}, ${b}, ${source}) ON CONFLICT (a, b) DO NOTHING`;
   return true;
+}
+
+export async function setHinweis(sql: Sql, id: string, hint: string) {
+  await sql`UPDATE e23_treffen_verbindungen SET hint=${hint} WHERE id=${id}`;
 }
 
 export async function removeVerbindung(sql: Sql, id: string) {
@@ -216,7 +239,9 @@ export async function clearZufall(sql: Sql, event: string) {
  * `random` is a parameter so that tests get the same draw every time.
  */
 export async function fillVerbindungen(sql: Sql, event: string, random: () => number = Math.random) {
-  const guests = ((await sql`SELECT id FROM e23_treffen_gaeste WHERE event=${event}`) as { id: string }[]).map((guest) => guest.id);
+  const rows = (await sql`SELECT id, welt FROM e23_treffen_gaeste WHERE event=${event}`) as { id: string; welt: string }[];
+  const guests = rows.map((guest) => guest.id);
+  const weltOf = new Map(rows.map((guest) => [guest.id, guest.welt]));
   const have = new Map(guests.map((id) => [id, new Set<string>()]));
   for (const link of await listVerbindungen(sql, event)) {
     have.get(link.a)?.add(link.b);
@@ -230,7 +255,9 @@ export async function fillVerbindungen(sql: Sql, event: string, random: () => nu
     const first = open[0];
     if (!first) break;
     const free = (list: string[]) => list.filter((id) => id !== first && !have.get(first)!.has(id));
-    const pool = free(open).length ? free(open) : free(guests);
+    // The interesting conversations cross from one world into another, so chance looks there first.
+    const far = (list: string[]) => list.filter((id) => weltOf.get(id) !== weltOf.get(first));
+    const pool = [far(free(open)), free(open), far(free(guests)), free(guests)].find((list) => list.length) ?? [];
     const other = pool[Math.floor(random() * pool.length)];
     if (!other) break;
     have.get(first)!.add(other);
@@ -249,7 +276,7 @@ export async function fillVerbindungen(sql: Sql, event: string, random: () => nu
  */
 export async function listBegegnungen(sql: Sql, event: string) {
   const [guests, links, scans] = await Promise.all([
-    sql`SELECT id, name, checked_in_at IS NOT NULL AS present FROM e23_treffen_gaeste WHERE event=${event} ORDER BY lower(name)`,
+    sql`SELECT id, name, welt, checked_in_at IS NOT NULL AS present FROM e23_treffen_gaeste WHERE event=${event} ORDER BY lower(name)`,
     listVerbindungen(sql, event),
     sql`SELECT scanner, scanned FROM e23_treffen_scans WHERE event=${event} ORDER BY created_at`,
   ]);
@@ -257,10 +284,10 @@ export async function listBegegnungen(sql: Sql, event: string) {
   const met = new Set((scans as { scanner: string; scanned: string }[]).map((scan) => key(scan.scanner, scan.scanned)));
   const suggested = new Set(links.map((link) => key(link.a, link.b)));
   return {
-    guests: guests as { id: string; name: string; present: boolean }[],
+    guests: guests as { id: string; name: string; welt: string; present: boolean }[],
     links: [
-      ...links.map((link) => ({ id: link.id, guests: [link.a, link.b] as [string, string], done: met.has(key(link.a, link.b)), chance: link.source === "zufall" })),
-      ...[...met].filter((pair) => !suggested.has(pair)).map((pair) => ({ id: pair, guests: pair.split(":") as [string, string], done: true, chance: false })),
+      ...links.map((link) => ({ id: link.id, guests: [link.a, link.b] as [string, string], done: met.has(key(link.a, link.b)), chance: link.source === "zufall", hint: link.hint })),
+      ...[...met].filter((pair) => !suggested.has(pair)).map((pair) => ({ id: pair, guests: pair.split(":") as [string, string], done: true, chance: false, hint: "" })),
     ],
   };
 }

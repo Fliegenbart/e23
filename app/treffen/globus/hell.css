@@ -145,3 +145,16 @@
   opacity: .7;
   vertical-align: middle;
 }
+
+/* Worlds: the legend, and what two guests could start from. */
+.is-hell .kreis-legend { color: #7a7468 }
+.is-hell .kreis-legend b { color: #1f2430 }
+.kreis-legend.is-worlds { flex-wrap: wrap; max-width: 70cqh; text-transform: none; letter-spacing: 0.02em }
+.kreis-hint {
+  margin: 1.6cqh 0 0;
+  font-size: clamp(15px, 2.6cqh, 40px);
+  font-weight: 600;
+  line-height: 1.25;
+  text-wrap: pretty;
+}
+.kreis-own q.is-hint { font-style: normal; font-weight: 600 }

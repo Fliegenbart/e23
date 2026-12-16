@@ -118,9 +118,10 @@ export function ausListe(pair: string): boolean {
 /** What the big screen shows of an event; the circle and the globe read the same thing. */
 export type Welt = {
   name: string;
-  guests: { id: string; name: string; present: boolean }[];
+  /** welt: where a guest comes from, as the hosts named it; empty if they named none. */
+  guests: { id: string; name: string; present: boolean; welt?: string }[];
   /** Who should meet whom, with questions to start on, and whether they have met. */
-  links: { id: string; guests: [string, string]; questions: string[]; done: boolean; /** Drawn by chance, not chosen by the hosts. */ chance: boolean }[];
+  links: { id: string; guests: [string, string]; questions: string[]; done: boolean; /** Drawn by chance, not chosen by the hosts. */ chance: boolean; /** What the two could start from, in the hosts' words. */ hint?: string }[];
 };
 /** Up to this many guests the circle is the better picture, above it the globe. */
 export const KREIS_BIS = 80;
@@ -128,7 +129,7 @@ export const KREIS_BIS = 80;
 /** The same event in the shape the circle of the Christmas party draws. */
 export function alsKreis(welt: Welt): Kreis {
   return {
-    guests: welt.guests.map((guest) => ({ id: guest.id, name: guest.name, photo: null, host: "", coming: true })),
+    guests: welt.guests.map((guest) => ({ id: guest.id, name: guest.name, photo: null, host: "" as const, coming: true, welt: guest.welt ?? "" })),
     links: welt.links,
   };
 }
@@ -139,4 +140,19 @@ export function farbe(id: string) {
   let seed = 0;
   for (let i = 0; i < id.length; i++) seed = (Math.imul(seed, 31) + id.charCodeAt(i)) >>> 0;
   return FARBEN[seed % FARBEN.length]!;
+}
+
+/** Guests of a world that the hosts did not name. */
+export const OHNE_WELT = "#a39b8e";
+
+/** A colour for every world the hosts named, the same wherever the event is drawn. Empty if they named none. */
+export function weltFarben(names: Iterable<string | undefined>): Map<string, string> {
+  const sorted = [...new Set([...names].filter((name): name is string => !!name))].sort((a, b) => a.localeCompare(b, "de"));
+  // Three steps round the palette, so neighbouring worlds are easy to tell apart.
+  return new Map(sorted.map((name, i) => [name, FARBEN[(i * 3) % FARBEN.length]!]));
+}
+
+/** Guests of one world next to each other; those without one come last. */
+export function nachWelt<T extends { name: string; welt?: string }>(guests: T[]): T[] {
+  return [...guests].sort((a, b) => Number(!a.welt) - Number(!b.welt) || (a.welt ?? "").localeCompare(b.welt ?? "", "de") || a.name.localeCompare(b.name, "de"));
 }

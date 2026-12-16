@@ -191,8 +191,8 @@ export function Admin({ events, open, guests, links, failed }: { events: Treffen
               });
             }}
           >
-            <label htmlFor="tr-names">Gäste hinzufügen, ein Name pro Zeile</label>
-            <textarea id="tr-names" value={names} onChange={(e) => setNames(e.target.value)} rows={5} placeholder={"Clara Öztürk\nJonas Beispiel"} />
+            <label htmlFor="tr-names">Gäste hinzufügen, ein Name pro Zeile. Wer mag, ergänzt nach einem Semikolon die Welt, aus der jemand kommt (Branche, Bereich, Ort).</label>
+            <textarea id="tr-names" value={names} onChange={(e) => setNames(e.target.value)} rows={5} placeholder={"Clara Öztürk; Logistik\nJonas Beispiel; Musik"} />
             <button disabled={busy || !names.trim()}>Hinzufügen</button>
           </form>
 
@@ -265,7 +265,10 @@ export function Admin({ events, open, guests, links, failed }: { events: Treffen
               </form>
               {links.length > 0 && (
                 <details>
-                  <summary>Alle Verbindungen zeigen</summary>
+                  <summary>Alle Verbindungen und ihre Anknüpfungspunkte</summary>
+                  <p className="tr-quiet">
+                    Ein Anknüpfungspunkt sagt in einem Satz, wovon die beiden ausgehen könnten. Er steht für alle sichtbar auf dem großen Bildschirm: also nichts aus den Fragebögen, nur was ihr öffentlich sagen würdet.
+                  </p>
                   <ul className="tr-pairs">
                     {links.map((entry) => (
                       <li key={entry.id}>
@@ -273,6 +276,16 @@ export function Admin({ events, open, guests, links, failed }: { events: Treffen
                           {nameOf.get(entry.a)} – {nameOf.get(entry.b)}
                           {entry.source === "zufall" && <em> Zufall</em>}
                         </span>
+                        <input
+                          defaultValue={entry.hint}
+                          maxLength={200}
+                          placeholder="Anknüpfungspunkt (optional)"
+                          aria-label={`Anknüpfungspunkt für ${nameOf.get(entry.a)} und ${nameOf.get(entry.b)}`}
+                          onBlur={(e) => {
+                            const hint = e.target.value.trim();
+                            if (hint !== entry.hint) void run(async () => void (await send({ link: entry.id, hint })));
+                          }}
+                        />
                         <button type="button" className="tr-danger" disabled={busy} onClick={() => void run(async () => void (await send({ removeLink: entry.id })))}>
                           Entfernen
                         </button>
@@ -296,6 +309,7 @@ export function Admin({ events, open, guests, links, failed }: { events: Treffen
                 <thead>
                   <tr>
                     <th>Gast</th>
+                    <th>Welt</th>
                     <th>Fragebogen</th>
                     <th>Eingecheckt</th>
                     <th />
@@ -305,6 +319,19 @@ export function Admin({ events, open, guests, links, failed }: { events: Treffen
                   {guests.map((guest) => (
                     <tr key={guest.id}>
                       <td>{guest.name}</td>
+                      <td>
+                        <input
+                          className="tr-welt"
+                          defaultValue={guest.welt}
+                          maxLength={40}
+                          placeholder="–"
+                          aria-label={`Welt von ${guest.name}`}
+                          onBlur={(e) => {
+                            const welt = e.target.value.trim();
+                            if (welt !== guest.welt) void run(async () => void (await send({ guest: guest.id, welt })));
+                          }}
+                        />
+                      </td>
                       <td>{guest.answered ? "ausgefüllt" : "offen"}</td>
                       <td>{guest.checked_in ? "ja" : "–"}</td>
                       <td className="tr-actions">
