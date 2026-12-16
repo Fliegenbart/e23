@@ -120,7 +120,7 @@ export type Welt = {
   name: string;
   guests: { id: string; name: string; present: boolean }[];
   /** Who should meet whom, with questions to start on, and whether they have met. */
-  links: { id: string; guests: [string, string]; questions: string[]; done: boolean }[];
+  links: { id: string; guests: [string, string]; questions: string[]; done: boolean; /** Drawn by chance, not chosen by the hosts. */ chance: boolean }[];
 };
 /** Up to this many guests the circle is the better picture, above it the globe. */
 export const KREIS_BIS = 80;

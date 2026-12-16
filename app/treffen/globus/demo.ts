@@ -26,7 +26,7 @@ export function demo(count = 400): Welt {
       if (i === j || pairs.has(id) || pairs.size >= Math.round(count * 1.5)) continue;
       pairs.add(id);
       const done = guests[i]!.present && guests[j]!.present && random() < 0.3;
-      links.push({ id: `demo-${id}`, guests: [guests[i]!.id, guests[j]!.id], questions: auswahl(einstiege, id), done });
+      links.push({ id: `demo-${id}`, guests: [guests[i]!.id, guests[j]!.id], questions: auswahl(einstiege, id), done, chance: step === 113 && random() < 0.5 });
     }
   }
   return { name: `Beispiel mit ${count} Gästen`, guests, links };

@@ -403,3 +403,21 @@ body:has(.tr) {
 .tr-meet + .tr-links {
   margin-top: 2rem;
 }
+
+.tr-end {
+  display: grid;
+  gap: 0.2rem;
+  font-size: 0.8rem;
+}
+.tr-frist {
+  align-items: end;
+  margin: 0.8rem 0 1.2rem;
+}
+.tr-frist p {
+  flex: 1 1 100%;
+  margin: 0;
+}
+.tr-warn {
+  color: #b3261e;
+  font-weight: 700;
+}

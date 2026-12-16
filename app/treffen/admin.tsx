@@ -15,10 +15,14 @@ async function send(body: unknown) {
   return (await response.json()) as { id?: string; added?: number };
 }
 
+const zeit = (at: string | Date) => new Date(at).toLocaleString("de-DE", { weekday: "short", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) + " Uhr";
+
 export function Admin({ events, open, guests, links, failed }: { events: Treffen[]; open: string; guests: GastZeile[]; links: Verbindung[]; failed: boolean }) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [day, setDay] = useState("");
+  const [end, setEnd] = useState("");
+  const [later, setLater] = useState("");
   const [names, setNames] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
@@ -105,15 +109,20 @@ export function Admin({ events, open, guests, links, failed }: { events: Treffen
           onSubmit={(e) => {
             e.preventDefault();
             void run(async () => {
-              const made = await send({ create: { name, day } });
+              const made = await send({ create: { name, day, end: new Date(end).toISOString() } });
               setName("");
               setDay("");
+              setEnd("");
               if (made.id) router.push(`/treffen?e=${made.id}`);
             });
           }}
         >
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name der Veranstaltung" maxLength={120} required />
           <input value={day} onChange={(e) => setDay(e.target.value)} placeholder="Datum (frei)" maxLength={40} />
+          <label className="tr-end">
+            Ende der Veranstaltung
+            <input type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} required />
+          </label>
           <button disabled={busy}>Anlegen</button>
         </form>
         <p className="tr-quiet">
@@ -142,6 +151,30 @@ export function Admin({ events, open, guests, links, failed }: { events: Treffen
               Veranstaltung und alle Daten löschen
             </button>
           </p>
+          <form
+            className="tr-row tr-frist"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!later) return;
+              void run(async () => {
+                await send({ event: current.id, end: new Date(later).toISOString() });
+                setLater("");
+              });
+            }}
+          >
+            {current.ends_at ? (
+              <p>
+                Endet am {zeit(current.ends_at)}. Alles wird am <strong>{zeit(new Date(new Date(current.ends_at).getTime() + 24 * 3_600_000))}</strong> automatisch gelöscht: Gäste, Antworten, Verbindungen, Begegnungen.
+              </p>
+            ) : (
+              <p className="tr-warn">Kein Ende eingetragen. Diese Veranstaltung wird nicht automatisch gelöscht.</p>
+            )}
+            <label className="tr-end">
+              {current.ends_at ? "Ende ändern" : "Ende der Veranstaltung"}
+              <input type="datetime-local" value={later} onChange={(e) => setLater(e.target.value)} required />
+            </label>
+            <button disabled={busy}>Speichern</button>
+          </form>
           <form
             className="tr-add"
             onSubmit={(e) => {

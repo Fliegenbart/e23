@@ -19,7 +19,7 @@ Nicht pauschal beruhigen. Zuerst nach den konkreten Bedenken fragen und offenleg
 
 ## Was wir nicht versprechen können, bevor es erledigt ist
 
-- [ ] **Löschung:** Das Formular verspricht Löschung nach der Veranstaltung, sie passiert aber nur von Hand. Eine automatische Frist fehlt.
+- [x] **Löschung:** Jede Veranstaltung hat ein Ende. 24 Stunden danach werden Gäste, Antworten, Verbindungen und Begegnungen automatisch gelöscht (täglicher Lauf plus Prüfung bei jeder Nutzung). Offen: `CRON_SECRET` auf Vercel prüfen; Veranstaltungen ohne eingetragenes Ende werden nicht gelöscht.
 - [ ] **Information der Gäste:** Das Formular sagt nicht, dass der Bildschirm Namen zeigt und wer wen getroffen hat.
 - [ ] **KI-Verarbeitung:** Die Antworten gehen an Anthropic. Dafür braucht es einen Auftragsverarbeitungsvertrag und eine Regelung zur Übermittlung in die USA. Ob das vorliegt, ist ungeprüft. Freitext kann außerdem Persönliches enthalten, auch ohne Namen.
 - [ ] **Hosting:** Vercel und Neon sind Unterauftragsverarbeiter. Region und Verträge sind ungeprüft.
@@ -35,7 +35,6 @@ Die Variante ohne KI und Fragebogen ist der stärkste Hebel: Sie nimmt die heike
 
 ## Nächste Schritte im Tool
 
-- Automatische Löschung nach einer Frist
 - Satz im Formular über den großen Bildschirm
 - Schalter „ohne KI“ pro Veranstaltung
 - Einseitige Datenfluss-Übersicht für Kunden

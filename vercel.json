@@ -6,6 +6,10 @@
     {
       "path": "/api/wand/feeds",
       "schedule": "23 3 * * *"
+    },
+    {
+      "path": "/api/treffen/aufraeumen",
+      "schedule": "47 4 * * *"
     }
   ]
 }

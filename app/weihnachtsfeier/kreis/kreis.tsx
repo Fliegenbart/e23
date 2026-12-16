@@ -52,6 +52,7 @@ export function KreisScreen({
   pool = fragenFuer,
   bright = false,
   tint,
+  wake = false,
 }: {
   initial: Kreis;
   /** Inside the guest page's tab instead of filling the page. */
@@ -70,9 +71,16 @@ export function KreisScreen({
   bright?: boolean;
   /** A colour per guest, where guests do not come from a host. */
   tint?: (id: string) => string;
+  /**
+   * Every connection is a conversation that could happen: a quiet thread in
+   * one tone. A meeting wakes it, and it stays in the two guests' colours.
+   * The words invite instead of telling anyone whom to meet.
+   */
+  wake?: boolean;
 }) {
   const colourOf = (guest?: { id: string; host: string }) => (guest ? (tint?.(guest.id) ?? hostColour(guest.host)) : undefined);
-  const line = bright ? "#cfc6b6" : LINE;
+  // Asleep threads carry the picture on their own, so they are a little darker than the plain light lines.
+  const line = wake ? "#a2988a" : bright ? "#cfc6b6" : LINE;
   const [data, setData] = useState(initial);
   const frame = useRef<HTMLDivElement>(null);
   const [lit, setLit] = useState<string | null>(null);
@@ -335,11 +343,11 @@ export function KreisScreen({
           </header>
           <p className="kreis-count">
             <b>{data.guests.length}</b> Gäste · <b>{data.links.length}</b>{" "}
-            {data.links.length === 1 ? "Verbindung" : "Verbindungen"}
+            {wake ? (data.links.length === 1 ? "mögliches Gespräch" : "mögliche Gespräche") : data.links.length === 1 ? "Verbindung" : "Verbindungen"}
             {met > 0 && (
               <>
                 {" "}
-                · <b>{met}</b> schon getroffen
+                · <b>{met}</b> {wake ? "geweckt" : "schon getroffen"}
               </>
             )}
           </p>
@@ -417,6 +425,8 @@ export function KreisScreen({
                 link.guests.slice(i + 1).map((b) => {
                   const d = curve(a, b);
                   const shining = active.has(link.id);
+                  // Asleep: one quiet tone. Awake, or in the light: the two guests' colours.
+                  const asleep = wake && !link.done && !shining;
                   const from = spot(a), to = spot(b);
                   const gradient = prefix + "-" + index + "-" + i + "-" + seats.get(b);
                   return (
@@ -424,20 +434,20 @@ export function KreisScreen({
                       <defs>
                         <linearGradient id={gradient} gradientUnits="userSpaceOnUse"
                           x1={from.x} y1={from.y} x2={to.x} y2={to.y}>
-                          <stop stopColor={colourOf(byId.get(a)) ?? line} />
+                          <stop stopColor={(asleep ? undefined : colourOf(byId.get(a))) ?? line} />
                           {/* On paper a lit connection keeps the guests' colours; in the dark room it glows. */}
-                          {!(bright && shining) && <stop offset=".5" stopColor={shining ? "#fff6de" : line} />}
-                          <stop offset="1" stopColor={colourOf(byId.get(b)) ?? line} />
+                          {!(bright && shining) && !(wake && link.done) && <stop offset=".5" stopColor={shining ? "#fff6de" : line} />}
+                          <stop offset="1" stopColor={(asleep ? undefined : colourOf(byId.get(b))) ?? line} />
                         </linearGradient>
                       </defs>
                       <path
                         d={d}
                         fill="none"
                         stroke={"url(#" + gradient + ")"}
-                        strokeWidth={shining ? 2.8 : 1.25}
-                        opacity={shining ? 1 : dimming ? 0.32 : 0.65}
+                        strokeWidth={shining ? 2.8 : wake ? (link.done ? 2.2 : 1.1) : 1.25}
+                        opacity={shining ? 1 : wake ? (link.done ? (dimming ? 0.5 : 0.95) : dimming ? 0.35 : 0.7) : dimming ? 0.32 : 0.65}
                         pathLength={1}
-                        className={`kreis-line${link.done ? " is-done" : ""}`}
+                        className={`kreis-line${link.done ? " is-done" : ""}${wake ? " is-wake" : ""}${link.chance ? " is-chance" : ""}`}
                         style={
                           {
                             "--d": `${0.6 + index * 0.16}s`,
@@ -561,16 +571,18 @@ export function KreisScreen({
                 <small>
                   {own.length === 0
                     ? chance
-                      ? "Eine Begegnung für"
+                      ? wake ? "Ein Gespräch, das der Zufall anbietet" : "Eine Begegnung für"
                       : "Noch ohne Verbindung"
-                    : own.length === 1
-                      ? "Eine Verbindung von"
-                      : `${own.length} Verbindungen von`}
+                    : wake
+                      ? own.length === 1 ? "Ein mögliches Gespräch für" : `${own.length} mögliche Gespräche für`
+                      : own.length === 1
+                        ? "Eine Verbindung von"
+                        : `${own.length} Verbindungen von`}
                 </small>
                 <strong>{chosen.name}</strong>
                 {chance && (
                   <>
-                    <small className="kreis-chance">Lern doch kennen</small>
+                    <small className="kreis-chance">{wake ? "Vielleicht mit" : "Lern doch kennen"}</small>
                     <strong>{chance.partner.name}</strong>
                     <q>{chance.questions[0]}</q>
                   </>
@@ -603,7 +615,10 @@ export function KreisScreen({
                               ),
                           )}
                         </span>
-                        <b>{others.map((guest) => guest.name).join(" · ")}</b>
+                        <b>
+                          {others.map((guest) => guest.name).join(" · ")}
+                          {wake && link.chance && <i className="kreis-zufall">Zufall</i>}
+                        </b>
                         {link.questions.slice(0, 1).map((ask) => (
                           <q key={ask}>{ask}</q>
                         ))}
@@ -618,7 +633,7 @@ export function KreisScreen({
                           </button>
                         ) : (
                           <span className={`kreis-met is-note${link.done ? " is-done" : ""}`}>
-                            {link.done ? "✓ Getroffen" : "Namensschild scannen"}
+                            {link.done ? (wake ? "✓ Geweckt" : "✓ Getroffen") : "Namensschild scannen"}
                           </span>
                         )}
                       </li>
@@ -630,9 +645,15 @@ export function KreisScreen({
             ) : litLink ? (
               <>
                 <small>
-                  {litLink.done
-                    ? "Haben sich schon getroffen"
-                    : "Sollten sich kennenlernen"}
+                  {wake
+                    ? litLink.done
+                      ? "Dieses Gespräch ist geweckt"
+                      : litLink.chance
+                        ? "Der Zufall bietet ein Gespräch an"
+                        : "Zwischen euch schlummert ein Gespräch"
+                    : litLink.done
+                      ? "Haben sich schon getroffen"
+                      : "Sollten sich kennenlernen"}
                 </small>
                 {litLink.guests.map((id) => (
                   <strong key={id}>{byId.get(id)?.name}</strong>
@@ -640,7 +661,9 @@ export function KreisScreen({
                 {litLink.questions.length > 0 && (
                   <>
                     <small className="kreis-pick">
-                      {litLink.questions.length > 1
+                      {wake
+                        ? "Ein möglicher Anfang"
+                        : litLink.questions.length > 1
                         ? "Sucht euch eine Frage aus"
                         : "Eure Frage"}
                     </small>
@@ -656,8 +679,8 @@ export function KreisScreen({
               </>
             ) : (
               <>
-                <small>Wer sollte</small>
-                <strong>wen kennenlernen?</strong>
+                <small>{wake ? "Was könnte" : "Wer sollte"}</small>
+                <strong>{wake ? "hier entstehen?" : "wen kennenlernen?"}</strong>
               </>
             )}
           </div>

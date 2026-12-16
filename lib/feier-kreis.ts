@@ -19,7 +19,7 @@ export type Kreis = {
     /** Not declined: may be suggested to a guest who has no connection yet. */
     coming: boolean;
   }[];
-  links: { id: string; guests: string[]; questions: string[]; done: boolean }[];
+  links: { id: string; guests: string[]; questions: string[]; done: boolean; chance?: boolean }[];
 };
 
 export async function loadKreis(): Promise<Kreis> {

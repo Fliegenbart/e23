@@ -147,3 +147,38 @@ test("hosts suggest who should meet; chance fills up, and a scan ticks a suggest
   await store.removeVerbindung(sql, kept[0]!.id);
   assert.equal((await store.listVerbindungen(sql, event)).length, 0);
 });
+
+test("an event is deleted a day after it ended, and not before", async () => {
+  const sql = await database();
+  const now = new Date("2026-03-13T12:00:00Z");
+  const old = await store.createTreffen(sql, "Vorbei", "11. März", "2026-03-12T11:00:00Z");
+  const fresh = await store.createTreffen(sql, "Gestern Abend", "12. März", "2026-03-12T22:00:00Z");
+  const open = await store.createTreffen(sql, "Ohne Ende", "");
+  for (const event of [old, fresh, open]) await store.addGaeste(sql, event, ["Clara Öztürk", "Jonas Beispiel"]);
+  const [clara, jonas] = await store.listGaeste(sql, old);
+  await store.addVerbindung(sql, old, clara!.id, jonas!.id, "hand");
+
+  assert.equal(await store.purgeAbgelaufen(sql, now), 1);
+  assert.deepEqual((await store.listTreffen(sql)).map((event) => event.name).sort(), ["Gestern Abend", "Ohne Ende"]);
+  // Nothing of the guests is left behind.
+  assert.equal((await store.listGaeste(sql, old)).length, 0);
+  assert.equal((await store.listVerbindungen(sql, old)).length, 0);
+  assert.equal(await store.gastByToken(sql, clara!.token), null);
+
+  // Moving the end forward brings the deletion forward.
+  await store.setEnde(sql, open, "2026-03-10T20:00:00Z");
+  assert.equal(await store.purgeAbgelaufen(sql, now), 1);
+  assert.equal(await store.purgeAbgelaufen(sql, now), 0);
+});
+
+test("the screen knows which connections chance drew", async () => {
+  const sql = await database();
+  const event = await store.createTreffen(sql, "Empfang", "");
+  await store.addGaeste(sql, event, ["A", "B", "C", "D"]);
+  const [a, b] = await store.listGaeste(sql, event);
+  await store.addVerbindung(sql, event, a!.id, b!.id, "hand");
+  await store.fillVerbindungen(sql, event);
+  const { links } = await store.listBegegnungen(sql, event);
+  assert.equal(links.find((link) => link.guests.includes(a!.id) && link.guests.includes(b!.id))!.chance, false);
+  assert.ok(links.some((link) => link.chance));
+});

@@ -109,7 +109,7 @@ const RIBBON = {
   vertexShader: `attribute vec3 color; attribute float along; attribute float across; attribute float seed;
     varying vec3 vColor; varying float vAlong; varying float vAcross; varying float vSeed; varying float vFacing;
     void main() { vColor = color; vAlong = along; vAcross = across; vSeed = seed; vFacing = normalize(normalMatrix * normalize(position)).z; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  fragmentShader: `uniform float strength; uniform float time; uniform float speed; uniform float back;
+  fragmentShader: `uniform float strength; uniform float time; uniform float speed; uniform float back; uniform float mono; uniform float dash; uniform vec3 tone;
     varying vec3 vColor; varying float vAlong; varying float vAcross; varying float vSeed; varying float vFacing;
     void main() {
       // The far side shines through the glass, faintly; the near side softens towards the edge of the ball.
@@ -119,8 +119,10 @@ const RIBBON = {
       float at = fract(time * speed * (0.7 + 0.6 * vSeed) + vSeed * 7.0);
       float spark = exp(-pow((vAlong - at) * 12.0, 2.0)) * step(0.001, speed);
       float body = 0.6 + 0.4 * sin(3.14159 * vAlong);
-      float alpha = (strength * body + spark * min(1.0, strength * 2.4)) * edge * ends * side;
-      gl_FragColor = vec4(mix(vColor, vec3(1.0), spark * 0.7), alpha);
+      // A thread drawn by chance is dashed; one that is asleep has one quiet tone instead of the guests' colours.
+      float gaps = dash > 0.5 ? smoothstep(0.2, 0.27, abs(fract(vAlong * dash) - 0.5)) : 1.0;
+      float alpha = (strength * body + spark * min(1.0, strength * 2.4)) * edge * ends * side * gaps;
+      gl_FragColor = vec4(mix(mix(vColor, tone, mono), vec3(1.0), spark * 0.7 * (1.0 - mono)), alpha);
     }`,
 };
 
@@ -162,13 +164,21 @@ function createScene(canvas: HTMLCanvasElement, layer: HTMLElement, still: boole
   let spot: [number, number] | null = null;
 
   /** One set of ribbons, drawn twice: behind the glass and in front of it. */
-  const ribbon = (order: number, speed: number) => {
+  const ribbon = (order: number, speed: number, asleep = false, dash = 0) => {
     const materials = [true, false].map(
       (back) =>
         new THREE.ShaderMaterial({
           ...RIBBON,
           ...flat,
-          uniforms: { strength: { value: 0 }, speed: { value: still ? 0 : speed }, time: clock, back: { value: back ? 1 : 0 } },
+          uniforms: {
+            strength: { value: 0 },
+            speed: { value: still ? 0 : speed },
+            time: clock,
+            back: { value: back ? 1 : 0 },
+            mono: { value: asleep ? 1 : 0 },
+            dash: { value: dash },
+            tone: { value: new THREE.Color("#7f8798").convertLinearToSRGB() },
+          },
           side: THREE.DoubleSide,
         }),
     );
@@ -197,9 +207,11 @@ function createScene(canvas: HTMLCanvasElement, layer: HTMLElement, still: boole
       },
     };
   };
-  const open = ribbon(5, 0.14);
-  // Meetings that have happened are fuller and wider.
-  const met = ribbon(6, 0.14);
+  // Conversations that could happen: fine threads in one quiet tone, slow. Those drawn by chance are dashed.
+  const open = ribbon(5, 0.05, true);
+  const maybe = ribbon(5, 0.05, true, 9);
+  // A meeting wakes its thread: wide, bright, in the two guests' colours.
+  const met = ribbon(6, 0.16);
   const own = ribbon(7, 0.34);
 
   const labels = Array.from({ length: LABELS }, () => {
@@ -251,11 +263,13 @@ function createScene(canvas: HTMLCanvasElement, layer: HTMLElement, still: boole
     geometry.setIndex(corners);
     return geometry;
   };
-  const pairs = (which?: boolean) =>
+  const pairs = (which?: boolean, chance?: boolean) =>
     welt.links.flatMap((link) => {
       const x = index.get(link.guests[0]);
       const y = index.get(link.guests[1]);
-      return x === undefined || y === undefined || x === y || (which !== undefined && link.done !== which) ? [] : [[x, y] as [number, number]];
+      return x === undefined || y === undefined || x === y || (which !== undefined && link.done !== which) || (chance !== undefined && link.chance !== chance)
+        ? []
+        : [[x, y] as [number, number]];
     });
 
   // On a small screen the same ribbons would cover the globe, so they are drawn fainter there.
@@ -283,8 +297,9 @@ function createScene(canvas: HTMLCanvasElement, layer: HTMLElement, still: boole
     const mine: [number, number][] = focus ? [...partners].map((other) => [chosen!, other]) : spot ? [spot] : [];
     own.set(mine, width() * 2.4);
     own.strength(1);
-    open.strength((focus ? 0.07 : 0.28) * thin);
-    met.strength((focus ? 0.1 : 0.62) * thin);
+    open.strength((focus ? 0.07 : 0.3) * thin);
+    maybe.strength((focus ? 0.07 : 0.3) * thin);
+    met.strength((focus ? 0.14 : 0.9) * thin);
   };
 
   const setWorld = (next: Welt) => {
@@ -312,8 +327,9 @@ function createScene(canvas: HTMLCanvasElement, layer: HTMLElement, still: boole
       });
       globe.add(...dots);
     }
-    open.set(pairs(false), width());
-    met.set(pairs(true), width() * 1.35);
+    open.set(pairs(false, false), width() * 0.7);
+    maybe.set(pairs(false, true), width() * 0.7);
+    met.set(pairs(true), width() * 1.9);
     select(keep);
   };
 
@@ -491,7 +507,7 @@ function createScene(canvas: HTMLCanvasElement, layer: HTMLElement, still: boole
       canvas.removeEventListener("pointerup", release);
       canvas.removeEventListener("pointercancel", release);
       labels.forEach((el) => el.remove());
-      [open, met, own].forEach((entry) => entry.dispose());
+      [open, maybe, met, own].forEach((entry) => entry.dispose());
       dots[0]?.geometry.dispose();
       dotMaterials.forEach((material) => material.dispose());
       [body, halo].forEach((mesh) => {
@@ -613,7 +629,7 @@ export function Globus({ event, initial }: { event: string; initial: Welt }) {
       .filter((link) => link.guests.includes(person.id))
       .map((link) => {
         const other = link.guests[0] === person.id ? link.guests[1] : link.guests[0];
-        return { id: link.id, other, name: names.get(other) ?? "", question: link.questions[0] ?? "", done: link.done };
+        return { id: link.id, other, name: names.get(other) ?? "", question: link.questions[0] ?? "", done: link.done, chance: link.chance };
       })
       .filter((entry) => entry.name)
       .sort((a, b) => Number(a.done) - Number(b.done));
@@ -628,7 +644,7 @@ export function Globus({ event, initial }: { event: string; initial: Welt }) {
     if (busy || !spot) return null;
     const link = welt.links.find((entry) => entry.guests.includes(spot[0]) && entry.guests.includes(spot[1]));
     const pair = spot.flatMap((id) => welt.guests.find((guest) => guest.id === id) ?? []);
-    return link && pair.length === 2 ? { id: link.id, pair, question: link.questions[0] ?? "" } : null;
+    return link && pair.length === 2 ? { id: link.id, pair, question: link.questions[0] ?? "", chance: link.chance } : null;
   }, [busy, spot, welt]);
   const present = welt.guests.filter((guest) => guest.present).length;
   const happened = welt.links.filter((link) => link.done).length;
@@ -651,7 +667,7 @@ export function Globus({ event, initial }: { event: string; initial: Welt }) {
         {problem && <p className="gl-problem">{problem}</p>}
         {person ? (
           <div className="gl-card" key={person.id}>
-            <p className="gl-eyebrow">{own.length ? "Triff heute" : "Noch niemand vorgeschlagen"}</p>
+            <p className="gl-eyebrow">{own.length === 0 ? "Noch alles offen" : own.length === 1 ? "Ein mögliches Gespräch für" : `${own.length} mögliche Gespräche für`}</p>
             <h2>{person.name}</h2>
             {own.length ? (
               <ul className="gl-met">
@@ -660,13 +676,14 @@ export function Globus({ event, initial }: { event: string; initial: Welt }) {
                     <button type="button" style={{ "--c": farbe(entry.other) } as React.CSSProperties} onClick={() => pick(entry.other)}>
                       {entry.name}
                     </button>
-                    {entry.done ? <small>Getroffen</small> : <q>{entry.question}</q>}
+                    {entry.chance && !entry.done && <i className="gl-zufall">Zufall</i>}
+                    {entry.done ? <small>Geweckt</small> : <q>{entry.question}</q>}
                   </li>
                 ))}
                 {own.length > 5 && <li className="gl-quiet">und {own.length - 5} weitere</li>}
               </ul>
             ) : (
-              <p>Scanne das Namensschild von jemandem, den du noch nicht kennst. Dann erscheint hier euer Bogen.</p>
+              <p>Scanne das Namensschild von jemandem, den du noch nicht kennst. Dann leuchtet hier euer Faden.</p>
             )}
             <button type="button" className="gl-back" onClick={() => setChosen(null)}>
               Fertig
@@ -675,11 +692,14 @@ export function Globus({ event, initial }: { event: string; initial: Welt }) {
         ) : (
           <div className="gl-hero" key="hero">
             <h2>
-              Wen solltest du <em>treffen?</em>
+              Was könnte hier <em>entstehen?</em>
             </h2>
             {shown ? (
               <div className="gl-spot" key={shown.id}>
-                <p className="gl-eyebrow">Sollten sich kennenlernen</p>
+                <p className="gl-eyebrow">
+                  {shown.chance ? "Der Zufall bietet ein Gespräch an" : "Hier schlummert ein Gespräch"}
+                  {shown.chance && <i className="gl-zufall">Zufall</i>}
+                </p>
                 <p className="gl-pair">
                   {shown.pair.map((guest) => (
                     <button type="button" key={guest.id} style={{ "--c": farbe(guest.id) } as React.CSSProperties} onClick={() => pick(guest.id)}>
@@ -690,7 +710,7 @@ export function Globus({ event, initial }: { event: string; initial: Welt }) {
                 {shown.question && <q>{shown.question}</q>}
               </div>
             ) : (
-              <p>Jeder Punkt ist ein Gast, jeder Bogen eine Begegnung, die wir vorschlagen. Tippe auf einen Namen.</p>
+              <p>Jeder Punkt ist ein Gast, jeder Faden ein Gespräch, das möglich wäre. Wo sich zwei begegnen, leuchtet er auf. Tippe auf einen Namen.</p>
             )}
           </div>
         )}
@@ -741,11 +761,11 @@ export function Globus({ event, initial }: { event: string; initial: Welt }) {
         </div>
         <div>
           <dd>{welt.links.length}</dd>
-          <dt>Verbindungen</dt>
+          <dt>mögliche Gespräche</dt>
         </div>
         <div>
           <dd>{happened}</dd>
-          <dt>getroffen</dt>
+          <dt>geweckt</dt>
         </div>
       </dl>
     </main>
