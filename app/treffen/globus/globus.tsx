@@ -1,16 +1,8 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import { demo } from "./demo";
-import "../treffen.css";
+import type { Welt } from "@/lib/treffen-fragen";
 import "./globus.css";
-
-export type Welt = {
-  name: string;
-  guests: { id: string; name: string; present: boolean }[];
-  /** Who scanned whom. */
-  links: [string, string][];
-};
 
 const REFRESH = 15_000;
 /** How long a chosen guest stays in front before the globe turns on. */
@@ -162,9 +154,12 @@ function createScene(canvas: HTMLCanvasElement, layer: HTMLElement, still: boole
       depthWrite: false,
     });
   const arcMaterial = arcLook(WHITE, 0.13, 0.16);
+  // Meetings that have happened carry the colour.
+  const metMaterial = arcLook(ACCENT, 0.3, 0.16);
   const brightMaterial = arcLook(ACCENT, 0.75, 0.32);
   let dots: THREE.Points | null = null;
   let arcs: THREE.LineSegments | null = null;
+  let metArcs: THREE.LineSegments | null = null;
   let bright: THREE.LineSegments | null = null;
   let welt: Welt = { name: "", guests: [], links: [] };
   let places: THREE.Vector3[] = [];
@@ -199,11 +194,11 @@ function createScene(canvas: HTMLCanvasElement, layer: HTMLElement, still: boole
     geometry.setAttribute("seed", new THREE.Float32BufferAttribute(seed, 1));
     return geometry;
   };
-  const pairs = () =>
-    welt.links.flatMap(([a, b]) => {
-      const x = index.get(a);
-      const y = index.get(b);
-      return x === undefined || y === undefined || x === y ? [] : [[x, y] as [number, number]];
+  const pairs = (which?: boolean) =>
+    welt.links.flatMap((link) => {
+      const x = index.get(link.guests[0]);
+      const y = index.get(link.guests[1]);
+      return x === undefined || y === undefined || x === y || (which !== undefined && link.done !== which) ? [] : [[x, y] as [number, number]];
     });
 
   // On a small screen the same hairlines would cover the globe, so they are drawn fainter there.
@@ -234,6 +229,7 @@ function createScene(canvas: HTMLCanvasElement, layer: HTMLElement, still: boole
       globe.add(bright);
     }
     arcMaterial.uniforms.strength!.value = (chosen === null ? 0.13 : 0.04) * thin;
+    metMaterial.uniforms.strength!.value = (chosen === null ? 0.3 : 0.07) * thin;
   };
 
   const setWorld = (next: Welt) => {
@@ -260,8 +256,13 @@ function createScene(canvas: HTMLCanvasElement, layer: HTMLElement, still: boole
       globe.remove(arcs);
       arcs.geometry.dispose();
     }
-    arcs = new THREE.LineSegments(segments(pairs()), arcMaterial);
-    globe.add(arcs);
+    if (metArcs) {
+      globe.remove(metArcs);
+      metArcs.geometry.dispose();
+    }
+    arcs = new THREE.LineSegments(segments(pairs(false)), arcMaterial);
+    metArcs = new THREE.LineSegments(segments(pairs(true)), metMaterial);
+    globe.add(arcs, metArcs);
     select(keep);
   };
 
@@ -405,18 +406,19 @@ function createScene(canvas: HTMLCanvasElement, layer: HTMLElement, still: boole
         const material = mesh.material as THREE.Material | undefined;
         material?.dispose?.();
       });
-      [lightMaterial, arcMaterial, brightMaterial].forEach((material) => material.dispose());
+      [lightMaterial, arcMaterial, metMaterial, brightMaterial].forEach((material) => material.dispose());
       renderer.dispose();
     },
   };
 }
 
-export function Globus({ event }: { event: string }) {
+/** The globe for the big screen. Without an event the first picture stays, for the example. */
+export function Globus({ event, initial }: { event: string; initial: Welt }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const layer = useRef<HTMLDivElement>(null);
   const find = useRef<HTMLInputElement>(null);
   const scene = useRef<Scene | null>(null);
-  const [welt, setWelt] = useState<Welt>(() => (event ? { name: "", guests: [], links: [] } : demo()));
+  const [welt, setWelt] = useState<Welt>(initial);
   const [problem, setProblem] = useState("");
   const [query, setQuery] = useState("");
   const [chosen, setChosen] = useState<string | null>(null);
@@ -491,11 +493,15 @@ export function Globus({ event }: { event: string }) {
   }, [query, welt]);
 
   const person = welt.guests.find((guest) => guest.id === chosen) ?? null;
-  const met = useMemo(() => {
+  /** The chosen guest's meetings, the ones still ahead first. */
+  const own = useMemo(() => {
     if (!person) return [];
     const names = new Map(welt.guests.map((guest) => [guest.id, guest.name]));
-    const ids = new Set(welt.links.flatMap(([a, b]) => (a === person.id ? [b] : b === person.id ? [a] : [])));
-    return [...ids].map((id) => names.get(id) ?? "").filter(Boolean);
+    return welt.links
+      .filter((link) => link.guests.includes(person.id))
+      .map((link) => ({ id: link.id, name: names.get(link.guests[0] === person.id ? link.guests[1] : link.guests[0]) ?? "", question: link.questions[0] ?? "", done: link.done }))
+      .filter((entry) => entry.name)
+      .sort((a, b) => Number(a.done) - Number(b.done));
   }, [person, welt]);
   const pick = (id: string) => {
     setChosen(id);
@@ -503,6 +509,7 @@ export function Globus({ event }: { event: string }) {
     find.current?.blur();
   };
   const present = welt.guests.filter((guest) => guest.present).length;
+  const happened = welt.links.filter((link) => link.done).length;
 
   return (
     <main className="gl" data-chosen={person ? "" : undefined}>
@@ -522,14 +529,17 @@ export function Globus({ event }: { event: string }) {
         {problem && <p className="gl-problem">{problem}</p>}
         {person ? (
           <div className="gl-card" key={person.id}>
-            <p className="gl-eyebrow">{met.length ? `${met.length} ${met.length === 1 ? "Begegnung" : "Begegnungen"}` : "Noch keine Begegnung"}</p>
+            <p className="gl-eyebrow">{own.length ? "Triff heute" : "Noch niemand vorgeschlagen"}</p>
             <h2>{person.name}</h2>
-            {met.length ? (
+            {own.length ? (
               <ul className="gl-met">
-                {met.slice(0, 8).map((name, i) => (
-                  <li key={i}>{name}</li>
+                {own.slice(0, 4).map((entry) => (
+                  <li key={entry.id} data-done={entry.done ? "" : undefined}>
+                    <b>{entry.name}</b>
+                    {entry.done ? <small>Getroffen</small> : <q>{entry.question}</q>}
+                  </li>
                 ))}
-                {met.length > 8 && <li className="gl-quiet">und {met.length - 8} weitere</li>}
+                {own.length > 4 && <li className="gl-quiet">und {own.length - 4} weitere</li>}
               </ul>
             ) : (
               <p>Scanne das Namensschild von jemandem, den du noch nicht kennst. Dann erscheint hier euer Bogen.</p>
@@ -541,9 +551,9 @@ export function Globus({ event }: { event: string }) {
         ) : (
           <div className="gl-hero" key="hero">
             <h2>
-              Wer hat wen <em>getroffen?</em>
+              Wen solltest du <em>treffen?</em>
             </h2>
-            <p>Jeder Punkt ist ein Gast, jeder Bogen ein gescanntes Namensschild.</p>
+            <p>Jeder Punkt ist ein Gast, jeder Bogen eine Begegnung, die wir vorschlagen. Finde dich.</p>
           </div>
         )}
       </section>
@@ -593,7 +603,11 @@ export function Globus({ event }: { event: string }) {
         </div>
         <div>
           <dd>{welt.links.length}</dd>
-          <dt>Begegnungen</dt>
+          <dt>Verbindungen</dt>
+        </div>
+        <div>
+          <dd>{happened}</dd>
+          <dt>getroffen</dt>
         </div>
       </dl>
     </main>

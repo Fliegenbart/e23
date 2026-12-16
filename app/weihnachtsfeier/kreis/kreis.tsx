@@ -44,10 +44,26 @@ const plain = (text: string) =>
 export function KreisScreen({
   initial,
   embedded = false,
+  feed = "/api/anmeldung/kreis",
+  login = "/?next=weihnachtsfeier/kreis",
+  heading = ["Weihnachtsfeier", "Esplanade 23"],
+  legend = true,
+  ticking = true,
+  pool = fragenFuer,
 }: {
   initial: Kreis;
   /** Inside the guest page's tab instead of filling the page. */
   embedded?: boolean;
+  /** Where the circle fetches its guests and connections; empty for a fixed picture. */
+  feed?: string;
+  login?: string;
+  heading?: [string, string];
+  /** The dots say which host a guest comes from; other events have no such thing. */
+  legend?: boolean;
+  /** Guests tick off a meeting on the screen. Where a scan does that, they cannot. */
+  ticking?: boolean;
+  /** Questions for two guests who meet without a connection. */
+  pool?: (id: string) => string[];
 }) {
   const [data, setData] = useState(initial);
   const frame = useRef<HTMLDivElement>(null);
@@ -106,13 +122,14 @@ export function KreisScreen({
 
   // New guests, connections and ticks arrive without anyone touching the screen.
   useEffect(() => {
+    if (!feed) return;
     const load = async () => {
       try {
-        const response = await fetch("/api/anmeldung/kreis", {
+        const response = await fetch(feed, {
           cache: "no-store",
         });
         if (response.status === 401) {
-          window.location.href = "/?next=weihnachtsfeier/kreis";
+          window.location.href = login;
           return;
         }
         if (response.ok) {
@@ -128,7 +145,7 @@ export function KreisScreen({
     if (embedded) load();
     const timer = window.setInterval(load, REFRESH);
     return () => window.clearInterval(timer);
-  }, [embedded]);
+  }, [embedded, feed, login]);
 
   // The spotlight walks through the connections that have not happened yet.
   useEffect(() => {
@@ -230,12 +247,12 @@ export function KreisScreen({
     if (!chosen || own.length) return null;
     const others = data.guests.filter((guest) => guest.coming && guest.id !== chosen.id);
     const loose = others.filter((guest) => !ties.get(guest.id));
-    const pool = loose.length ? loose : others;
+    const free = loose.length ? loose : others;
     const pairKey = (id: string) => [chosen.id, id].sort().join(" ");
-    const partner = [...pool].sort(
+    const partner = [...free].sort(
       (a, b) => seat(pairKey(a.id)) - seat(pairKey(b.id)) || a.id.localeCompare(b.id),
     )[0];
-    return partner ? { partner, questions: fragenFuer(pairKey(partner.id)) } : null;
+    return partner ? { partner, questions: pool(pairKey(partner.id)) } : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chosen?.id, own.length, data.guests, ties]);
   const found = useMemo(() => {
@@ -305,8 +322,8 @@ export function KreisScreen({
       >
         <Stage className="kreis">
           <header className="kreis-head">
-            <strong>Weihnachtsfeier</strong>
-            <span>Esplanade 23</span>
+            <strong>{heading[0]}</strong>
+            <span>{heading[1]}</span>
           </header>
           <p className="kreis-count">
             <b>{data.guests.length}</b> Gäste · <b>{data.links.length}</b>{" "}
@@ -319,14 +336,16 @@ export function KreisScreen({
             )}
           </p>
 
-          <p className="kreis-legend">
-            <span>Kontakt von</span>
-            {hosts.map((host) => (
-              <b key={host.id} style={{ "--c": host.colour } as React.CSSProperties}>
-                {host.name}
-              </b>
-            ))}
-          </p>
+          {legend && (
+            <p className="kreis-legend">
+              <span>Kontakt von</span>
+              {hosts.map((host) => (
+                <b key={host.id} style={{ "--c": host.colour } as React.CSSProperties}>
+                  {host.name}
+                </b>
+              ))}
+            </p>
+          )}
 
           <div className="kreis-find" onClick={(event) => event.stopPropagation()}>
             <input
@@ -579,14 +598,20 @@ export function KreisScreen({
                         {link.questions.slice(0, 1).map((ask) => (
                           <q key={ask}>{ask}</q>
                         ))}
-                        <button
-                          type="button"
-                          className="kreis-met"
-                          aria-pressed={link.done}
-                          onClick={() => tick(link.id, !link.done)}
-                        >
-                          {link.done ? "✓ Getroffen" : "Getroffen?"}
-                        </button>
+                        {ticking ? (
+                          <button
+                            type="button"
+                            className="kreis-met"
+                            aria-pressed={link.done}
+                            onClick={() => tick(link.id, !link.done)}
+                          >
+                            {link.done ? "✓ Getroffen" : "Getroffen?"}
+                          </button>
+                        ) : (
+                          <span className={`kreis-met is-note${link.done ? " is-done" : ""}`}>
+                            {link.done ? "✓ Getroffen" : "Namensschild scannen"}
+                          </span>
+                        )}
                       </li>
                     );
                   })}

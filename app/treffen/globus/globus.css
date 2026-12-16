@@ -113,7 +113,7 @@
 .gl-focus {
   left: var(--pad);
   bottom: calc(var(--pad) + 5.2rem);
-  width: min(26vw, 30rem);
+  width: min(24vw, 28rem);
   pointer-events: none;
 }
 .gl-focus > * {
@@ -176,11 +176,28 @@
   letter-spacing: -0.01em;
 }
 .gl-met li {
-  padding: 0.5em 0;
+  display: grid;
+  gap: 0.2em;
+  padding: 0.6em 0;
   border-top: 1px solid var(--hair);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+.gl-met b {
+  font-weight: 600;
+}
+.gl-met q {
+  color: var(--muted);
+  font-size: 0.82em;
+  line-height: 1.35;
+  quotes: none;
+  text-wrap: pretty;
+}
+.gl-met small {
+  color: var(--accent);
+  font-size: 0.78em;
+  font-weight: 600;
+}
+.gl-met li[data-done] b {
+  color: var(--muted);
 }
 .gl-problem {
   margin-bottom: 1rem !important;
@@ -363,7 +380,7 @@
   .gl-find {
     animation-name: gl-rise;
   }
-  .gl-met li:nth-child(n + 5) {
+  .gl-met li:nth-child(n + 3) {
     display: none;
   }
 }
@@ -372,5 +389,66 @@
   .gl-stage {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+/* Circle or globe: the switch sits above both pictures. */
+.gl-switch {
+  position: fixed;
+  z-index: 30;
+  right: clamp(0.9rem, 2.2vw, 2rem);
+  bottom: clamp(0.9rem, 2.2vw, 2rem);
+  display: flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(120, 124, 132, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(24px) saturate(1.4);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Manrope, system-ui, sans-serif;
+}
+.gl-switch button {
+  appearance: none;
+  border: 0;
+  padding: 0.45em 1.15em;
+  border-radius: 999px;
+  background: none;
+  color: rgba(255, 255, 255, 0.66);
+  font: 500 clamp(0.8rem, 0.85vw, 1rem) / 1.2 inherit;
+  cursor: pointer;
+}
+.gl-switch button[aria-pressed="true"] {
+  background: rgba(255, 255, 255, 0.92);
+  color: #0b0c0e;
+}
+.gl-switch button:focus-visible {
+  outline: 2px solid #00ffa1;
+  outline-offset: 2px;
+}
+/* Upright screens: each picture has a different free corner. */
+@media (max-aspect-ratio: 1/1) {
+  .gl-switch[data-form="kreis"] {
+    right: auto;
+    left: clamp(0.9rem, 2.2vw, 2rem);
+  }
+  .gl-switch[data-form="globus"] {
+    top: clamp(0.7rem, 2.2vw, 2rem);
+    bottom: auto;
+  }
+  :root:has(.gl-switch) .gl-top {
+    right: 11rem;
+  }
+  :root:has(.gl-switch) .gl-top h1 {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* A long event name and the count share the top edge of the circle. */
+  :root:has(.gl-switch) .kreis-head {
+    max-width: 54cqw;
+  }
+  :root:has(.gl-switch) .kreis-count {
+    max-width: 36cqw;
   }
 }

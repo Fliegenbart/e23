@@ -56,7 +56,8 @@ test("an event with guests, answers, scans and ratings", async () => {
 
   const globe = await store.listBegegnungen(sql, event);
   assert.deepEqual(globe.guests.map((guest) => [guest.name, guest.present]), [["Clara Öztürk", true], ["Jonas Beispiel", false]]);
-  assert.deepEqual(globe.links, [[jonas!.id, clara!.id]]);
+  // A scan nobody suggested still counts as a meeting that happened.
+  assert.deepEqual(globe.links.map((link) => [[...link.guests].sort(), link.done]), [[[jonas!.id, clara!.id].sort(), true]]);
 
   const [summary] = await store.listTreffen(sql);
   assert.deepEqual(
@@ -103,4 +104,46 @@ test("about one pair in three gets a general opener, always the same pairs", () 
   const share = pairs.filter(ausListe).length / pairs.length;
   assert.ok(share > 0.29 && share < 0.38, `share was ${share}`);
   for (const pair of pairs.slice(0, 50)) assert.equal(ausListe(pair), ausListe(pair));
+});
+
+test("hosts suggest who should meet; chance fills up, and a scan ticks a suggestion off", async () => {
+  const sql = await database();
+  const event = await store.createTreffen(sql, "Empfang", "");
+  const other = await store.createTreffen(sql, "Anderswo", "");
+  await store.addGaeste(sql, event, Array.from({ length: 12 }, (_, i) => `Gast ${String(i).padStart(2, "0")}`));
+  await store.addGaeste(sql, other, ["Fremd"]);
+  const guests = (await store.listGaeste(sql, event)).map((guest) => guest.id);
+  const [stranger] = await store.listGaeste(sql, other);
+
+  assert.equal(await store.addVerbindung(sql, event, guests[0]!, guests[1]!), true);
+  // The same two the other way round are the same connection.
+  assert.equal(await store.addVerbindung(sql, event, guests[1]!, guests[0]!), true);
+  assert.equal(await store.addVerbindung(sql, event, guests[0]!, guests[0]!), false);
+  assert.equal(await store.addVerbindung(sql, event, guests[0]!, stranger!.id), false);
+  assert.equal((await store.listVerbindungen(sql, event)).length, 1);
+
+  let seed = 7;
+  const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+  const added = await store.fillVerbindungen(sql, event, random);
+  const links = await store.listVerbindungen(sql, event);
+  assert.equal(links.length, added + 1);
+  const count = new Map<string, number>();
+  for (const link of links) for (const id of [link.a, link.b]) count.set(id, (count.get(id) ?? 0) + 1);
+  for (const id of guests) assert.ok((count.get(id) ?? 0) >= store.PRO_GAST, "everyone has enough people to meet");
+  assert.equal(new Set(links.map((link) => `${link.a} ${link.b}`)).size, links.length);
+  // A second run finds nothing left to do.
+  assert.equal(await store.fillVerbindungen(sql, event, random), 0);
+
+  const before = await store.listBegegnungen(sql, event);
+  assert.equal(before.links.length, links.length);
+  assert.ok(before.links.every((link) => !link.done));
+  await store.saveScan(sql, { event, scanner: guests[1]!, scanned: guests[0]!, question: "Was hat dich zuletzt überrascht?", source: "pool" });
+  const after = await store.listBegegnungen(sql, event);
+  assert.deepEqual(after.links.filter((link) => link.done).map((link) => [...link.guests].sort()), [[guests[0]!, guests[1]!].sort()]);
+
+  await store.clearZufall(sql, event);
+  const kept = await store.listVerbindungen(sql, event);
+  assert.deepEqual(kept.map((link) => link.source), ["hand"]);
+  await store.removeVerbindung(sql, kept[0]!.id);
+  assert.equal((await store.listVerbindungen(sql, event)).length, 0);
 });

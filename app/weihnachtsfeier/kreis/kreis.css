@@ -548,6 +548,10 @@
   font-size: clamp(11px, 1.5cqh, 22px);
   cursor: pointer;
 }
+.kreis-met.is-note {
+  cursor: default;
+}
+.kreis-met.is-done,
 .kreis-met[aria-pressed="true"] {
   border-color: #00e08f;
   background: #00e08f;
