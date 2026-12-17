@@ -8,7 +8,7 @@ Zwirn läuft hier als eigenes Produkt: nur die Seiten des Werkzeugs, nichts von 
 
 | Teil | Was | Wo |
 | --- | --- | --- |
-| `app` | Das Werkzeug (Next.js, gebaut mit `ZWIRN=1`) | Container, nur auf `127.0.0.1:<Port>` |
+| `app` | Das Werkzeug (Next.js, gebaut mit `ZWIRN=1`) | Container, nur auf `127.0.0.1:<Port>` (oder `BIND`, siehe unten) |
 | `db` | Postgres 17, eigenes Volume | Container, ohne Port nach außen |
 | `worker` | Holt Aufträge bei der App ab, fragt Qwen auf dem Mac Studio über Tailscale, löscht stündlich Abgelaufenes | Container |
 | Reverse-Proxy | HTTPS und Adresse → Port | auf dem Server (Caddy, nginx, Traefik) |
@@ -47,6 +47,8 @@ aeb.zwirn.labpulse.de {
 	reverse_proxy 127.0.0.1:3102
 }
 ```
+
+Läuft der Proxy selbst in einem Container, erreicht er `127.0.0.1` des Servers nicht. Dann den Kunden beim ersten Mal mit `BIND=172.17.0.1 sh deploy/zwirn/neu.sh …` anlegen (Adresse von `docker0`, von außen nicht erreichbar) und den Proxy auf `172.17.0.1:<Port>` zeigen lassen. Bei einem bestehenden Kunden `BIND=172.17.0.1` in die `.env` eintragen und `neu.sh` noch einmal starten.
 
 Für jede Adresse braucht es einen DNS-Eintrag auf den Server. Der Proxy muss den `Host`-Kopf unverändert durchreichen (Caddy tut das; bei nginx `proxy_set_header Host $host;`), sonst lehnt die App Anmeldungen ab.
 

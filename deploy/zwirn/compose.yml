@@ -32,7 +32,8 @@ services:
       CRON_SECRET: ${CRON_SECRET:?}
     ports:
       # Only on the machine itself; the reverse proxy in front adds HTTPS.
-      - "127.0.0.1:${PORT:?}:3000"
+      # A proxy that runs in a container cannot reach 127.0.0.1: BIND=172.17.0.1 (docker0) then.
+      - "${BIND:-127.0.0.1}:${PORT:?}:3000"
 
   worker:
     image: zwirn-worker

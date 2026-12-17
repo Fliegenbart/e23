@@ -2,6 +2,7 @@
 # Sets up or updates one customer's Zwirn: own database, own secrets, own port.
 #   sh deploy/zwirn/neu.sh <kunde> <port> [ollama-url]
 #   sh deploy/zwirn/neu.sh aeb 3101 http://100.64.0.5:11434
+# If the reverse proxy runs in a container, prefix the first run with BIND=172.17.0.1 (docker0).
 # Run from the repository root on the server. Running it again keeps the secrets and the data.
 set -eu
 
@@ -28,6 +29,7 @@ if [ ! -f "$ENV_FILE" ]; then
   umask 077
   {
     echo "PORT=$PORT"
+    echo "BIND=${BIND:-127.0.0.1}"
     echo "SITE_PASSWORD=$(openssl rand -base64 18 | tr -d '/+=')"
     echo "SESSION_SECRET=$(openssl rand -hex 32)"
     echo "DB_PASSWORD=$(openssl rand -hex 24)"
@@ -41,5 +43,8 @@ else
   echo "Vorhandene Einstellungen behalten: $ENV_FILE"
 fi
 
+# The .env decides from here on; a BIND from the shell would override it in compose.
+unset BIND
 docker compose -p "zwirn-$KUNDE" --env-file "$ENV_FILE" -f "$HERE/compose.yml" up -d
-echo "Zwirn für $KUNDE läuft auf 127.0.0.1:$(grep '^PORT=' "$ENV_FILE" | cut -d= -f2). Jetzt die Adresse im Reverse-Proxy dorthin zeigen lassen."
+ADRESSE="$(grep '^BIND=' "$ENV_FILE" | cut -d= -f2 || true)"
+echo "Zwirn für $KUNDE läuft auf ${ADRESSE:-127.0.0.1}:$(grep '^PORT=' "$ENV_FILE" | cut -d= -f2). Jetzt die Adresse im Reverse-Proxy dorthin zeigen lassen."
