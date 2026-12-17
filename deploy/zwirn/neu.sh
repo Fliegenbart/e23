@@ -44,6 +44,11 @@ if [ ! -f "$ENV_FILE" ]; then
   echo "Neu angelegt: $ENV_FILE (nur für root lesbar). Das Passwort für die Gastgeber steht dort unter SITE_PASSWORD."
 else
   echo "Vorhandene Einstellungen behalten: $ENV_FILE"
+  # The first start may have failed for want of a free range; the retry brings one along.
+  if [ -n "${SUBNET:-}" ] && ! grep -q '^SUBNET=.' "$ENV_FILE"; then
+    echo "SUBNET=$SUBNET" >>"$ENV_FILE"
+    echo "Netzbereich eingetragen: $SUBNET"
+  fi
 fi
 
 # The .env decides from here on; values from the shell would override it in compose.
