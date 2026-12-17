@@ -51,6 +51,8 @@ aeb.zwirn.labpulse.de {
 }
 ```
 
+Für nginx liegt eine Vorlage in `nginx-beispiel.conf`. Sie schreibt kein Zugriffsprotokoll, weil die persönlichen Links der Gäste (`/g/…`) im Pfad stehen.
+
 Läuft der Proxy selbst in einem Container, erreicht er `127.0.0.1` des Servers nicht. Dann den Kunden beim ersten Mal mit `BIND=172.17.0.1 sh deploy/zwirn/neu.sh …` anlegen (Adresse von `docker0`, von außen nicht erreichbar) und den Proxy auf `172.17.0.1:<Port>` zeigen lassen. Bei einem bestehenden Kunden `BIND=172.17.0.1` in die `.env` eintragen und `neu.sh` noch einmal starten.
 
 Für jede Adresse braucht es einen DNS-Eintrag auf den Server. Der Proxy muss den `Host`-Kopf unverändert durchreichen (Caddy tut das; bei nginx `proxy_set_header Host $host;`), sonst lehnt die App Anmeldungen ab.
