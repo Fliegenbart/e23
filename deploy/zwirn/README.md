@@ -20,15 +20,16 @@ Die Antworten der Gäste verlassen den Server nur in Richtung Mac Studio, ohne N
 - Docker mit Compose auf dem Server, `openssl`
 - Dieses Repository auf dem Server (`git clone`), z. B. unter `/opt/zwirn/src`
 - Tailscale auf dem Server und auf dem Mac Studio
-- Auf dem Mac Studio muss Ollama im Tailnet erreichbar sein. Standard ist nur `127.0.0.1`:
-  `launchctl setenv OLLAMA_HOST 0.0.0.0:11434`, dann Ollama neu starten. In den Tailscale-ACLs Port 11434 nur für den Server freigeben.
-- Prüfen vom Server aus: `curl http://<Tailscale-Adresse des Mac>:11434/api/tags` zeigt das Modell.
+- Auf dem Mac Studio muss Ollama im Tailnet erreichbar sein. Standard ist nur `127.0.0.1`, und das bleibt so; Tailscale reicht einen eigenen Port dorthin durch:
+  `tailscale serve --bg --tcp 11435 tcp://127.0.0.1:11434` (rückgängig: `tailscale serve --tcp=11435 off`). `OLLAMA_HOST 0.0.0.0` würde Ollama ohne Passwort auch im WLAN öffnen. Port 11435, weil 11434 im Tailnet schon von einem anderen Dienst belegt sein kann (`tailscale serve status`).
+- Ollama hat kein Passwort: In den Tailscale-ACLs Port 11435 nur für den Server freigeben.
+- Prüfen vom Server aus: `curl http://<Tailscale-Adresse des Mac>:11435/api/tags` zeigt das Modell.
 
 ## Einen Kunden anlegen
 
 ```sh
 cd /opt/zwirn/src
-sh deploy/zwirn/neu.sh e23 3101 http://<Tailscale-Adresse des Mac>:11434
+sh deploy/zwirn/neu.sh e23 3101 http://<Tailscale-Adresse des Mac>:11435
 ```
 
 Das Skript baut die Images, legt `/opt/zwirn/e23/.env` mit frisch gewürfelten Schlüsseln an (nur für root lesbar) und startet die drei Container als Projekt `zwirn-e23`. Das Passwort für die Gastgeber steht in dieser Datei unter `SITE_PASSWORD`.

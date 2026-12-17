@@ -1,7 +1,7 @@
 #!/bin/sh
 # Sets up or updates one customer's Zwirn: own database, own secrets, own port.
 #   sh deploy/zwirn/neu.sh <kunde> <port> [ollama-url]
-#   sh deploy/zwirn/neu.sh aeb 3101 http://100.64.0.5:11434
+#   sh deploy/zwirn/neu.sh aeb 3101 http://100.64.0.5:11435
 # If the reverse proxy runs in a container, prefix the first run with BIND=172.17.0.1 (docker0).
 # If Docker reports "all predefined address pools have been fully subnetted", also SUBNET=10.231.1.0/28
 # (a free range, a different one per customer).
