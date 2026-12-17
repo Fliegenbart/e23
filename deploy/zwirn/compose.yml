@@ -1,0 +1,50 @@
+# One customer = one project: its own app, its own database, its own secrets.
+# Started by neu.sh as: docker compose -p zwirn-<kunde> --env-file /opt/zwirn/<kunde>/.env -f compose.yml up -d
+# Nothing here is shared between customers except the two images.
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: zwirn
+      POSTGRES_DB: zwirn
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zwirn -d zwirn"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    # No published port: only this customer's app reaches this database.
+
+  app:
+    image: zwirn-app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SITE_PASSWORD: ${SITE_PASSWORD:?}
+      SESSION_SECRET: ${SESSION_SECRET:?}
+      TREFFEN_DATABASE_URL: postgres://zwirn:${DB_PASSWORD}@db:5432/zwirn
+      TREFFEN_WORKER_KEY: ${TREFFEN_WORKER_KEY:?}
+      CRON_SECRET: ${CRON_SECRET:?}
+    ports:
+      # Only on the machine itself; the reverse proxy in front adds HTTPS.
+      - "127.0.0.1:${PORT:?}:3000"
+
+  worker:
+    image: zwirn-worker
+    restart: unless-stopped
+    depends_on:
+      - app
+    environment:
+      TREFFEN_WORKER_KEY: ${TREFFEN_WORKER_KEY:?}
+      CRON_SECRET: ${CRON_SECRET:?}
+      # The Mac Studio's Tailscale address, e.g. http://100.x.y.z:11434. Empty: no reading, fixed questions only.
+      OLLAMA_URL: ${OLLAMA_URL:-}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-}
+
+volumes:
+  db:
