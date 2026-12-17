@@ -2,8 +2,8 @@
 """Reads the questionnaires of E23 events on this computer.
 
 Fetches one task after another from the site, lets the local model (Ollama)
-answer it and hands the answer back. A task is either "pick promising
-partners for this guest" or "write a question for this pair". The site
+answer it and hands the answer back. A task is either "note what this
+guest loves, looks for and can do" or "write questions for this pair". The site
 decides everything else and checks every answer; this script only carries
 text back and forth. Answers of guests pass through here without names and
 are not written to disk or to the log.

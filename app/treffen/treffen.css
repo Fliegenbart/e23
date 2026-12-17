@@ -501,14 +501,148 @@ body:has(.tr) {
   margin: 0;
   font-size: 1rem;
 }
-.tr-staerke {
-  flex: none !important;
-  color: var(--accent);
-  letter-spacing: 0.1em;
-  white-space: nowrap;
+.tr-lesen .tr-schritte {
+  display: grid;
+  gap: 1.4rem;
+  margin: 0;
+  padding-left: 1.2rem;
 }
-.tr-pairs.is-offered .tr-actions {
+.tr-schritte > li > .tr-links {
+  margin-top: 0.6rem;
+}
+.tr-regler {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 1rem 2rem;
+  margin: 0.9rem 0 0.4rem;
+}
+.tr-regler label {
+  display: grid;
+  gap: 0.2rem;
+}
+.tr .tr-regler input[type="range"] {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  accent-color: var(--accent);
+}
+.tr-regler small {
+  color: var(--muted);
+}
+.tr-vorschau {
+  font-weight: 700;
+}
+.tr-karten {
+  display: grid;
+  gap: 0.8rem;
+  margin: 0.8rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.tr-karten > li {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.9rem 1rem;
+  border: 1.5px solid var(--line);
+  border-radius: 0.8rem;
+  background: rgba(255, 255, 255, 0.75);
+}
+.tr-karten > li.is-taken {
+  border-color: #2f9e6b;
+}
+.tr-karten header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+}
+.tr-karten p {
+  margin: 0;
+}
+.tr-anlass {
+  color: var(--accent);
+  font-weight: 700;
+}
+.tr-staerke {
+  position: relative;
+  display: inline-block;
+  width: 7rem;
+  height: 1.3rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(31, 36, 48, 0.1);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+.tr-staerke i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--accent);
+  opacity: 0.35;
+}
+.tr-staerke span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+}
+.tr-alternativen {
+  display: grid;
+  gap: 0.35rem;
+  justify-items: start;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.tr .tr-alternativen button {
+  padding: 0.35rem 0.8rem;
+  border-radius: 0.6rem;
+  color: var(--fg);
+  font-size: 0.9rem;
+  text-align: left;
+}
+.tr-karten .tr-actions {
+  justify-content: flex-start;
+}
+.tr .tr-take {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+
+/* What a guest is offered. */
+.tr-offers ul {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tr-offers li {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 0.8rem 1rem;
+  border: 1.5px solid var(--line);
+  border-radius: 0.8rem;
+  background: rgba(255, 255, 255, 0.7);
+}
+.tr-offers li.is-done {
+  border-color: #2f9e6b;
+}
+.tr-offers li p {
+  margin: 0.2rem 0 0;
+}
+.tr-offers li span {
+  color: var(--muted);
+}
+.tr-offers .tr-plain {
   flex: none;
+  margin: 0;
 }
 
 /* Legal text and footers of the guest pages. */

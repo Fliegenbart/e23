@@ -7,7 +7,7 @@ import { loadWelt } from "@/lib/treffen-welt";
 import { Ansicht } from "./ansicht";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Großer Bildschirm — E23" };
+export const metadata: Metadata = { title: "Großer Bildschirm — Zwirn" };
 
 /**
  * The big screen of an event: who should meet whom, as a circle or, with

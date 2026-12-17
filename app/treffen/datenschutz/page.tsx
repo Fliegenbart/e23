@@ -3,7 +3,7 @@ import { legal } from "@/lib/feier";
 import { FRIST_STUNDEN } from "@/lib/treffen-store";
 import "../treffen.css";
 
-export const metadata: Metadata = { title: "Datenschutz — Treffen", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Datenschutz — Zwirn", robots: { index: false, follow: false } };
 
 /**
  * What guests of an event are told about their data. Public: it is linked
@@ -17,7 +17,7 @@ export default function TreffenDatenschutz() {
     <main className="tr tr-guest tr-legal">
       <header>
         <p className="tr-mark">
-          E23<span>.</span>
+          Zwirn<span>.</span>
         </p>
         <h1>Datenschutz</h1>
         <p className="tr-note">Entwurf. Dieser Text ist technisch geprüft, aber noch nicht rechtlich.</p>
@@ -50,9 +50,10 @@ export default function TreffenDatenschutz() {
       <section>
         <h2>Wer was sieht</h2>
         <ul>
-          <li>Deine Antworten sieht kein Mensch: kein Gast, nicht der Veranstalter.</li>
+          <li>Deine Antworten im Wortlaut sieht kein Mensch: kein Gast, nicht der Veranstalter.</li>
           <li>Ein Bildschirm auf der Veranstaltung zeigt Namen, woher jemand kommt, und zwischen wem ein Gespräch vorgeschlagen ist oder stattgefunden hat.</li>
-          <li>Nur Antworten, die du ausdrücklich freigibst, können in eine Frage einfließen, die ein anderer Gast über dich bekommt.</li>
+          <li>Nur Antworten, die du ausdrücklich freigibst, können in eine Frage einfließen, die ein anderer Gast über dich bekommt, und als Anlass genannt werden (etwa „Beide: Langlauf“). Der Veranstalter liest diese Fragen und Anlässe vorher gegen.</li>
+          <li>Auf deiner persönlichen Seite siehst du, mit wem dir ein Gespräch vorgeschlagen wird. Du kannst jeden Vorschlag streichen.</li>
         </ul>
       </section>
 
@@ -64,7 +65,7 @@ export default function TreffenDatenschutz() {
             <b>Ohne KI:</b> Es gibt keinen Fragebogen. Fragen kommen aus einer festen Liste.
           </li>
           <li>
-            <b>KI auf eigenem Rechner:</b> Deine Antworten werden ohne deinen Namen von einem Sprachmodell gelesen, das auf einem eigenen Rechner des Betreibers läuft. Sie gehen an keinen KI-Dienst.
+            <b>KI auf eigenem Rechner:</b> Deine Antworten werden ohne deinen Namen von einem Sprachmodell gelesen, das auf einem eigenen Rechner des Betreibers läuft. Es notiert Stichworte und schreibt Fragen; wer zu wem passt, entscheiden feste Regeln. Nichts geht an einen KI-Dienst.
           </li>
           <li>
             <b>KI-Dienst:</b> Zusätzlich schreibt beim Scannen eines Schilds der Dienst Anthropic (USA) eine Frage aus den Antworten der beiden Beteiligten, ohne Namen.

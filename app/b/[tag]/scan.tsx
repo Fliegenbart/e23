@@ -52,7 +52,7 @@ export function Scan({ tag }: { tag: string }) {
   return (
     <main className="tr tr-scan">
       <p className="tr-mark">
-        E23<span>.</span>
+        Zwirn<span>.</span>
       </p>
       {view.kind === "loading" && <p className="tr-wait">Eine Frage für euch wird gesucht …</p>}
       {view.kind === "stranger" && (
