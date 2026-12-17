@@ -8,7 +8,7 @@ Zwirn läuft hier als eigenes Produkt: nur die Seiten des Werkzeugs, nichts von 
 
 | Teil | Was | Wo |
 | --- | --- | --- |
-| `app` | Das Werkzeug (Next.js, gebaut mit `ZWIRN=1`) | Container, nur auf `127.0.0.1:<Port>` |
+| `app` | Das Werkzeug (Next.js, gebaut mit `ZWIRN=1`) | Container, nur auf `127.0.0.1:<Port>` (oder `BIND`, siehe unten) |
 | `db` | Postgres 17, eigenes Volume | Container, ohne Port nach außen |
 | `worker` | Holt Aufträge bei der App ab, fragt Qwen auf dem Mac Studio über Tailscale, löscht stündlich Abgelaufenes | Container |
 | Reverse-Proxy | HTTPS und Adresse → Port | auf dem Server (Caddy, nginx, Traefik) |
@@ -20,20 +20,23 @@ Die Antworten der Gäste verlassen den Server nur in Richtung Mac Studio, ohne N
 - Docker mit Compose auf dem Server, `openssl`
 - Dieses Repository auf dem Server (`git clone`), z. B. unter `/opt/zwirn/src`
 - Tailscale auf dem Server und auf dem Mac Studio
-- Auf dem Mac Studio muss Ollama im Tailnet erreichbar sein. Standard ist nur `127.0.0.1`:
-  `launchctl setenv OLLAMA_HOST 0.0.0.0:11434`, dann Ollama neu starten. In den Tailscale-ACLs Port 11434 nur für den Server freigeben.
-- Prüfen vom Server aus: `curl http://<Tailscale-Adresse des Mac>:11434/api/tags` zeigt das Modell.
+- Auf dem Mac Studio muss Ollama im Tailnet erreichbar sein. Standard ist nur `127.0.0.1`, und das bleibt so; Tailscale reicht einen eigenen Port dorthin durch:
+  `tailscale serve --bg --tcp 11435 tcp://127.0.0.1:11434` (rückgängig: `tailscale serve --tcp=11435 off`). `OLLAMA_HOST 0.0.0.0` würde Ollama ohne Passwort auch im WLAN öffnen. Port 11435, weil 11434 im Tailnet schon von einem anderen Dienst belegt sein kann (`tailscale serve status`).
+- Ollama hat kein Passwort: In den Tailscale-ACLs Port 11435 nur für den Server freigeben.
+- Prüfen vom Server aus: `curl http://<Tailscale-Adresse des Mac>:11435/api/tags` zeigt das Modell.
 
 ## Einen Kunden anlegen
 
 ```sh
 cd /opt/zwirn/src
-sh deploy/zwirn/neu.sh e23 3101 http://<Tailscale-Adresse des Mac>:11434
+sh deploy/zwirn/neu.sh e23 3101 http://<Tailscale-Adresse des Mac>:11435
 ```
 
 Das Skript baut die Images, legt `/opt/zwirn/e23/.env` mit frisch gewürfelten Schlüsseln an (nur für root lesbar) und startet die drei Container als Projekt `zwirn-e23`. Das Passwort für die Gastgeber steht in dieser Datei unter `SITE_PASSWORD`.
 
 Weitere Kunden: anderer Name, anderer Port (`aeb 3102`). Ohne dritte Angabe läuft der Kunde ohne Modell; Gäste bekommen dann Fragen aus der festen Liste.
+
+Meldet Docker `all predefined address pools have been fully subnetted`, sind auf dem Server alle Netzbereiche vergeben. Dann den Aufruf mit `SUBNET=10.231.1.0/28` davor wiederholen; `neu.sh` trägt den Bereich in die `.env` ein, solange dort keiner steht. Je Kunde ein anderer freier Bereich (`10.231.2.0/28`, …). Welche belegt sind, zeigt `docker network inspect $(docker network ls -q) --format '{{range .IPAM.Config}}{{.Subnet}} {{end}}{{.Name}}'`.
 
 ## Adresse und HTTPS
 
@@ -47,6 +50,10 @@ aeb.zwirn.labpulse.de {
 	reverse_proxy 127.0.0.1:3102
 }
 ```
+
+Für nginx liegt eine Vorlage in `nginx-beispiel.conf`. Sie schreibt kein Zugriffsprotokoll, weil die persönlichen Links der Gäste (`/g/…`) im Pfad stehen.
+
+Läuft der Proxy selbst in einem Container, erreicht er `127.0.0.1` des Servers nicht. Dann den Kunden beim ersten Mal mit `BIND=172.17.0.1 sh deploy/zwirn/neu.sh …` anlegen (Adresse von `docker0`, von außen nicht erreichbar) und den Proxy auf `172.17.0.1:<Port>` zeigen lassen. Bei einem bestehenden Kunden `BIND=172.17.0.1` in die `.env` eintragen und `neu.sh` noch einmal starten.
 
 Für jede Adresse braucht es einen DNS-Eintrag auf den Server. Der Proxy muss den `Host`-Kopf unverändert durchreichen (Caddy tut das; bei nginx `proxy_set_header Host $host;`), sonst lehnt die App Anmeldungen ab.
 
@@ -81,6 +88,8 @@ Nichts geht kaputt. Aufträge bleiben liegen, der Abholer meldet es einmal im Pr
 
 ## Geprüft und nicht geprüft
 
-Geprüft (17.12.2026, ohne Container): der Produkt-Build direkt gestartet gegen ein echtes Postgres 16, mit dem Abholer aus diesem Ordner und einem Platzhalter-Modell. Anlegen, Fragebögen, Lesen, Verbindungen, Fragen, Scan, Streichen, automatisches Löschen; fremde Seiten der E23-Seite antworten mit 404.
+Geprüft am 17.12.2026 auf einem echten Server (nginx im Container, Modell `qwen3.8:27b-q8_0` über Tailscale): beide Images, `neu.sh`, Anmeldung über HTTPS, Anlegen, Gäste, zwei Fragebögen über die persönlichen Links, Lesen, Verbindung bilden, Fragen. Keine Antwort des Modells wurde abgelehnt.
 
-Nicht geprüft: die beiden Dockerfiles sind nie gebaut worden (in der Bauumgebung ließen sich keine Images laden), `neu.sh` ist nie auf einem Server gelaufen, Tailscale-Weg zum Mac und das echte Modell ebenfalls nicht. Der erste Lauf auf dem Server ist also der eigentliche Test.
+Zuvor ohne Container gegen Postgres 16 mit einem Platzhalter-Modell geprüft: Scan, Streichen, automatisches Löschen; fremde Seiten der E23-Seite antworten mit 404.
+
+Nicht geprüft: Scan und automatisches Löschen auf dem Server, eine größere Gästezahl, ein zweiter Kunde, das Zurückspielen einer Sicherung.

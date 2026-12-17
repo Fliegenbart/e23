@@ -32,7 +32,8 @@ services:
       CRON_SECRET: ${CRON_SECRET:?}
     ports:
       # Only on the machine itself; the reverse proxy in front adds HTTPS.
-      - "127.0.0.1:${PORT:?}:3000"
+      # A proxy that runs in a container cannot reach 127.0.0.1: BIND=172.17.0.1 (docker0) then.
+      - "${BIND:-127.0.0.1}:${PORT:?}:3000"
 
   worker:
     image: zwirn-worker
@@ -42,7 +43,7 @@ services:
     environment:
       TREFFEN_WORKER_KEY: ${TREFFEN_WORKER_KEY:?}
       CRON_SECRET: ${CRON_SECRET:?}
-      # The Mac Studio's Tailscale address, e.g. http://100.x.y.z:11434. Empty: no reading, fixed questions only.
+      # The Mac Studio's Tailscale address, e.g. http://100.x.y.z:11435. Empty: no reading, fixed questions only.
       OLLAMA_URL: ${OLLAMA_URL:-}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-}
 

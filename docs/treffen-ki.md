@@ -34,11 +34,12 @@ Ziel: unerwartete, aber anschlussfähige Begegnungen. Wer zu wem passt, entschei
 
 Siehe `worker/README.md`, Abschnitt „Fragebögen der Treffen“. Kurz: `sh worker/install-treffen.sh`. Läuft dort schon der Leser der Wand, wird dessen Schlüssel übernommen und auf Vercel ist nichts zu tun.
 
-Zeitbedarf grob: ein Auftrag pro Gast plus einer pro Verbindung. Bei 400 Gästen und drei Verbindungen pro Gast sind das rund 1000 Aufträge; mit Nachdenken des Modells mehrere Stunden. Also am Vortag lesen lassen.
+Zeitbedarf grob: ein Auftrag pro Gast plus einer pro Verbindung. Gemessen am 17.12.2026 mit `qwen3.8:27b-q8_0` und Nachdenken, auf einem Mac Studio, der nebenher anderes rechnete: 26 bis 203 Sekunden je Auftrag, im Schnitt knapp zwei Minuten. 50 Gäste mit bis zu drei Verbindungen sind rund 125 Aufträge, also etwa vier Stunden. 400 Gäste sind rund 1000 Aufträge, also mehr als ein Tag. Große Veranstaltungen mehrere Tage vorher lesen lassen.
 
 ## Was noch offen ist
 
-- Mit dem echten Modell ist der Ablauf noch nicht gelaufen, nur mit einem Platzhalter-Modell. Wie gut Qwen Stichworte notiert und Fragen schreibt, ist unbewiesen.
+- Das echte Modell ist nur mit acht erfundenen Fragebögen geprüft. Die Stichworte waren brauchbar, die Fragen gemischt: einzelne klangen schief oder passten nur in eine Richtung. Ohne Nachdenken geht es viel schneller, aber die Fragen wurden deutlich schlechter.
+- Wörter unter fünf Buchstaben gelten nur bei genauer Gleichheit als dasselbe Thema: „Chor“ und „Kirchenchor“ zählen nur über den Bereich (Stärke 28, unter der Voreinstellung 40).
 - Gleiche Themen erkennt der Motor über Wortgleichheit und Wortanfänge („Langlauf“ und „Skilanglauf“ ja, „Angeln“ und „Fliegenfischen“ nur über den Bereich). Besser wären Embeddings auf dem Mac.
 - Die Gewichte der Regeln sind gesetzt, nicht gemessen. Nach den ersten echten Veranstaltungen nachstellen.
 - Die Gastgeber lesen jetzt Anlass und Frage und damit mittelbar, was beide freigegeben haben. Das steht so auf der Gästeseite und im Datenschutzhinweis.

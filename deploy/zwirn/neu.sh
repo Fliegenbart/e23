@@ -1,7 +1,10 @@
 #!/bin/sh
 # Sets up or updates one customer's Zwirn: own database, own secrets, own port.
 #   sh deploy/zwirn/neu.sh <kunde> <port> [ollama-url]
-#   sh deploy/zwirn/neu.sh aeb 3101 http://100.64.0.5:11434
+#   sh deploy/zwirn/neu.sh aeb 3101 http://100.64.0.5:11435
+# If the reverse proxy runs in a container, prefix the first run with BIND=172.17.0.1 (docker0).
+# If Docker reports "all predefined address pools have been fully subnetted", also SUBNET=10.231.1.0/28
+# (a free range, a different one per customer).
 # Run from the repository root on the server. Running it again keeps the secrets and the data.
 set -eu
 
@@ -28,6 +31,8 @@ if [ ! -f "$ENV_FILE" ]; then
   umask 077
   {
     echo "PORT=$PORT"
+    echo "BIND=${BIND:-127.0.0.1}"
+    echo "SUBNET=${SUBNET:-}"
     echo "SITE_PASSWORD=$(openssl rand -base64 18 | tr -d '/+=')"
     echo "SESSION_SECRET=$(openssl rand -hex 32)"
     echo "DB_PASSWORD=$(openssl rand -hex 24)"
@@ -39,7 +44,17 @@ if [ ! -f "$ENV_FILE" ]; then
   echo "Neu angelegt: $ENV_FILE (nur für root lesbar). Das Passwort für die Gastgeber steht dort unter SITE_PASSWORD."
 else
   echo "Vorhandene Einstellungen behalten: $ENV_FILE"
+  # The first start may have failed for want of a free range; the retry brings one along.
+  if [ -n "${SUBNET:-}" ] && ! grep -q '^SUBNET=.' "$ENV_FILE"; then
+    echo "SUBNET=$SUBNET" >>"$ENV_FILE"
+    echo "Netzbereich eingetragen: $SUBNET"
+  fi
 fi
 
-docker compose -p "zwirn-$KUNDE" --env-file "$ENV_FILE" -f "$HERE/compose.yml" up -d
-echo "Zwirn für $KUNDE läuft auf 127.0.0.1:$(grep '^PORT=' "$ENV_FILE" | cut -d= -f2). Jetzt die Adresse im Reverse-Proxy dorthin zeigen lassen."
+# The .env decides from here on; values from the shell would override it in compose.
+unset BIND SUBNET
+set -- -f "$HERE/compose.yml"
+if grep -q '^SUBNET=.' "$ENV_FILE"; then set -- "$@" -f "$HERE/netz.yml"; fi
+docker compose -p "zwirn-$KUNDE" --env-file "$ENV_FILE" "$@" up -d
+ADRESSE="$(grep '^BIND=' "$ENV_FILE" | cut -d= -f2 || true)"
+echo "Zwirn für $KUNDE läuft auf ${ADRESSE:-127.0.0.1}:$(grep '^PORT=' "$ENV_FILE" | cut -d= -f2). Jetzt die Adresse im Reverse-Proxy dorthin zeigen lassen."
