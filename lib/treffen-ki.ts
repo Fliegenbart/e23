@@ -22,8 +22,12 @@ Die Angaben der beiden sind dein Anlass, nicht dein Thema. Nimm höchstens einen
 
 Schreib in der Du-Form, auf Deutsch, höchstens 160 Zeichen, ohne Anrede, ohne Namen, ohne Anführungszeichen. Erfinde nichts über die beiden dazu. Antworte nur mit der Frage.`;
 
+/** A general opener; the same pair always gets the same one. */
+export const ausPool = (pair: string) => ({ question: auswahl(einstiege, pair)[0]!, source: "pool" as const });
+
+/** Only for events set to the cloud service ("extern"); see the scan route. */
 export async function frageFuer(pair: string, scanner: Antwort[], scanned: Antwort[]): Promise<{ question: string; source: "ki" | "pool" }> {
-  const pool = { question: auswahl(einstiege, pair)[0]!, source: "pool" as const };
+  const pool = ausPool(pair);
   const stuff = material(scanner, scanned);
   if (!process.env.ANTHROPIC_API_KEY || (!stuff.du.length && !stuff.gegenueber.length) || ausListe(pair)) return pool;
   try {

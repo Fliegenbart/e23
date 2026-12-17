@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { authenticated } from "@/lib/auth";
+import { stand as readStand, type Stand } from "@/lib/treffen-auftrag";
 import { treffenDb } from "@/lib/treffen-db";
 import { listGaeste, listTreffen, listVerbindungen, type GastZeile, type Treffen, type Verbindung } from "@/lib/treffen-store";
 import { Admin } from "./admin";
@@ -19,14 +20,15 @@ export default async function TreffenPage(props: PageProps<"/treffen">) {
   let events: Treffen[] = [];
   let guests: GastZeile[] = [];
   let links: Verbindung[] = [];
+  let stand: Stand | null = null;
   let failed = false;
   try {
     const sql = await treffenDb();
     events = await listTreffen(sql);
-    if (events.some((event) => event.id === open)) [guests, links] = await Promise.all([listGaeste(sql, open), listVerbindungen(sql, open)]);
+    if (events.some((event) => event.id === open)) [guests, links, stand] = await Promise.all([listGaeste(sql, open), listVerbindungen(sql, open), readStand(sql, open)]);
   } catch (error) {
     console.error("treffen page failed", error instanceof Error ? error.name : "unknown");
     failed = true;
   }
-  return <Admin events={events} open={open} guests={guests} links={links} failed={failed} />;
+  return <Admin events={events} open={open} guests={guests} links={links} failed={failed} stand={stand} />;
 }

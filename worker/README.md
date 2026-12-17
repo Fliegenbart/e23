@@ -47,3 +47,25 @@ das Skript nicht, und es schreibt sie auch nicht ins Protokoll.
 Protokoll: `~/Library/Logs/e23-wand-worker.log`. Sofort starten:
 `launchctl kickstart gui/$(id -u)/de.e23.wand-worker`. Abschalten:
 `launchctl bootout gui/$(id -u)/de.e23.wand-worker`.
+
+## Fragebögen der Treffen
+
+`e23-treffen-worker.py` liest auf demselben Mac die Fragebögen von
+Veranstaltungen, die auf „KI auf eigenem Rechner“ stehen: Es holt Auftrag um
+Auftrag ab, lässt das Modell antworten und gibt die Antwort zurück. Was das
+Modell gefragt wird und was mit der Antwort geschieht, entscheidet die Seite
+(`docs/treffen-ki.md`). Antworten von Gästen kommen ohne Namen an und werden
+hier weder gespeichert noch protokolliert.
+
+1. `sh worker/install-treffen.sh` ausführen. Läuft der Leser der Wand schon,
+   übernimmt das Skript dessen Schlüssel und Modell; bei Vercel ist dann nichts
+   zu tun. Sonst legt es einen neuen Schlüssel an, der bei Vercel als
+   `TREFFEN_WORKER_KEY` (Production) einzutragen ist.
+2. In der Verwaltung der Veranstaltung „Fragebögen lesen lassen“ klicken. Der
+   Mac holt die Aufträge innerhalb von zehn Minuten ab.
+
+Konfiguration in `~/Library/Application Support/E23 Treffen/config.json`:
+`url`, `key`, `ollama_url`, `model`, `think` wie oben, dazu `num_ctx`
+(Standard 32768) und `max_minutes` (Standard 55, danach startet launchd den
+nächsten Lauf). Protokoll: `~/Library/Logs/e23-treffen-worker.log`. Sofort
+starten: `launchctl kickstart gui/$(id -u)/de.e23.treffen-worker`.

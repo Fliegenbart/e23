@@ -85,6 +85,11 @@ export function Scan({ tag }: { tag: string }) {
           </section>
         </>
       )}
+      <footer>
+        <p>
+          <a href="/treffen/datenschutz">Datenschutzhinweise</a>
+        </p>
+      </footer>
     </main>
   );
 }

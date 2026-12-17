@@ -16,10 +16,22 @@ export const GUEST_LIMIT = 400;
 /** Nobody scans more people than this in an evening; caps what one link can cost. */
 export const SCAN_LIMIT = 300;
 
+/**
+ * How much AI an event uses. "aus": none, guests are asked nothing.
+ * "lokal": the questionnaires are read on the hosts' own computer before
+ * the event (worker/). "extern": a question is written by a cloud service
+ * at the moment of a scan.
+ */
+export const KI_MODI = ["aus", "lokal", "extern"] as const;
+export type KiModus = (typeof KI_MODI)[number];
+
 export type Treffen = {
   id: string;
   name: string;
   day: string;
+  ki: KiModus;
+  /** The secret in the hosts' link (/v/<key>): opens this one event without the site password. */
+  host_key: string;
   /** When the event is over; everything is deleted FRIST_STUNDEN later. Null: nothing is deleted by itself. */
   ends_at: string | Date | null;
   guests: number;
@@ -50,6 +62,7 @@ export type Gast = {
   answers: Antwort[];
   profile: string;
   consented: boolean;
+  ki: KiModus;
 };
 
 export type Scan = { id: string; question: string; source: "ki" | "pool"; rating: number | null };
@@ -65,10 +78,21 @@ export async function schema(sql: Sql) {
   await sql`CREATE TABLE IF NOT EXISTS e23_treffen_verbindungen (id uuid PRIMARY KEY, event uuid NOT NULL REFERENCES e23_treffen(id) ON DELETE CASCADE, a uuid NOT NULL REFERENCES e23_treffen_gaeste(id) ON DELETE CASCADE, b uuid NOT NULL REFERENCES e23_treffen_gaeste(id) ON DELETE CASCADE, source varchar(8) NOT NULL DEFAULT 'hand', created_at timestamptz NOT NULL DEFAULT now(), UNIQUE (a, b))`;
   await sql`ALTER TABLE e23_treffen_gaeste ADD COLUMN IF NOT EXISTS welt varchar(40) NOT NULL DEFAULT ''`;
   await sql`ALTER TABLE e23_treffen_verbindungen ADD COLUMN IF NOT EXISTS hint varchar(200) NOT NULL DEFAULT ''`;
+  await sql`ALTER TABLE e23_treffen ADD COLUMN IF NOT EXISTS ki varchar(8) NOT NULL DEFAULT 'lokal'`;
+  await sql`ALTER TABLE e23_treffen ADD COLUMN IF NOT EXISTS host_key text UNIQUE`;
+  for (const { id } of (await sql`SELECT id FROM e23_treffen WHERE host_key IS NULL`) as { id: string }[])
+    await sql`UPDATE e23_treffen SET host_key=${randomBytes(24).toString("base64url")} WHERE id=${id} AND host_key IS NULL`;
+  // Suggestions read from the questionnaires: the question for the pair, why they fit, and whether the hosts took them over.
+  await sql`ALTER TABLE e23_treffen_verbindungen ADD COLUMN IF NOT EXISTS question text NOT NULL DEFAULT ''`;
+  await sql`ALTER TABLE e23_treffen_verbindungen ADD COLUMN IF NOT EXISTS kind varchar(12) NOT NULL DEFAULT ''`;
+  await sql`ALTER TABLE e23_treffen_verbindungen ADD COLUMN IF NOT EXISTS strength smallint NOT NULL DEFAULT 0`;
+  await sql`ALTER TABLE e23_treffen_verbindungen ADD COLUMN IF NOT EXISTS approved boolean NOT NULL DEFAULT true`;
+  // Work for the computer that reads the questionnaires (lib/treffen-auftrag.ts). Holds ids and results, never answers.
+  await sql`CREATE TABLE IF NOT EXISTS e23_treffen_auftraege (id uuid PRIMARY KEY, event uuid NOT NULL REFERENCES e23_treffen(id) ON DELETE CASCADE, kind varchar(8) NOT NULL CHECK(kind IN ('wahl','frage')), subject uuid NOT NULL, state varchar(8) NOT NULL DEFAULT 'offen' CHECK(state IN ('offen','laeuft','fertig','fehler')), tries smallint NOT NULL DEFAULT 0, leased_at timestamptz, payload jsonb NOT NULL DEFAULT '[]', result jsonb NOT NULL DEFAULT '[]', created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(event, kind, subject))`;
 }
 
 export async function listTreffen(sql: Sql) {
-  return (await sql`SELECT t.id, t.name, t.day, t.ends_at,
+  return (await sql`SELECT t.id, t.name, t.day, t.ends_at, t.ki, t.host_key,
     (SELECT count(*)::int FROM e23_treffen_gaeste g WHERE g.event=t.id) AS guests,
     (SELECT count(*)::int FROM e23_treffen_gaeste g WHERE g.event=t.id AND g.consent_at IS NOT NULL) AS answered,
     (SELECT count(*)::int FROM e23_treffen_gaeste g WHERE g.event=t.id AND g.checked_in_at IS NOT NULL) AS checked_in,
@@ -80,8 +104,26 @@ export async function listTreffen(sql: Sql) {
 
 export async function createTreffen(sql: Sql, name: string, day: string, end: string | null = null) {
   const id = randomUUID();
-  await sql`INSERT INTO e23_treffen (id, name, day, ends_at) VALUES (${id}, ${name}, ${day}, ${end})`;
+  await sql`INSERT INTO e23_treffen (id, name, day, ends_at, host_key) VALUES (${id}, ${name}, ${day}, ${end}, ${randomBytes(24).toString("base64url")})`;
   return id;
+}
+
+/** The event a hosts' link opens; null for a key nobody was given. */
+export async function treffenByKey(sql: Sql, key: string) {
+  const [row] = (await sql`SELECT id FROM e23_treffen WHERE host_key=${key}`) as { id: string }[];
+  return row?.id ?? null;
+}
+
+/** Turning the AI off also throws away what it has suggested so far, and the answers it would have read. */
+export async function setKi(sql: Sql, event: string, ki: KiModus) {
+  await sql`UPDATE e23_treffen SET ki=${ki} WHERE id=${event}`;
+  if (ki === "lokal") return;
+  await sql`DELETE FROM e23_treffen_auftraege WHERE event=${event}`;
+  if (ki !== "aus") return;
+  // Without AI the answers have no purpose left, so they are not kept.
+  await sql`DELETE FROM e23_treffen_verbindungen WHERE event=${event} AND source='ki'`;
+  await sql`DELETE FROM e23_treffen_scans WHERE event=${event} AND source='ki'`;
+  await sql`UPDATE e23_treffen_gaeste SET answers='[]'::jsonb, profile='', consent_at=NULL WHERE event=${event}`;
 }
 
 export async function setEnde(sql: Sql, event: string, end: string | null) {
@@ -119,12 +161,13 @@ export async function addGaeste(sql: Sql, event: string, names: string[]) {
   return room.length;
 }
 
-export async function setWelt(sql: Sql, id: string, welt: string) {
-  await sql`UPDATE e23_treffen_gaeste SET welt=${welt} WHERE id=${id}`;
+// The event is part of every change below: a hosts' link may only touch its own event.
+export async function setWelt(sql: Sql, event: string, id: string, welt: string) {
+  await sql`UPDATE e23_treffen_gaeste SET welt=${welt} WHERE id=${id} AND event=${event}`;
 }
 
-export async function removeGast(sql: Sql, id: string) {
-  await sql`DELETE FROM e23_treffen_gaeste WHERE id=${id}`;
+export async function removeGast(sql: Sql, event: string, id: string) {
+  await sql`DELETE FROM e23_treffen_gaeste WHERE id=${id} AND event=${event}`;
 }
 
 export async function listGaeste(sql: Sql, event: string) {
@@ -140,17 +183,17 @@ type Row = {
   profile: string;
   consented: boolean;
 };
-const gast = (row: Row | undefined): Gast | null => (row ? { ...row, answers: antworten(row.answers) } : null);
+const gast = (row: (Row & { ki: KiModus }) | undefined): Gast | null => (row ? { ...row, answers: antworten(row.answers) } : null);
 
 /** The guest behind a personal link. */
 export async function gastByToken(sql: Sql, token: string) {
-  const [row] = (await sql`SELECT g.id, g.event, t.name AS event_name, g.name, g.answers, g.profile, g.consent_at IS NOT NULL AS consented FROM e23_treffen_gaeste g JOIN e23_treffen t ON t.id=g.event WHERE g.token=${token}`) as Row[];
+  const [row] = (await sql`SELECT g.id, g.event, t.name AS event_name, g.name, g.answers, g.profile, g.consent_at IS NOT NULL AS consented, t.ki FROM e23_treffen_gaeste g JOIN e23_treffen t ON t.id=g.event WHERE g.token=${token}`) as (Row & { ki: KiModus })[];
   return gast(row);
 }
 
 /** The guest behind the code printed on a name tag. */
 export async function gastByTag(sql: Sql, tag: string) {
-  const [row] = (await sql`SELECT g.id, g.event, t.name AS event_name, g.name, g.answers, g.profile, g.consent_at IS NOT NULL AS consented FROM e23_treffen_gaeste g JOIN e23_treffen t ON t.id=g.event WHERE g.tag=${tag}`) as Row[];
+  const [row] = (await sql`SELECT g.id, g.event, t.name AS event_name, g.name, g.answers, g.profile, g.consent_at IS NOT NULL AS consented, t.ki FROM e23_treffen_gaeste g JOIN e23_treffen t ON t.id=g.event WHERE g.tag=${tag}`) as (Row & { ki: KiModus })[];
   return gast(row);
 }
 
@@ -166,6 +209,9 @@ export async function clearAntworten(sql: Sql, token: string) {
   const id = rows[0]?.id;
   if (!id) return false;
   await sql`DELETE FROM e23_treffen_scans WHERE source='ki' AND (scanner=${id} OR scanned=${id})`;
+  // Suggestions read from the answers go as well, with the question written for them.
+  await sql`DELETE FROM e23_treffen_verbindungen WHERE source='ki' AND (a=${id} OR b=${id})`;
+  await sql`DELETE FROM e23_treffen_auftraege WHERE subject=${id}`;
   return true;
 }
 
@@ -199,15 +245,23 @@ export type Verbindung = {
   id: string;
   a: string;
   b: string;
-  source: "hand" | "zufall";
+  /** "ki": read from the questionnaires on the hosts' own computer. */
+  source: "hand" | "zufall" | "ki";
   /** What the two could start from, in the hosts' words. Shown on the big screen, so never from a guest's answers. */
   hint: string;
+  /** For "ki": why the two fit (see ARTEN in treffen-wahl) and how strongly, 1 to 5. */
+  kind: string;
+  strength: number;
+  /** A suggestion from the questionnaires counts only once the hosts have taken it over. */
+  approved: boolean;
+  /** Whether a question was written for this pair. The question itself stays with the two guests. */
+  asked: boolean;
 };
 /** How many suggested meetings every guest should have. */
 export const PRO_GAST = 3;
 
 export async function listVerbindungen(sql: Sql, event: string) {
-  return (await sql`SELECT id, a, b, source, hint FROM e23_treffen_verbindungen WHERE event=${event} ORDER BY created_at, id`) as Verbindung[];
+  return (await sql`SELECT id, a, b, source, hint, kind, strength, approved, question <> '' AS asked FROM e23_treffen_verbindungen WHERE event=${event} ORDER BY created_at, id`) as Verbindung[];
 }
 
 /** Suggest that two guests of the same event meet. Returns false if they are not two guests of this event. */
@@ -220,12 +274,25 @@ export async function addVerbindung(sql: Sql, event: string, one: string, other:
   return true;
 }
 
-export async function setHinweis(sql: Sql, id: string, hint: string) {
-  await sql`UPDATE e23_treffen_verbindungen SET hint=${hint} WHERE id=${id}`;
+export async function setHinweis(sql: Sql, event: string, id: string, hint: string) {
+  await sql`UPDATE e23_treffen_verbindungen SET hint=${hint} WHERE id=${id} AND event=${event}`;
 }
 
-export async function removeVerbindung(sql: Sql, id: string) {
-  await sql`DELETE FROM e23_treffen_verbindungen WHERE id=${id}`;
+export async function removeVerbindung(sql: Sql, event: string, id: string) {
+  await sql`DELETE FROM e23_treffen_verbindungen WHERE id=${id} AND event=${event}`;
+}
+
+/** The hosts take over one suggestion from the questionnaires, or all of them. */
+export async function approveVerbindung(sql: Sql, event: string, id: string | null) {
+  if (id) await sql`UPDATE e23_treffen_verbindungen SET approved=true WHERE event=${event} AND id=${id}`;
+  else await sql`UPDATE e23_treffen_verbindungen SET approved=true WHERE event=${event} AND source='ki'`;
+}
+
+/** The question written for these two, if the hosts took their connection over. */
+export async function pairQuestion(sql: Sql, one: string, other: string) {
+  const [a, b] = [one, other].sort() as [string, string];
+  const [row] = (await sql`SELECT question FROM e23_treffen_verbindungen WHERE a=${a} AND b=${b} AND approved AND question <> ''`) as { question: string }[];
+  return row?.question ?? "";
 }
 
 /** Takes back the suggestions drawn by chance; the ones the hosts made by hand stay. */
@@ -277,7 +344,7 @@ export async function fillVerbindungen(sql: Sql, event: string, random: () => nu
 export async function listBegegnungen(sql: Sql, event: string) {
   const [guests, links, scans] = await Promise.all([
     sql`SELECT id, name, welt, checked_in_at IS NOT NULL AS present FROM e23_treffen_gaeste WHERE event=${event} ORDER BY lower(name)`,
-    listVerbindungen(sql, event),
+    listVerbindungen(sql, event).then((all) => all.filter((link) => link.approved)),
     sql`SELECT scanner, scanned FROM e23_treffen_scans WHERE event=${event} ORDER BY created_at`,
   ]);
   const key = (a: string, b: string) => [a, b].sort().join(":");

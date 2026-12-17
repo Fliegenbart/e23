@@ -17,5 +17,5 @@ export default async function GastPage(props: PageProps<"/g/[token]">) {
   if (!/^[A-Za-z0-9_-]{16,40}$/.test(token)) notFound();
   const guest = await gastByToken(await treffenDb(), token);
   if (!guest) notFound();
-  return <Bogen token={token} name={guest.name} event={guest.event_name} answers={guest.answers} profile={guest.profile} consented={guest.consented} />;
+  return <Bogen token={token} name={guest.name} event={guest.event_name} answers={guest.answers} profile={guest.profile} consented={guest.consented} ki={guest.ki} />;
 }
