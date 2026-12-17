@@ -69,3 +69,28 @@ Konfiguration in `~/Library/Application Support/E23 Treffen/config.json`:
 (Standard 32768) und `max_minutes` (Standard 55, danach startet launchd den
 nächsten Lauf). Protokoll: `~/Library/Logs/e23-treffen-worker.log`. Sofort
 starten: `launchctl kickstart gui/$(id -u)/de.e23.treffen-worker`.
+
+### Qwen 4 für Zwirn
+
+Wahlweise liest und schreibt Qwen 4 mit dem für Zwirn nachtrainierten Adapter
+(Vergleich in `docs/treffen-ki.md`). Das geht nicht über Ollama, sondern über
+einen eigenen Dienst mit llama.cpp:
+
+```sh
+sh worker/install-qwen4.sh <llama-server> <basis.gguf> <adapter.gguf>
+```
+
+Gebraucht werden llama.cpp (geprüft mit b12987), Qwen4-35B-A3B in Q8_0 (bei
+mehreren Teilen den ersten angeben) und `zwirn-lora-v1.gguf`. Der Dienst hört
+nur auf `127.0.0.1:11437` (anderer Port: `ZWIRN_QWEN4_PORT=…` davor). Er belegt
+beim Arbeiten rund 50 GB Speicher und entlädt das Modell nach 15 Minuten ohne
+Auftrag; der nächste Auftrag lädt es wieder.
+
+Danach `"llama_url": "http://127.0.0.1:11437"` in die `config.json` oben
+eintragen; leer heißt wieder Ollama. Auf dem eigenen Server steht die Adresse
+stattdessen in der `.env` (`deploy/zwirn/README.md`).
+
+Protokoll: `~/Library/Logs/de.e23.zwirn-qwen4.log`, ohne Antworten der Gäste.
+Abschalten: `launchctl bootout gui/$(id -u)/de.e23.zwirn-qwen4` und
+`~/Library/LaunchAgents/de.e23.zwirn-qwen4.plist` löschen, sonst startet er
+nach der nächsten Anmeldung wieder.

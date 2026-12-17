@@ -73,6 +73,18 @@ Sicherungen enthalten Gästedaten. Veranstaltungen löschen sich 24 Stunden nach
 
 Nichts geht kaputt. Aufträge bleiben liegen, der Abholer meldet es einmal im Protokoll und versucht es jede Minute neu. Bis dahin bekommen Gäste Fragen aus der festen Liste, und in der Werkstatt steht, wie viele Fragebögen noch warten.
 
+## Qwen 4 statt Qwen 3.8
+
+Warum und wie viel besser: `docs/treffen-ki.md`, Abschnitt „Welches Modell“.
+
+1. Auf dem Mac Studio den Dienst einrichten: `worker/README.md`, Abschnitt „Qwen 4 für Zwirn“.
+2. Ihn im Tailnet erreichbar machen, wie bei Ollama auf einem eigenen Port:
+   `tailscale serve --bg --tcp 11438 tcp://127.0.0.1:11437` (rückgängig: `tailscale serve --tcp=11438 off`). Er hat kein Passwort, also in den Tailscale-ACLs nur für den Server freigeben.
+3. Vom Server aus prüfen: `curl http://<Tailscale-Adresse des Mac>:11438/v1/models` nennt `zwirn-qwen4-v1`.
+4. In der `.env` des Kunden `LLAMA_URL=http://<Tailscale-Adresse des Mac>:11438` eintragen und `neu.sh` noch einmal starten. Bei einem neuen Kunden `LLAMA_URL=…` vor den ersten Aufruf setzen.
+
+`LLAMA_URL` geht vor `OLLAMA_URL`. Zurück zu Qwen 3.8: den Wert leeren und `neu.sh` noch einmal starten. Schon gelesene Profile bleiben, bis die Gastgeber neu lesen lassen. Ist Qwen 4 nicht erreichbar, bleiben die Aufträge liegen; auf Qwen 3.8 weicht der Abholer nicht von selbst aus.
+
 ## Was dieses Paket nicht enthält
 
 - Die Check-in-Station mit Foto. Sie hängt an der Fotobox der E23-Seite und ist im Produkt ausgeblendet.

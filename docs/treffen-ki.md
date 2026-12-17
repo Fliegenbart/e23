@@ -30,6 +30,25 @@ Ziel: unerwartete, aber anschlussfähige Begegnungen. Wer zu wem passt, entschei
 
 Ändert oder löscht ein Gast seine Antworten, verschwinden sein gelesenes Profil und die daraus entstandenen Vorschläge und Fragen.
 
+## Welches Modell
+
+Voreingestellt ist Qwen 3.8 über Ollama. Wahlweise arbeitet der Abholer mit Qwen 4 (35B-A3B) über llama.cpp. Dann liest das Modell mit einem für Zwirn nachtrainierten Adapter und ohne Nachdenken; die Fragen schreibt es ohne Adapter und mit Nachdenken.
+
+Verglichen am 17.12.2026 an 40 erfundenen Gästen mit 34 gewollten Paaren (Mindeststärke 40) und 24 Paaren mit je drei Fragen. „Brauchbar“: Zwei Prüfer, die die Modelle nicht kannten, würden die Frage beide ohne Änderung freigeben.
+
+| | Qwen 3.8 | Qwen 4, wie eingebaut |
+| --- | --- | --- |
+| gewollte Paare gefunden | 7 von 34 | 16 bis 18 von 34 |
+| richtige unter den Vorschlägen | 50 % | 76 bis 80 % |
+| Lesen je Gast | 107 s | 2 s |
+| Fragen je Paar | 109 s | 20 s |
+| brauchbare Fragen | 19 von 72 | 20 von 72 |
+| Paare mit mindestens einer brauchbaren Frage | 13 von 24 | 18 von 24 |
+
+Einschränkungen: Qwen 3.8 lief einmal, das Lesen mit Qwen 4 dreimal. Trainingsdaten und Prüfsatz folgen denselben Wortregeln, mit echten Gästen kann der Vorsprung kleiner sein. Bei der Zahl brauchbarer Fragen ist der Unterschied Zufall. Mit perfekten Stichworten fänden die Regeln 31 der 34 Paare; was fehlt, sind meist verschiedene Wörter für dasselbe („Ahnenforschung“ und „Genealogie“).
+
+Trainiert wurde mit 553 erfundenen Beispielen. Adapter, Daten und Messwerte liegen auf dem Mac Studio unter `~/Zwirn-Qwen4/v1`, nicht in diesem Repository. Ändern sich die Anweisungen fürs Lesen in `lib/treffen-wahl.ts`, passt der Adapter nicht mehr sicher dazu: neu messen.
+
 ## Einrichten auf dem Mac Studio
 
 Siehe `worker/README.md`, Abschnitt „Fragebögen der Treffen“. Kurz: `sh worker/install-treffen.sh`. Läuft dort schon der Leser der Wand, wird dessen Schlüssel übernommen und auf Vercel ist nichts zu tun.

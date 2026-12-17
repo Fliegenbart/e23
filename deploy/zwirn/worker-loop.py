@@ -1,7 +1,7 @@
 """Runs the Treffen worker once a minute and asks the app to delete expired events.
 
-Everything comes from the environment (see compose.yml). Without OLLAMA_URL only
-the tidy-up runs; guests then get questions from the fixed list.
+Everything comes from the environment (see compose.yml). Without LLAMA_URL and
+OLLAMA_URL only the tidy-up runs; guests then get questions from the fixed list.
 """
 import json
 import os
@@ -26,7 +26,9 @@ def tidy():
 
 def main():
     ollama = os.environ.get("OLLAMA_URL", "")
-    if ollama:
+    # Goes first when both are set; clearing it goes back to Ollama.
+    llama = os.environ.get("LLAMA_URL", "")
+    if ollama or llama:
         with open(CONFIG, "w", encoding="utf-8") as f:
             json.dump(
                 {
@@ -34,13 +36,15 @@ def main():
                     "key": os.environ["TREFFEN_WORKER_KEY"],
                     "ollama_url": ollama,
                     "model": os.environ.get("OLLAMA_MODEL") or "qwen3.8:27b-q8_0",
+                    "llama_url": llama,
+                    "llama_model": os.environ.get("LLAMA_MODEL") or "zwirn-qwen4-v1",
                 },
                 f,
             )
     last_tidy = 0.0
     quiet = False
     while True:
-        if ollama:
+        if ollama or llama:
             code = subprocess.run(["python3", "-u", "/opt/worker.py"], env={**os.environ, "E23_TREFFEN_CONFIG": CONFIG}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
             # The Mac may be off for days: say so once, not every minute.
             if code.returncode == 0 or not quiet:

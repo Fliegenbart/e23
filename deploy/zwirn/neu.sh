@@ -8,6 +8,9 @@ set -eu
 KUNDE="${1:-}"
 PORT="${2:-}"
 OLLAMA="${3:-}"
+# Only for a new customer; later the .env decides, and compose would prefer the shell.
+LLAMA="${LLAMA_URL:-}"
+unset LLAMA_URL
 case "$KUNDE" in
   "" | *[!a-z0-9-]*) echo "Kunde: nur Kleinbuchstaben, Ziffern und Bindestrich." >&2; exit 1 ;;
 esac
@@ -35,6 +38,7 @@ if [ ! -f "$ENV_FILE" ]; then
     echo "CRON_SECRET=$(openssl rand -hex 32)"
     echo "OLLAMA_URL=$OLLAMA"
     echo "OLLAMA_MODEL="
+    echo "LLAMA_URL=$LLAMA"
   } >"$ENV_FILE"
   echo "Neu angelegt: $ENV_FILE (nur für root lesbar). Das Passwort für die Gastgeber steht dort unter SITE_PASSWORD."
 else

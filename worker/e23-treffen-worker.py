@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Reads the questionnaires of E23 events on this computer.
 
-Fetches one task after another from the site, lets the local model (Ollama)
-answer it and hands the answer back. A task is either "note what this
+Fetches one task after another from the site, lets the local model answer it
+(Ollama, or llama.cpp with the trained Qwen 4) and hands the answer back. A task is either "note what this
 guest loves, looks for and can do" or "write questions for this pair". The site
 decides everything else and checks every answer; this script only carries
 text back and forth. Answers of guests pass through here without names and
@@ -24,6 +24,10 @@ DEFAULTS = {
     "ollama_url": "http://127.0.0.1:11434",
     "model": "qwen3.8:27b-q8_0",
     "think": True,
+    # Set to use llama.cpp instead of Ollama: the server install-qwen4.sh sets up.
+    # It reads with the adapter trained for Zwirn and writes questions without it.
+    "llama_url": "",
+    "llama_model": "zwirn-qwen4-v1",
     "num_ctx": 32768,
     "temperature": 0.4,
     "model_timeout": 900,
@@ -65,13 +69,20 @@ def site(cfg, body):
     return post(cfg["url"].rstrip("/") + "/api/treffen/worker", body, {"Authorization": "Bearer " + cfg["key"]})
 
 
+def model_name(cfg):
+    return cfg["llama_model"] if cfg["llama_url"] else cfg["model"]
+
+
 def model_ready(cfg):
+    # For llama.cpp the name stands for base model plus adapter (see install-qwen4.sh). Asking
+    # for the list does not wake a server that unloaded the model while idle.
+    url, key, name = (cfg["llama_url"], "data", "id") if cfg["llama_url"] else (cfg["ollama_url"], "models", "name")
     try:
-        with urllib.request.urlopen(cfg["ollama_url"].rstrip("/") + "/api/tags", timeout=10) as res:
-            names = [m.get("name", "") for m in json.loads(res.read().decode("utf-8")).get("models", [])]
+        with urllib.request.urlopen(url.rstrip("/") + ("/v1/models" if cfg["llama_url"] else "/api/tags"), timeout=10) as res:
+            names = [m.get(name, "") for m in json.loads(res.read().decode("utf-8")).get(key, [])]
     except (OSError, ValueError):
         return False
-    return cfg["model"] in names
+    return model_name(cfg) in names
 
 
 def ask_model(cfg, task, correction=None):
@@ -82,6 +93,8 @@ def ask_model(cfg, task, correction=None):
             {"role": "assistant", "content": previous},
             {"role": "user", "content": "Das konnte nicht verwendet werden: %s Antworte noch einmal, nur mit dem JSON." % problem},
         ]
+    if cfg["llama_url"]:
+        return ask_llama(cfg, task.get("kind") == "profil", messages)
     status, out = post(
         cfg["ollama_url"].rstrip("/") + "/api/chat",
         {
@@ -98,6 +111,30 @@ def ask_model(cfg, task, correction=None):
     if out.get("done_reason") == "length":
         raise RuntimeError("Antwort des Modells abgeschnitten (Kontext zu klein)")
     return out.get("message", {}).get("content", "")
+
+
+def ask_llama(cfg, reading, messages):
+    """Reading: trained adapter, no thinking. Questions: plain model, thinking. Measured in docs/treffen-ki.md."""
+    status, out = post(
+        cfg["llama_url"].rstrip("/") + "/v1/chat/completions",
+        {
+            "model": cfg["llama_model"],
+            "messages": messages,
+            "temperature": float(cfg["temperature"]),
+            "max_tokens": 12000,
+            "lora": [{"id": 0, "scale": 1 if reading else 0}],
+            # Both are needed: one alone is refused as contradictory.
+            "chat_template_kwargs": {"reasoning_effort": "off", "enable_thinking": False} if reading else {},
+        },
+        timeout=int(cfg["model_timeout"]),
+    )
+    if status != 200:
+        error = out.get("error", "")
+        raise RuntimeError("llama.cpp antwortet mit %s: %s" % (status, error.get("message", "") if isinstance(error, dict) else error))
+    choice = (out.get("choices") or [{}])[0]
+    if choice.get("finish_reason") == "length":
+        raise RuntimeError("Antwort des Modells abgeschnitten (Kontext zu klein)")
+    return choice.get("message", {}).get("content") or ""
 
 
 def work(cfg, task):
@@ -118,7 +155,7 @@ def work(cfg, task):
 def main():
     cfg = load_config()
     if not model_ready(cfg):
-        log("Ollama oder Modell %s nicht erreichbar; nichts abgeholt." % cfg["model"])
+        log("Modell %s nicht erreichbar; nichts abgeholt." % model_name(cfg))
         return 1
     started = time.time()
     done = 0
