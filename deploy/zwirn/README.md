@@ -35,6 +35,8 @@ Das Skript baut die Images, legt `/opt/zwirn/e23/.env` mit frisch gewürfelten S
 
 Weitere Kunden: anderer Name, anderer Port (`aeb 3102`). Ohne dritte Angabe läuft der Kunde ohne Modell; Gäste bekommen dann Fragen aus der festen Liste.
 
+Meldet Docker `all predefined address pools have been fully subnetted`, sind auf dem Server alle Netzbereiche vergeben. Dann `SUBNET=10.231.1.0/28` vor den Aufruf setzen oder in die `.env` eintragen, je Kunde ein anderer freier Bereich (`10.231.2.0/28`, …). Welche belegt sind, zeigt `docker network inspect $(docker network ls -q) --format '{{range .IPAM.Config}}{{.Subnet}} {{end}}{{.Name}}'`.
+
 ## Adresse und HTTPS
 
 Beispiel Caddy (`/etc/caddy/Caddyfile`), ein Block je Kunde:

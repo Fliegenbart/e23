@@ -1,0 +1,7 @@
+# Added by neu.sh when SUBNET is set in the customer's .env: a fixed range for this
+# customer's network, for servers where Docker has no free ranges left to hand out.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${SUBNET:?}
