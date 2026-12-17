@@ -88,6 +88,8 @@ Nichts geht kaputt. Aufträge bleiben liegen, der Abholer meldet es einmal im Pr
 
 ## Geprüft und nicht geprüft
 
-Geprüft (17.12.2026, ohne Container): der Produkt-Build direkt gestartet gegen ein echtes Postgres 16, mit dem Abholer aus diesem Ordner und einem Platzhalter-Modell. Anlegen, Fragebögen, Lesen, Verbindungen, Fragen, Scan, Streichen, automatisches Löschen; fremde Seiten der E23-Seite antworten mit 404.
+Geprüft am 17.12.2026 auf einem echten Server (nginx im Container, Modell `qwen3.8:27b-q8_0` über Tailscale): beide Images, `neu.sh`, Anmeldung über HTTPS, Anlegen, Gäste, zwei Fragebögen über die persönlichen Links, Lesen, Verbindung bilden, Fragen. Keine Antwort des Modells wurde abgelehnt.
 
-Nicht geprüft: die beiden Dockerfiles sind nie gebaut worden (in der Bauumgebung ließen sich keine Images laden), `neu.sh` ist nie auf einem Server gelaufen, Tailscale-Weg zum Mac und das echte Modell ebenfalls nicht. Der erste Lauf auf dem Server ist also der eigentliche Test.
+Zuvor ohne Container gegen Postgres 16 mit einem Platzhalter-Modell geprüft: Scan, Streichen, automatisches Löschen; fremde Seiten der E23-Seite antworten mit 404.
+
+Nicht geprüft: Scan und automatisches Löschen auf dem Server, eine größere Gästezahl, ein zweiter Kunde, das Zurückspielen einer Sicherung.
