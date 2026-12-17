@@ -365,7 +365,7 @@ export function Admin({
         <section>
           {!host && <h2>{current.name}</h2>}
           <p className="tr-links">
-            {!host && <a href={`/fotobox/checkin?event=${current.id}`}>Check-in-Station öffnen</a>}
+            {!host && !process.env.ZWIRN_PRODUCT && <a href={`/fotobox/checkin?event=${current.id}`}>Check-in-Station öffnen</a>}
             <a href={host ? `/v/${host}/bildschirm` : `/treffen/globus?event=${current.id}`}>Großer Bildschirm</a>
             {!host && (
               <button type="button" onClick={() => void copy("host", `${location.origin}/v/${current.host_key}`)}>

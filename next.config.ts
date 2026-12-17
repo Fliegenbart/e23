@@ -1,8 +1,23 @@
 import type { NextConfig } from "next";
 /** The invitation's own address: there, "/" is the Weihnachtsfeier and nothing else. */
 const feierHost = [{ type: "host" as const, value: "e23-weihnachtsfeier.vercel.app" }];
+/**
+ * Built with ZWIRN=1, the app is the product alone: the tool's pages and
+ * nothing else of this site. Read at build time; Vercel builds without it.
+ */
+const zwirn = process.env.ZWIRN === "1";
+const zwirnOnly = [
+  { source: "/", destination: "/zwirn" },
+  {
+    source: "/:path((?!treffen|g/|b/|v/|zwirn|api/treffen|api/login|api/logout|_next/|fonts/|icon\\.svg).+)",
+    destination: "/zwirn/nicht-vorhanden",
+  },
+];
 const config: NextConfig = {
   poweredByHeader: false,
+  output: zwirn ? "standalone" : undefined,
+  // Lets pages leave out what the product does not carry (the check-in station needs the rest of this site).
+  env: { ZWIRN_PRODUCT: zwirn ? "1" : "" },
   // The essays in content/blog are read from disk when they are hung on the wall.
   outputFileTracingIncludes: {
     "/blog/*": ["./content/blog/**/*"],
@@ -12,6 +27,7 @@ const config: NextConfig = {
   async rewrites() {
     return {
       beforeFiles: [
+        ...(zwirn ? zwirnOnly : []),
         { source: "/", has: feierHost, destination: "/weihnachtsfeier" },
         { source: "/en", has: feierHost, destination: "/weihnachtsfeier/en" },
       ],

@@ -1,0 +1,86 @@
+# Zwirn auf dem eigenen Server
+
+Stand: 17. Dezember 2026.
+
+Zwirn läuft hier als eigenes Produkt: nur die Seiten des Werkzeugs, nichts von der E23-Seite. Jeder Kunde bekommt eine eigene App, eine eigene Datenbank und eigene Schlüssel. Zwischen Kunden wird nichts geteilt außer dem Programm selbst.
+
+## Aufbau
+
+| Teil | Was | Wo |
+| --- | --- | --- |
+| `app` | Das Werkzeug (Next.js, gebaut mit `ZWIRN=1`) | Container, nur auf `127.0.0.1:<Port>` |
+| `db` | Postgres 17, eigenes Volume | Container, ohne Port nach außen |
+| `worker` | Holt Aufträge bei der App ab, fragt Qwen auf dem Mac Studio über Tailscale, löscht stündlich Abgelaufenes | Container |
+| Reverse-Proxy | HTTPS und Adresse → Port | auf dem Server (Caddy, nginx, Traefik) |
+
+Die Antworten der Gäste verlassen den Server nur in Richtung Mac Studio, ohne Namen, über Tailscale.
+
+## Voraussetzungen
+
+- Docker mit Compose auf dem Server, `openssl`
+- Dieses Repository auf dem Server (`git clone`), z. B. unter `/opt/zwirn/src`
+- Tailscale auf dem Server und auf dem Mac Studio
+- Auf dem Mac Studio muss Ollama im Tailnet erreichbar sein. Standard ist nur `127.0.0.1`:
+  `launchctl setenv OLLAMA_HOST 0.0.0.0:11434`, dann Ollama neu starten. In den Tailscale-ACLs Port 11434 nur für den Server freigeben.
+- Prüfen vom Server aus: `curl http://<Tailscale-Adresse des Mac>:11434/api/tags` zeigt das Modell.
+
+## Einen Kunden anlegen
+
+```sh
+cd /opt/zwirn/src
+sh deploy/zwirn/neu.sh e23 3101 http://<Tailscale-Adresse des Mac>:11434
+```
+
+Das Skript baut die Images, legt `/opt/zwirn/e23/.env` mit frisch gewürfelten Schlüsseln an (nur für root lesbar) und startet die drei Container als Projekt `zwirn-e23`. Das Passwort für die Gastgeber steht in dieser Datei unter `SITE_PASSWORD`.
+
+Weitere Kunden: anderer Name, anderer Port (`aeb 3102`). Ohne dritte Angabe läuft der Kunde ohne Modell; Gäste bekommen dann Fragen aus der festen Liste.
+
+## Adresse und HTTPS
+
+Beispiel Caddy (`/etc/caddy/Caddyfile`), ein Block je Kunde:
+
+```
+zwirn.labpulse.de {
+	reverse_proxy 127.0.0.1:3101
+}
+aeb.zwirn.labpulse.de {
+	reverse_proxy 127.0.0.1:3102
+}
+```
+
+Für jede Adresse braucht es einen DNS-Eintrag auf den Server. Der Proxy muss den `Host`-Kopf unverändert durchreichen (Caddy tut das; bei nginx `proxy_set_header Host $host;`), sonst lehnt die App Anmeldungen ab.
+
+## Betrieb
+
+```sh
+# Stand und Protokolle
+docker compose -p zwirn-e23 ps
+docker compose -p zwirn-e23 logs -f worker
+
+# Neue Version einspielen (Daten und Schlüssel bleiben)
+cd /opt/zwirn/src && git pull && sh deploy/zwirn/neu.sh e23 3101
+
+# Sicherung der Datenbank eines Kunden
+docker compose -p zwirn-e23 exec -T db pg_dump -U zwirn zwirn | gzip > /opt/zwirn/e23/sicherung-$(date +%F).sql.gz
+
+# Einen Kunden vollständig löschen, samt Datenbank
+docker compose -p zwirn-e23 down -v && rm -r /opt/zwirn/e23
+```
+
+Sicherungen enthalten Gästedaten. Veranstaltungen löschen sich 24 Stunden nach Ende selbst; eine ältere Sicherung hebt das auf. Also Sicherungen kurz halten oder ganz weglassen und das im Vertrag so sagen.
+
+## Wenn der Mac Studio aus ist
+
+Nichts geht kaputt. Aufträge bleiben liegen, der Abholer meldet es einmal im Protokoll und versucht es jede Minute neu. Bis dahin bekommen Gäste Fragen aus der festen Liste, und in der Werkstatt steht, wie viele Fragebögen noch warten.
+
+## Was dieses Paket nicht enthält
+
+- Die Check-in-Station mit Foto. Sie hängt an der Fotobox der E23-Seite und ist im Produkt ausgeblendet.
+- Den KI-Dienst beim Scan (Anthropic). Ohne `ANTHROPIC_API_KEY` in der `.env` kommen dort Fragen aus der Liste.
+- Eine Verwaltung über alle Kunden. Jeder Kunde ist ein eigener Stapel; die Übersicht ist `docker compose ls`.
+
+## Geprüft und nicht geprüft
+
+Geprüft (17.12.2026, ohne Container): der Produkt-Build direkt gestartet gegen ein echtes Postgres 16, mit dem Abholer aus diesem Ordner und einem Platzhalter-Modell. Anlegen, Fragebögen, Lesen, Verbindungen, Fragen, Scan, Streichen, automatisches Löschen; fremde Seiten der E23-Seite antworten mit 404.
+
+Nicht geprüft: die beiden Dockerfiles sind nie gebaut worden (in der Bauumgebung ließen sich keine Images laden), `neu.sh` ist nie auf einem Server gelaufen, Tailscale-Weg zum Mac und das echte Modell ebenfalls nicht. Der erste Lauf auf dem Server ist also der eigentliche Test.

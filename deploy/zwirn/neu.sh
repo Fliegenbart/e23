@@ -1,0 +1,45 @@
+#!/bin/sh
+# Sets up or updates one customer's Zwirn: own database, own secrets, own port.
+#   sh deploy/zwirn/neu.sh <kunde> <port> [ollama-url]
+#   sh deploy/zwirn/neu.sh aeb 3101 http://100.64.0.5:11434
+# Run from the repository root on the server. Running it again keeps the secrets and the data.
+set -eu
+
+KUNDE="${1:-}"
+PORT="${2:-}"
+OLLAMA="${3:-}"
+case "$KUNDE" in
+  "" | *[!a-z0-9-]*) echo "Kunde: nur Kleinbuchstaben, Ziffern und Bindestrich." >&2; exit 1 ;;
+esac
+case "$PORT" in
+  "" | *[!0-9]*) echo "Port fehlt, z. B. 3101." >&2; exit 1 ;;
+esac
+
+HOME_DIR="${ZWIRN_HOME:-/opt/zwirn}/$KUNDE"
+ENV_FILE="$HOME_DIR/.env"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(cd "$HERE/../.." && pwd)"
+
+docker build -q -f "$HERE/Dockerfile" -t zwirn-app "$ROOT" >/dev/null
+docker build -q -f "$HERE/worker.Dockerfile" -t zwirn-worker "$ROOT" >/dev/null
+
+mkdir -p "$HOME_DIR"
+if [ ! -f "$ENV_FILE" ]; then
+  umask 077
+  {
+    echo "PORT=$PORT"
+    echo "SITE_PASSWORD=$(openssl rand -base64 18 | tr -d '/+=')"
+    echo "SESSION_SECRET=$(openssl rand -hex 32)"
+    echo "DB_PASSWORD=$(openssl rand -hex 24)"
+    echo "TREFFEN_WORKER_KEY=$(openssl rand -hex 32)"
+    echo "CRON_SECRET=$(openssl rand -hex 32)"
+    echo "OLLAMA_URL=$OLLAMA"
+    echo "OLLAMA_MODEL="
+  } >"$ENV_FILE"
+  echo "Neu angelegt: $ENV_FILE (nur für root lesbar). Das Passwort für die Gastgeber steht dort unter SITE_PASSWORD."
+else
+  echo "Vorhandene Einstellungen behalten: $ENV_FILE"
+fi
+
+docker compose -p "zwirn-$KUNDE" --env-file "$ENV_FILE" -f "$HERE/compose.yml" up -d
+echo "Zwirn für $KUNDE läuft auf 127.0.0.1:$(grep '^PORT=' "$ENV_FILE" | cut -d= -f2). Jetzt die Adresse im Reverse-Proxy dorthin zeigen lassen."

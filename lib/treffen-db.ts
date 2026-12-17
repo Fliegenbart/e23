@@ -1,6 +1,7 @@
 import "server-only";
 import { neon } from "@neondatabase/serverless";
 import { db } from "@/lib/workspace/db";
+import { isNeon, postgres } from "./treffen-pg";
 import { purgeAbgelaufen, schema, type Sql } from "./treffen-store";
 
 let ready: Promise<unknown> | null = null;
@@ -9,7 +10,8 @@ let swept = 0;
 export async function treffenDb(): Promise<Sql> {
   // Guest data can live in a database of its own, apart from everything else on this site.
   const own = process.env.TREFFEN_DATABASE_URL;
-  const sql = (own ? neon(own) : db()) as unknown as Sql;
+  // On the product's own server that is a plain Postgres next to the app, one per customer.
+  const sql = own && !isNeon(own) ? postgres(own) : ((own ? neon(own) : db()) as unknown as Sql);
   ready ??= schema(sql).catch((error) => {
     ready = null;
     throw error;
