@@ -7,7 +7,7 @@ import { listGaeste, listTreffen, listVerbindungen, type GastZeile, type Treffen
 import { Admin } from "./admin";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Treffen — E23" };
+export const metadata: Metadata = { title: "Zwirn" };
 
 /**
  * The hosts' side: events, guest lists and personal links. Answers are

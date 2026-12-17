@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { ANTWORT_MAX, bogen, type Antwort, type BogenKey } from "@/lib/treffen-fragen";
-import type { KiModus } from "@/lib/treffen-store";
+import type { KiModus, Vorschlag } from "@/lib/treffen-store";
 import "../../treffen/treffen.css";
 
 /** Where this phone remembers whose it is, so a scanned name tag knows who asks. */
@@ -9,7 +9,7 @@ export const GAST_KEY = "e23-treffen-gast";
 
 type Draft = Record<BogenKey, { text: string; share: boolean }>;
 
-export function Bogen(props: { token: string; name: string; event: string; answers: Antwort[]; profile: string; consented: boolean; ki: KiModus }) {
+export function Bogen(props: { token: string; name: string; event: string; answers: Antwort[]; profile: string; consented: boolean; ki: KiModus; offers: Vorschlag[] }) {
   const first = props.name.trim().split(/\s+/)[0] ?? props.name;
   const [draft, setDraft] = useState<Draft>(
     () =>
@@ -23,6 +23,12 @@ export function Bogen(props: { token: string; name: string; event: string; answe
   const [profile, setProfile] = useState(props.profile);
   const [state, setState] = useState<"idle" | "busy" | "saved" | "cleared" | "error">("idle");
   const [consented, setConsented] = useState(props.consented);
+  const [offers, setOffers] = useState(props.offers);
+  const decline = async (offer: Vorschlag) => {
+    if (!confirm(`Den Vorschlag „${offer.name}“ von deiner Liste nehmen? Er verschwindet auch bei ${offer.name.split(" ")[0]} und vom Bildschirm.`)) return;
+    const response = await fetch("/api/treffen/gast", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: props.token, decline: offer.id }) }).catch(() => null);
+    if (response?.ok) setOffers((list) => list.filter((entry) => entry.id !== offer.id));
+  };
 
   // Opening the personal link makes this the guest's phone for the evening.
   useEffect(() => {
@@ -65,14 +71,38 @@ export function Bogen(props: { token: string; name: string; event: string; answe
     <main className="tr tr-guest">
       <header>
         <p className="tr-mark">
-          E23<span>.</span>
+          Zwirn<span>.</span>
         </p>
         <h1>Hallo {first}.</h1>
         <p>
           Bei <b>{props.event}</b> bekommst du ein Namensschild mit einem Code. Wer dein Schild scannt, bekommt eine Frage für das Gespräch mit dir. Wenn du die Schilder anderer scannst, bekommst du eine für sie.
         </p>
-        {props.ki !== "aus" && <p>Wenn du magst, erzähl uns vorher ein wenig von dir: Daraus entstehen Vorschläge, mit wem sich ein Gespräch lohnen könnte, und bessere Fragen. Alles hier ist freiwillig; ohne Fragebogen bist du genauso dabei.</p>}
+        {props.ki !== "aus" && <p>Wenn du magst, erzähl uns vorher ein wenig von dir, gern auch Privates: Oft verbindet zwei Menschen etwas, womit keiner gerechnet hat. Daraus entstehen Vorschläge, mit wem sich ein Gespräch lohnen könnte, und bessere Fragen. Alles hier ist freiwillig; ohne Fragebogen bist du genauso dabei.</p>}
       </header>
+
+      {offers.length > 0 && (
+        <section className="tr-offers">
+          <h2>Mit wem sich ein Gespräch lohnen könnte</h2>
+          <p className="tr-quiet">Angebote, keine Aufgaben. Du entscheidest, wen du ansprichst, und kannst jeden Vorschlag streichen.</p>
+          <ul>
+            {offers.map((offer) => (
+              <li key={offer.id} className={offer.done ? "is-done" : ""}>
+                <div>
+                  <b>{offer.name}</b>
+                  {offer.welt && <span> · {offer.welt}</span>}
+                  {(offer.anlass || offer.hint) && <p>{offer.anlass || offer.hint}</p>}
+                  {offer.done && <p className="tr-quiet">Ihr habt euch getroffen.</p>}
+                </div>
+                {!offer.done && (
+                  <button type="button" className="tr-plain" onClick={() => void decline(offer)}>
+                    Streichen
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {props.ki === "aus" ? (
         <section className="tr-promise">
@@ -90,15 +120,15 @@ export function Bogen(props: { token: string; name: string; event: string; answe
       <section className="tr-promise">
         <h2>Was mit deinen Antworten passiert</h2>
         <ul>
-          <li>Niemand sieht deine Antworten: kein Gast, keine Gästeliste, auch die Gastgeber nicht.</li>
+          <li>Deine Antworten im Wortlaut sieht niemand: kein Gast, auch die Gastgeber nicht.</li>
           <li>
-            Nur was du mit <b>„Darf ein Gesprächseinstieg sein“</b> freigibst, darf in eine Frage einfließen, die ein anderer Gast über dich bekommt.
+            Nur was du mit <b>„Darf ein Gesprächseinstieg sein“</b> freigibst, darf in eine Frage einfließen, die ein anderer Gast über dich bekommt, und als Anlass genannt werden, etwa „Beide: Langlauf“. Die Gastgeber lesen diese Fragen und Anlässe vorher gegen.
           </li>
-          <li>Alle deine Antworten helfen bei der Auswahl, mit wem ein Gespräch für dich vielversprechend wäre. Vorgeschlagen wird nur, wer; nicht, warum.</li>
+          <li>Alles andere hilft nur bei der Auswahl, mit wem ein Gespräch für dich vielversprechend wäre. Dann wird vorgeschlagen, wer; nicht, warum.</li>
           <li>
             {props.ki === "lokal"
-              ? "Gelesen werden die Antworten von einer künstlichen Intelligenz auf einem eigenen Rechner von E23, ohne deinen Namen. Sie gehen an keinen KI-Dienst und werden für kein Training verwendet."
-              : "Gelesen werden die Antworten von einer künstlichen Intelligenz, ohne deinen Namen: vorab auf einem eigenen Rechner von E23, beim Scannen eines Schilds von einem KI-Dienst in den USA (Anthropic). Sie werden für kein Training verwendet."}
+              ? "Gelesen werden die Antworten von einer künstlichen Intelligenz auf einem eigenen Rechner des Betreibers, ohne deinen Namen. Sie gehen an keinen KI-Dienst und werden für kein Training verwendet. Wer zu wem passt, entscheiden feste Regeln."
+              : "Gelesen werden die Antworten von einer künstlichen Intelligenz, ohne deinen Namen: vorab auf einem eigenen Rechner des Betreibers, beim Scannen eines Schilds von einem KI-Dienst in den USA (Anthropic). Sie werden für kein Training verwendet."}
           </li>
           <li>Auf der Veranstaltung zeigt ein Bildschirm deinen Namen und mit wem ein Gespräch möglich wäre oder stattgefunden hat. Deine Antworten stehen dort nicht.</li>
           <li>Du kannst hier jederzeit alles löschen. 24 Stunden nach der Veranstaltung wird alles automatisch gelöscht: Name, Antworten und Begegnungen.</li>

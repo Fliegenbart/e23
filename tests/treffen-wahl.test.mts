@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { PGlite } from "@electric-sql/pglite";
 import * as store from "../lib/treffen-store.ts";
 import * as auftrag from "../lib/treffen-auftrag.ts";
-import { KANDIDATEN, Ungueltig, frageAuftrag, kandidaten, leseFrage, leseWahl, waehlePaare, type Person } from "../lib/treffen-wahl.ts";
+import { Ungueltig, anlass, bewerte, bildePaare, frageAuftrag, gleich, leseFragen, leseProfil, raum, type Eintrag, type Person } from "../lib/treffen-wahl.ts";
 
 async function database() {
   const pg = new PGlite();
@@ -14,146 +14,201 @@ async function database() {
   return sql;
 }
 
-const person = (id: string, welt: string, text = ""): Person => ({ id, welt, answers: text ? [{ key: "thema", text, share: true }] : [] });
+const e = (thema: string, bereich = "Sonstiges", frei = true): Eintrag => ({ thema, bereich, frei });
+const person = (id: string, welt: string, profil: Partial<Person["profil"]>): Person => ({ id, welt, profil: { l: [], s: [], k: [], ...profil } });
 
-test("candidates: everyone when few, a fixed mixed draw when many", () => {
-  const few = [person("a", "X"), person("b", "X"), person("c", "Y")];
-  assert.deepEqual(kandidaten(few[0]!, few).sort(), ["b", "c"]);
-
-  const many = Array.from({ length: 200 }, (_, i) => person(`g${String(i).padStart(3, "0")}`, i % 2 ? "Logistik" : "Musik", i === 150 || i === 0 ? "Bienenzucht auf dem Dach" : `Thema ${i}`));
-  const self = many[0]!;
-  const drawn = kandidaten(self, many);
-  assert.equal(drawn.length, KANDIDATEN);
-  assert.equal(new Set(drawn).size, KANDIDATEN);
-  assert.ok(!drawn.includes(self.id));
-  assert.deepEqual(kandidaten(self, many), drawn, "the same draw every time");
-  // The one guest who shares a rare word is in, although 199 others compete for 30 places.
-  assert.ok(drawn.includes("g150"));
-  const other = drawn.filter((id) => many.find((guest) => guest.id === id)!.welt !== self.welt).length;
-  assert.ok(other >= 20, `mostly other worlds, got ${other}`);
+test("two entries mean the same thing", () => {
+  assert.ok(gleich("Langlauf", "Skilanglauf"));
+  assert.ok(gleich("Thomas Bernhard", "bernhard"));
+  assert.ok(gleich("Angeln", "Angelruten"));
+  assert.ok(gleich("Programmieren", "Programmierung"));
+  assert.ok(!gleich("Musik", "Musical"));
+  assert.ok(!gleich("Marathon", "Marketing"));
+  assert.ok(!gleich("Jazz", "Jazzdance"), "short words must match exactly");
 });
 
-test("reading the model's picks", () => {
-  assert.deepEqual(leseWahl('Gern:\n```json\n{"wahl":[{"nr":2,"staerke":4,"art":"bruecke"},{"nr":2,"staerke":1,"art":"gemeinsam"},{"nr":1,"staerke":5,"art":"ergaenzung"}]}\n```', 3), [
-    { nr: 1, staerke: 5, art: "ergaenzung" },
-    { nr: 2, staerke: 4, art: "bruecke" },
-  ]);
-  assert.deepEqual(leseWahl('<think>{"wahl":[{"nr":9}]}</think>{"wahl":[]}', 3), []);
-  assert.throws(() => leseWahl('{"wahl":[{"nr":4,"staerke":3,"art":"bruecke"}]}', 3), Ungueltig);
-  assert.throws(() => leseWahl('{"wahl":[{"nr":1,"staerke":3,"art":"sympathie"}]}', 3), Ungueltig);
-  assert.throws(() => leseWahl("keine Ahnung", 3), Ungueltig);
-  assert.equal(leseFrage('{"frage":"„Was hat dich zuletzt wirklich überrascht?“"}'), "Was hat dich zuletzt wirklich überrascht?");
-  assert.throws(() => leseFrage('{"frage":"Na?"}'), Ungueltig);
-});
-
-test("picks become pairs: mutual and across worlds first, nobody overbooked, weak one-sided picks dropped", () => {
-  const guests = [
-    { id: "a", welt: "Logistik" },
-    { id: "b", welt: "Musik" },
-    { id: "c", welt: "Logistik" },
-    { id: "d", welt: "Verlag" },
-    { id: "e", welt: "Musik" },
+test("scoring: the rare shared passion, the search that meets experience, the passion that meets a skill", () => {
+  const crowd = Array.from({ length: 20 }, (_, i) => person(`x${i}`, "Vertrieb", { l: [e("Reisen", "Reisen")] }));
+  const people = [
+    person("anna", "Logistik", { l: [e("Thomas Bernhard", "Literatur"), e("Reisen", "Reisen")] }),
+    person("ben", "Musik", { l: [e("Bernhard", "Literatur"), e("Reisen", "Reisen")] }),
+    person("cem", "Verlag", { l: [e("Angeln", "Natur und Draußen", false)] }),
+    person("dana", "Software", { k: [e("Angelruten-Shop", "Gründung")] }),
+    person("eli", "Logistik", { s: [e("Lagerumbau", "Logistik und Produktion")] }),
+    person("fatma", "Handwerk", { k: [e("Lagerumbau", "Logistik und Produktion")] }),
+    person("gero", "Logistik", { l: [e("Lyrik", "Literatur")] }),
+    ...crowd,
   ];
-  const pairs = waehlePaare(guests, [
-    { from: "a", to: "b", staerke: 4, art: "bruecke" },
-    { from: "b", to: "a", staerke: 3, art: "gemeinsam" },
-    { from: "a", to: "c", staerke: 5, art: "ergaenzung" },
-    { from: "a", to: "d", staerke: 4, art: "ergaenzung" },
-    { from: "e", to: "d", staerke: 2, art: "gemeinsam" },
-    { from: "c", to: "e", staerke: 3, art: "bruecke" },
-    { from: "x", to: "a", staerke: 5, art: "bruecke" },
+  const room = raum(people);
+  const of = (id: string) => room.tagged.find((entry) => entry.id === id)!;
+  const score = (a: string, b: string) => bewerte(room, of(a), of(b));
+
+  const bernhard = score("anna", "ben");
+  assert.equal(bernhard.gruende[0]!.art, "gemeinsam");
+  assert.equal(bernhard.gruende[0]!.thema, "Thomas Bernhard");
+  assert.ok(bernhard.score >= 60, `rare shared passion: ${bernhard.score}`);
+
+  // What half the room shares connects nobody in particular.
+  const reisen = score("x1", "x2");
+  assert.ok(reisen.score < 25, `common passion: ${reisen.score}`);
+  assert.ok(score("anna", "x1").score > reisen.score, "the same theme counts for more across two worlds");
+
+  assert.equal(score("eli", "fatma").gruende[0]!.art, "ergaenzung");
+  assert.ok(score("eli", "fatma").score >= 60);
+
+  const angel = score("cem", "dana");
+  assert.equal(angel.gruende[0]!.art, "bruecke");
+  assert.ok(angel.score >= 45);
+  assert.equal(anlass(angel.gruende), "", "an unreleased reason finds the pair but is never named");
+  assert.equal(anlass(bernhard.gruende), "Beide: Thomas Bernhard");
+
+  // Only the field in common: a thin thread.
+  const lyrik = score("anna", "gero");
+  assert.equal(lyrik.gruende[0]!.art, "bereich");
+  assert.ok(lyrik.score > 0 && lyrik.score < 30);
+  assert.equal(score("cem", "eli").score, 0);
+});
+
+test("the sliders: how many per guest, how strong at least", () => {
+  const people = [
+    person("a", "X", { l: [e("Bienen"), e("Jazzgitarre"), e("Segeln")] }),
+    person("b", "Y", { l: [e("Bienen")] }),
+    person("c", "Y", { l: [e("Jazzgitarre")] }),
+    person("d", "Z", { l: [e("Segeln")] }),
+    person("e", "Z", { l: [e("Stricken", "Handwerk und Garten")] }),
+    person("f", "X", { l: [e("Töpfern", "Handwerk und Garten")] }),
+  ];
+  const keys = (pro: number, schwelle: number) => bildePaare(people, { pro, schwelle }).map((pair) => `${pair.a}:${pair.b}`);
+  assert.deepEqual(keys(3, 40).sort(), ["a:b", "a:c", "a:d"]);
+  assert.equal(keys(1, 40).length, 1, "nobody gets more than the slider says");
+  assert.ok(keys(3, 5).includes("e:f"), "a low threshold lets the thin threads in");
+  assert.ok(!keys(3, 40).includes("e:f"));
+  assert.deepEqual(bildePaare(people, { pro: 3, schwelle: 40 }, ["a:b"]).map((pair) => `${pair.a}:${pair.b}`).sort(), ["a:c", "a:d"], "an existing pair is not suggested again");
+  assert.equal(bildePaare(people, { pro: 3, schwelle: 40 }, [], new Map([["a", 2]])).length, 1, "what a guest already has counts");
+});
+
+test("reading the model's notes and questions", () => {
+  const answers = [
+    { key: "thema" as const, text: "Thomas Bernhard und Langlauf", share: true },
+    { key: "privat" as const, text: "Ich angle heimlich.", share: false },
+  ];
+  const read = leseProfil('```json\n{"leidenschaften":[{"thema":"Thomas Bernhard","bereich":"Literatur","aus":1},{"thema":"thomas  bernhard","bereich":"Literatur","aus":1},{"thema":"Angeln","bereich":"Erfunden","aus":2}],"sucht":[],"kann":[]}\n```', answers);
+  assert.deepEqual(read.l, [
+    { thema: "Thomas Bernhard", bereich: "Literatur", frei: true },
+    { thema: "Angeln", bereich: "Sonstiges", frei: false },
   ]);
-  // a–b: 4+3, mutual, across = 10. a–c: 5. a–d: 4+1 = 5 but a is full after two. e–d: too weak alone. c–e: 3+1.
-  assert.deepEqual(pairs, [
-    { a: "a", b: "b", art: "bruecke", strength: 5 },
-    { a: "a", b: "c", art: "ergaenzung", strength: 5 },
-    { a: "c", b: "e", art: "bruecke", strength: 3 },
-  ]);
-  // A pair that is connected already is not suggested again.
-  assert.ok(!waehlePaare(guests, [{ from: "a", to: "b", staerke: 5, art: "bruecke" }], ["a:b"]).length);
+  assert.throws(() => leseProfil('{"leidenschaften":[{"thema":"X","bereich":"Sport","aus":3}],"sucht":[],"kann":[]}', answers), Ungueltig);
+  assert.throws(() => leseProfil('{"leidenschaften":[]}', answers), Ungueltig);
+  assert.throws(() => leseProfil("keine Ahnung", answers), Ungueltig);
+  assert.deepEqual(leseFragen('<think>{"fragen":["x"]}</think>{"fragen":["„Welches Buch hat dich zuletzt geärgert?“","Na?","Welches Buch hat dich zuletzt geärgert?","Wohin würdest du morgen fahren?"]}'), ["Welches Buch hat dich zuletzt geärgert?", "Wohin würdest du morgen fahren?"]);
+  assert.throws(() => leseFragen('{"fragen":["Na?"]}'), Ungueltig);
 });
 
 test("a question is only written from what both released", () => {
   assert.equal(frageAuftrag([{ key: "privat", text: "geheim", share: false }], []), null);
-  const task = frageAuftrag([{ key: "privat", text: "geheim", share: false }, { key: "thema", text: "Bienen", share: true }], [{ key: "arbeit", text: "auch geheim", share: false }])!;
+  const task = frageAuftrag([{ key: "privat", text: "geheim", share: false }, { key: "thema", text: "Bienen", share: true }], [{ key: "arbeit", text: "auch geheim", share: false }], "Beide: Bienen")!;
   assert.ok(task.user.includes("Bienen"));
   assert.ok(!task.user.includes("geheim"));
 });
 
-test("from questionnaires to suggestions the hosts take over", async () => {
+/** Stands in for the model: notes one passion per answer, named after the answer's first word. */
+async function work(sql: store.Sql, seen: string[] = []) {
+  for (;;) {
+    const task = await auftrag.nimm(sql);
+    if (!task) return seen;
+    seen.push(task.user);
+    if (task.kind === "profil") {
+      const { antworten } = JSON.parse(task.user) as { antworten: { nr: number; antwort: string }[] };
+      await auftrag.liefere(sql, task.job, JSON.stringify({ leidenschaften: antworten.map((entry) => ({ thema: entry.antwort.split(" ")[0], bereich: "Sonstiges", aus: entry.nr })), sucht: [], kann: [] }));
+    } else await auftrag.liefere(sql, task.job, '{"fragen":["Was hat dich zuletzt wirklich überrascht?","Wofür stehst du gern früh auf?","Was würdest du sofort noch einmal machen?"]}');
+  }
+}
+
+test("from questionnaires to connections the hosts shape and guests may refuse", async () => {
   const sql = await database();
   const event = await store.createTreffen(sql, "Empfang", "");
   await store.addGaeste(sql, event, ["Anna Unverwechselbar; Logistik", "Ben; Musik", "Cem; Verlag", "Dana; Musik"]);
-  const guests = await store.listGaeste(sql, event);
-  const [anna, ben, cem, dana] = guests;
-  await store.saveAntworten(sql, anna!.token, [{ key: "suche", text: "Ich suche jemanden, der Lager umgebaut hat.", share: true }, { key: "privat", text: "Streng vertraulich.", share: false }], "");
-  await store.saveAntworten(sql, ben!.token, [{ key: "arbeit", text: "Ich habe ein Lager zum Proberaum umgebaut.", share: true }], "");
-  await store.saveAntworten(sql, cem!.token, [{ key: "thema", text: "Papierpreise.", share: false }], "");
+  const [anna, ben, cem, dana] = await store.listGaeste(sql, event);
+  await store.saveAntworten(sql, anna!.token, [{ key: "thema", text: "Bienenzucht auf dem Dach", share: true }, { key: "privat", text: "Fliegenfischen streng vertraulich", share: false }], "");
+  await store.saveAntworten(sql, ben!.token, [{ key: "thema", text: "Bienenzucht im Garten", share: true }], "");
+  await store.saveAntworten(sql, cem!.token, [{ key: "privat", text: "Fliegenfischen am Wochenende", share: true }], "");
   // Dana fills in nothing: she is neither read nor suggested.
 
-  assert.equal(await auftrag.plane(sql, event), 3);
+  assert.equal(await auftrag.lese(sql, event), 3);
   assert.deepEqual((await auftrag.stand(sql, event)).reading, { open: 3, done: 0, failed: 0 });
+  const first = (await auftrag.nimm(sql))!;
+  await assert.rejects(auftrag.liefere(sql, first.job, "Sie mag Bienen."), Ungueltig);
+  await auftrag.scheitere(sql, first.job);
+  const prompts = await work(sql);
+  assert.ok(prompts.every((prompt) => !prompt.includes("Unverwechselbar")), "no names go to the model");
+  assert.equal((await auftrag.stand(sql, event)).gelesen, 3);
+  assert.equal(await auftrag.lese(sql, event), 0, "who has been read is not read again");
 
-  // A model that always picks the first on its list; the first answer is unusable once.
-  let stumbled = false;
-  const prompts: string[] = [];
-  for (;;) {
-    const task = await auftrag.nimm(sql);
-    if (!task) break;
-    prompts.push(task.user);
-    assert.ok(!task.user.includes("Unverwechselbar"), "no names go to the model");
-    if (task.kind === "wahl") {
-      if (!stumbled) {
-        stumbled = true;
-        await assert.rejects(auftrag.liefere(sql, task.job, "Ich würde sagen: die Erste."), Ungueltig);
-      }
-      assert.equal(await auftrag.liefere(sql, task.job, '{"wahl":[{"nr":1,"staerke":4,"art":"ergaenzung"}]}'), true);
-      assert.equal(await auftrag.liefere(sql, task.job, '{"wahl":[]}'), false, "a task is taken once");
-    } else {
-      assert.ok(!task.user.includes("vertraulich") && !task.user.includes("Papierpreise"), "unreleased answers never reach the question");
-      await auftrag.liefere(sql, task.job, '{"frage":"Was war dein mutigster Umbau?"}');
-    }
-  }
-  assert.ok(prompts.some((prompt) => prompt.includes("Streng vertraulich")), "choosing may read everything");
+  // The sliders show what they would give before anything changes.
+  assert.deepEqual(await auftrag.vorschau(sql, event, { pro: 3, schwelle: 40 }), { gelesen: 3, paare: 2, ohne: 0 });
+  assert.deepEqual(await auftrag.vorschau(sql, event, { pro: 1, schwelle: 40 }), { gelesen: 3, paare: 1, ohne: 1 });
+  assert.equal((await store.listVerbindungen(sql, event)).length, 0);
 
+  assert.equal(await auftrag.bilde(sql, event, { pro: 3, schwelle: 40 }), 2);
+  const written = await work(sql);
+  assert.ok(written.every((prompt) => !prompt.includes("vertraulich")), "unreleased answers never reach a question");
   const links = await store.listVerbindungen(sql, event);
-  assert.ok(links.length >= 1 && links.length <= 3);
-  assert.ok(links.every((link) => link.source === "ki" && !link.approved && link.kind === "ergaenzung" && link.strength >= 4));
-  assert.ok(links.every((link) => link.a !== dana!.id && link.b !== dana!.id));
-  const state = await auftrag.stand(sql, event);
-  assert.equal(state.reading.done, 3);
-  assert.equal(state.writing.open, 0);
+  const bees = links.find((link) => [link.a, link.b].includes(ben!.id))!;
+  const fish = links.find((link) => [link.a, link.b].includes(cem!.id))!;
+  assert.equal(bees.anlass, "Beide: Bienenzucht");
+  assert.equal(fish.anlass, "", "found through an unreleased answer, so the reason stays unnamed");
+  assert.equal(bees.fragen.length, 3);
+  assert.equal(bees.question, bees.fragen[0]);
+  assert.ok(links.every((link) => link.source === "ki" && !link.approved && link.strength >= 40 && link.a !== dana!.id && link.b !== dana!.id));
 
-  // Until the hosts take a suggestion over, neither the big screen nor a scan shows it.
-  const annaBen = links.find((link) => [link.a, link.b].includes(anna!.id) && [link.a, link.b].includes(ben!.id));
-  assert.ok(annaBen?.asked);
+  // The workshop: another alternative, own words, new questions; nothing shows until taken over.
+  await store.setFrage(sql, event, bees.id, "Was hat dich an Bienen zuerst gepackt?");
+  assert.equal(await auftrag.schreibe(sql, event, fish.id), true);
+  assert.deepEqual((await auftrag.stand(sql, event)).schreibt, [fish.id]);
+  await work(sql);
+  assert.equal(await auftrag.schreibe(sql, await store.createTreffen(sql, "Fremd", ""), fish.id), false);
   assert.equal((await store.listBegegnungen(sql, event)).links.length, 0);
   assert.equal(await store.pairQuestion(sql, anna!.id, ben!.id), "");
-  await store.approveVerbindung(sql, event, annaBen!.id);
-  assert.equal((await store.listBegegnungen(sql, event)).links.length, 1);
-  assert.equal(await store.pairQuestion(sql, ben!.id, anna!.id), "Was war dein mutigster Umbau?");
+  await store.approveVerbindung(sql, event, null);
+  assert.equal(await store.pairQuestion(sql, ben!.id, anna!.id), "Was hat dich an Bienen zuerst gepackt?");
 
-  // Whoever withdraws their answers takes the suggestions read from them along.
-  await store.clearAntworten(sql, anna!.token);
-  assert.ok((await store.listVerbindungen(sql, event)).every((link) => link.a !== anna!.id && link.b !== anna!.id));
+  // Sliding again keeps what the hosts took over.
+  assert.equal(await auftrag.bilde(sql, event, { pro: 1, schwelle: 90 }), 0);
+  assert.equal((await store.listVerbindungen(sql, event)).length, 2);
+
+  // A guest sees the offers and may take one off the list, for both.
+  const offers = await store.vorschlaege(sql, anna!.id);
+  assert.deepEqual(offers.map((offer) => [offer.name, offer.anlass]).sort(), [["Ben", "Beide: Bienenzucht"], ["Cem", ""]]);
+  assert.equal(await store.declineVerbindung(sql, dana!.id, bees.id), false, "only one of the two may refuse");
+  assert.equal(await store.declineVerbindung(sql, anna!.id, fish.id), true);
+  assert.deepEqual((await store.vorschlaege(sql, cem!.id)).length, 0);
+  assert.equal((await store.listBegegnungen(sql, event)).links.length, 1);
+  assert.equal(await auftrag.bilde(sql, event, { pro: 3, schwelle: 40 }), 0, "what a guest refused is not offered again");
+
+  // Changing an answer takes back what was read from the old one.
+  await store.saveAntworten(sql, ben!.token, [{ key: "thema", text: "Bienenzucht im Garten", share: false }], "");
+  assert.ok((await store.listVerbindungen(sql, event)).every((link) => link.a !== ben!.id && link.b !== ben!.id));
+  assert.equal((await auftrag.stand(sql, event)).gelesen, 2);
 
   // Another event's key cannot touch this one.
   const other = await store.createTreffen(sql, "Fremd", "");
   await store.removeGast(sql, other, ben!.id);
   await store.setWelt(sql, other, ben!.id, "Gekapert");
+  await store.setFrage(sql, other, fish.id, "Gekapert?");
   assert.equal((await store.listGaeste(sql, event)).find((guest) => guest.id === ben!.id)!.welt, "Musik");
-  const [mine, theirs] = [event, other].map(async (id) => (await store.listTreffen(sql)).find((entry) => entry.id === id)!.host_key);
-  assert.notEqual(await mine, await theirs);
-  assert.equal(await store.treffenByKey(sql, await mine!), event);
+  assert.ok((await store.listVerbindungen(sql, event)).every((link) => link.question !== "Gekapert?"));
+  const keyOf = async (id: string) => (await store.listTreffen(sql)).find((entry) => entry.id === id)!.host_key;
+  assert.notEqual(await keyOf(event), await keyOf(other));
+  assert.equal(await store.treffenByKey(sql, await keyOf(event)), event);
   assert.equal(await store.treffenByKey(sql, "gibt-es-nicht"), null);
 
-  // Without AI nothing is handed out and the suggestions are gone.
-  await auftrag.plane(sql, event);
+  // Without AI nothing is handed out and nothing read is kept.
+  await auftrag.lese(sql, event, true);
   await store.setKi(sql, event, "aus");
   assert.equal(await auftrag.nimm(sql), null);
   assert.ok((await store.listVerbindungen(sql, event)).every((link) => link.source !== "ki"));
-  assert.ok((await store.listGaeste(sql, event)).every((guest) => !guest.answered), "and the answers are not kept");
-  assert.deepEqual((await store.gastByToken(sql, ben!.token))!.answers, []);
+  assert.ok((await store.listGaeste(sql, event)).every((guest) => !guest.answered));
+  assert.equal((await auftrag.stand(sql, event)).gelesen, 0);
 });
 
 test("a task that keeps failing is given up, one that was never answered is handed out again", async () => {
@@ -161,7 +216,7 @@ test("a task that keeps failing is given up, one that was never answered is hand
   const event = await store.createTreffen(sql, "Empfang", "");
   await store.addGaeste(sql, event, ["Anna", "Ben"]);
   for (const guest of await store.listGaeste(sql, event)) await store.saveAntworten(sql, guest.token, [{ key: "thema", text: "Bienen", share: true }], "");
-  await auftrag.plane(sql, event);
+  await auftrag.lese(sql, event);
   const first = (await auftrag.nimm(sql, new Date("2027-01-01T10:00:00Z")))!;
   const second = (await auftrag.nimm(sql, new Date("2027-01-01T10:01:00Z")))!;
   assert.notEqual(first.job, second.job);

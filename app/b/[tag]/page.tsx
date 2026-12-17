@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Scan } from "./scan";
 
-export const metadata: Metadata = { title: "Begegnung — E23", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Begegnung — Zwirn", robots: { index: false, follow: false } };
 
 /**
  * Where the code on a name tag leads. The page itself knows nothing: the

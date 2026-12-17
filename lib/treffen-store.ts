@@ -32,6 +32,9 @@ export type Treffen = {
   ki: KiModus;
   /** The secret in the hosts' link (/v/<key>): opens this one event without the site password. */
   host_key: string;
+  /** The hosts' two sliders for suggestions from the questionnaires: connections per guest, and the weakest score (0 to 100) that still counts. */
+  pro_gast: number;
+  schwelle: number;
   /** When the event is over; everything is deleted FRIST_STUNDEN later. Null: nothing is deleted by itself. */
   ends_at: string | Date | null;
   guests: number;
@@ -88,11 +91,21 @@ export async function schema(sql: Sql) {
   await sql`ALTER TABLE e23_treffen_verbindungen ADD COLUMN IF NOT EXISTS strength smallint NOT NULL DEFAULT 0`;
   await sql`ALTER TABLE e23_treffen_verbindungen ADD COLUMN IF NOT EXISTS approved boolean NOT NULL DEFAULT true`;
   // Work for the computer that reads the questionnaires (lib/treffen-auftrag.ts). Holds ids and results, never answers.
-  await sql`CREATE TABLE IF NOT EXISTS e23_treffen_auftraege (id uuid PRIMARY KEY, event uuid NOT NULL REFERENCES e23_treffen(id) ON DELETE CASCADE, kind varchar(8) NOT NULL CHECK(kind IN ('wahl','frage')), subject uuid NOT NULL, state varchar(8) NOT NULL DEFAULT 'offen' CHECK(state IN ('offen','laeuft','fertig','fehler')), tries smallint NOT NULL DEFAULT 0, leased_at timestamptz, payload jsonb NOT NULL DEFAULT '[]', result jsonb NOT NULL DEFAULT '[]', created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(event, kind, subject))`;
+  await sql`CREATE TABLE IF NOT EXISTS e23_treffen_auftraege (id uuid PRIMARY KEY, event uuid NOT NULL REFERENCES e23_treffen(id) ON DELETE CASCADE, kind varchar(8) NOT NULL, subject uuid NOT NULL, state varchar(8) NOT NULL DEFAULT 'offen' CHECK(state IN ('offen','laeuft','fertig','fehler')), tries smallint NOT NULL DEFAULT 0, leased_at timestamptz, payload jsonb NOT NULL DEFAULT '[]', result jsonb NOT NULL DEFAULT '[]', created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(event, kind, subject))`;
+  // The first version of this table only allowed two kinds of work.
+  await sql`ALTER TABLE e23_treffen_auftraege DROP CONSTRAINT IF EXISTS e23_treffen_auftraege_kind_check`;
+  // What the reading noted about a guest (lib/treffen-wahl.ts); null until read, and again when the answers change.
+  await sql`ALTER TABLE e23_treffen_gaeste ADD COLUMN IF NOT EXISTS profil jsonb`;
+  await sql`ALTER TABLE e23_treffen ADD COLUMN IF NOT EXISTS pro_gast smallint NOT NULL DEFAULT 3`;
+  await sql`ALTER TABLE e23_treffen ADD COLUMN IF NOT EXISTS schwelle smallint NOT NULL DEFAULT 40`;
+  // anlass: what connects the two, from released answers only. fragen: the alternatives written for them. declined: a guest said no.
+  await sql`ALTER TABLE e23_treffen_verbindungen ADD COLUMN IF NOT EXISTS anlass varchar(200) NOT NULL DEFAULT ''`;
+  await sql`ALTER TABLE e23_treffen_verbindungen ADD COLUMN IF NOT EXISTS fragen jsonb NOT NULL DEFAULT '[]'`;
+  await sql`ALTER TABLE e23_treffen_verbindungen ADD COLUMN IF NOT EXISTS declined boolean NOT NULL DEFAULT false`;
 }
 
 export async function listTreffen(sql: Sql) {
-  return (await sql`SELECT t.id, t.name, t.day, t.ends_at, t.ki, t.host_key,
+  return (await sql`SELECT t.id, t.name, t.day, t.ends_at, t.ki, t.host_key, t.pro_gast, t.schwelle,
     (SELECT count(*)::int FROM e23_treffen_gaeste g WHERE g.event=t.id) AS guests,
     (SELECT count(*)::int FROM e23_treffen_gaeste g WHERE g.event=t.id AND g.consent_at IS NOT NULL) AS answered,
     (SELECT count(*)::int FROM e23_treffen_gaeste g WHERE g.event=t.id AND g.checked_in_at IS NOT NULL) AS checked_in,
@@ -123,7 +136,11 @@ export async function setKi(sql: Sql, event: string, ki: KiModus) {
   // Without AI the answers have no purpose left, so they are not kept.
   await sql`DELETE FROM e23_treffen_verbindungen WHERE event=${event} AND source='ki'`;
   await sql`DELETE FROM e23_treffen_scans WHERE event=${event} AND source='ki'`;
-  await sql`UPDATE e23_treffen_gaeste SET answers='[]'::jsonb, profile='', consent_at=NULL WHERE event=${event}`;
+  await sql`UPDATE e23_treffen_gaeste SET answers='[]'::jsonb, profile='', profil=NULL, consent_at=NULL WHERE event=${event}`;
+}
+
+export async function setRegler(sql: Sql, event: string, pro: number, schwelle: number) {
+  await sql`UPDATE e23_treffen SET pro_gast=${pro}, schwelle=${schwelle} WHERE id=${event}`;
 }
 
 export async function setEnde(sql: Sql, event: string, end: string | null) {
@@ -199,8 +216,20 @@ export async function gastByTag(sql: Sql, tag: string) {
 
 /** Saving the form is the consent; the time is kept as proof. */
 export async function saveAntworten(sql: Sql, token: string, answers: Antwort[], profile: string) {
-  const rows = (await sql`UPDATE e23_treffen_gaeste SET answers=${JSON.stringify(answers)}::jsonb, profile=${profile}, consent_at=now() WHERE token=${token} RETURNING id`) as unknown[];
-  return rows.length > 0;
+  const [before] = (await sql`SELECT id, answers FROM e23_treffen_gaeste WHERE token=${token}`) as { id: string; answers: unknown }[];
+  if (!before) return false;
+  await sql`UPDATE e23_treffen_gaeste SET answers=${JSON.stringify(answers)}::jsonb, profile=${profile}, consent_at=now() WHERE id=${before.id}`;
+  // Changed answers: what was read from the old ones no longer holds, least of all a question built on something since taken back.
+  if (JSON.stringify(antworten(before.answers)) !== JSON.stringify(antworten(answers))) await forget(sql, before.id);
+  return true;
+}
+
+/** Drops everything derived from a guest's answers: the notes, the suggestions, the questions. */
+async function forget(sql: Sql, id: string) {
+  await sql`UPDATE e23_treffen_gaeste SET profil=NULL WHERE id=${id}`;
+  await sql`DELETE FROM e23_treffen_scans WHERE source='ki' AND (scanner=${id} OR scanned=${id})`;
+  await sql`DELETE FROM e23_treffen_verbindungen WHERE source='ki' AND (a=${id} OR b=${id})`;
+  await sql`DELETE FROM e23_treffen_auftraege WHERE subject=${id}`;
 }
 
 /** Withdrawal: answers, profile and consent go; questions written from them go too. */
@@ -208,10 +237,7 @@ export async function clearAntworten(sql: Sql, token: string) {
   const rows = (await sql`UPDATE e23_treffen_gaeste SET answers='[]'::jsonb, profile='', consent_at=NULL WHERE token=${token} RETURNING id`) as { id: string }[];
   const id = rows[0]?.id;
   if (!id) return false;
-  await sql`DELETE FROM e23_treffen_scans WHERE source='ki' AND (scanner=${id} OR scanned=${id})`;
-  // Suggestions read from the answers go as well, with the question written for them.
-  await sql`DELETE FROM e23_treffen_verbindungen WHERE source='ki' AND (a=${id} OR b=${id})`;
-  await sql`DELETE FROM e23_treffen_auftraege WHERE subject=${id}`;
+  await forget(sql, id);
   return true;
 }
 
@@ -249,19 +275,25 @@ export type Verbindung = {
   source: "hand" | "zufall" | "ki";
   /** What the two could start from, in the hosts' words. Shown on the big screen, so never from a guest's answers. */
   hint: string;
-  /** For "ki": why the two fit (see ARTEN in treffen-wahl) and how strongly, 1 to 5. */
+  /** For "ki": why the two fit (see ARTEN in treffen-wahl) and how strongly, 0 to 100. */
   kind: string;
   strength: number;
   /** A suggestion from the questionnaires counts only once the hosts have taken it over. */
   approved: boolean;
-  /** Whether a question was written for this pair. The question itself stays with the two guests. */
-  asked: boolean;
+  /** One of the two guests said no; kept so that it is not suggested again. */
+  declined: boolean;
+  /** What connects the two, from released answers only. For the hosts and the two guests, not for the big screen. */
+  anlass: string;
+  /** The question the two get at a scan, written from released answers; the hosts may change it. */
+  question: string;
+  /** The alternatives it was chosen from. */
+  fragen: string[];
 };
-/** How many suggested meetings every guest should have. */
+/** How many suggested meetings every guest should have, unless the hosts say otherwise. */
 export const PRO_GAST = 3;
 
 export async function listVerbindungen(sql: Sql, event: string) {
-  return (await sql`SELECT id, a, b, source, hint, kind, strength, approved, question <> '' AS asked FROM e23_treffen_verbindungen WHERE event=${event} ORDER BY created_at, id`) as Verbindung[];
+  return ((await sql`SELECT id, a, b, source, hint, kind, strength, approved, declined, anlass, question, fragen FROM e23_treffen_verbindungen WHERE event=${event} ORDER BY created_at, id`) as (Verbindung & { fragen: unknown })[]).map((link) => ({ ...link, fragen: Array.isArray(link.fragen) ? (link.fragen as unknown[]).filter((entry): entry is string => typeof entry === "string") : [] }) as Verbindung);
 }
 
 /** Suggest that two guests of the same event meet. Returns false if they are not two guests of this event. */
@@ -291,8 +323,29 @@ export async function approveVerbindung(sql: Sql, event: string, id: string | nu
 /** The question written for these two, if the hosts took their connection over. */
 export async function pairQuestion(sql: Sql, one: string, other: string) {
   const [a, b] = [one, other].sort() as [string, string];
-  const [row] = (await sql`SELECT question FROM e23_treffen_verbindungen WHERE a=${a} AND b=${b} AND approved AND question <> ''`) as { question: string }[];
+  const [row] = (await sql`SELECT question FROM e23_treffen_verbindungen WHERE a=${a} AND b=${b} AND approved AND NOT declined AND question <> ''`) as { question: string }[];
   return row?.question ?? "";
+}
+
+/** The hosts change the question for a pair, or write their own. */
+export async function setFrage(sql: Sql, event: string, id: string, question: string) {
+  await sql`UPDATE e23_treffen_verbindungen SET question=${question} WHERE id=${id} AND event=${event}`;
+}
+
+export type Vorschlag = { id: string; name: string; welt: string; anlass: string; hint: string; done: boolean };
+
+/** What a guest is offered: who a conversation is suggested with and, where released, why. Offers, not orders. */
+export async function vorschlaege(sql: Sql, guest: string) {
+  return (await sql`SELECT v.id, g.name, g.welt, v.anlass, v.hint,
+    EXISTS (SELECT 1 FROM e23_treffen_scans s WHERE (s.scanner=v.a AND s.scanned=v.b) OR (s.scanner=v.b AND s.scanned=v.a)) AS done
+    FROM e23_treffen_verbindungen v JOIN e23_treffen_gaeste g ON g.id = CASE WHEN v.a=${guest} THEN v.b ELSE v.a END
+    WHERE (v.a=${guest} OR v.b=${guest}) AND v.approved AND NOT v.declined ORDER BY v.strength DESC, v.created_at`) as Vorschlag[];
+}
+
+/** A guest takes a suggestion off their list. It disappears for both and from the big screen. */
+export async function declineVerbindung(sql: Sql, guest: string, id: string) {
+  const rows = (await sql`UPDATE e23_treffen_verbindungen SET declined=true WHERE id=${id} AND (a=${guest} OR b=${guest}) RETURNING id`) as unknown[];
+  return rows.length > 0;
 }
 
 /** Takes back the suggestions drawn by chance; the ones the hosts made by hand stay. */
@@ -301,11 +354,11 @@ export async function clearZufall(sql: Sql, event: string) {
 }
 
 /**
- * Draws suggestions by chance until every guest has PRO_GAST of them, as far
+ * Draws suggestions by chance until every guest has `each` of them, as far
  * as the numbers allow. What the hosts entered by hand counts and is kept.
  * `random` is a parameter so that tests get the same draw every time.
  */
-export async function fillVerbindungen(sql: Sql, event: string, random: () => number = Math.random) {
+export async function fillVerbindungen(sql: Sql, event: string, random: () => number = Math.random, each = PRO_GAST) {
   const rows = (await sql`SELECT id, welt FROM e23_treffen_gaeste WHERE event=${event}`) as { id: string; welt: string }[];
   const guests = rows.map((guest) => guest.id);
   const weltOf = new Map(rows.map((guest) => [guest.id, guest.welt]));
@@ -314,7 +367,7 @@ export async function fillVerbindungen(sql: Sql, event: string, random: () => nu
     have.get(link.a)?.add(link.b);
     have.get(link.b)?.add(link.a);
   }
-  const want = Math.min(PRO_GAST, guests.length - 1);
+  const want = Math.min(each, guests.length - 1);
   const drawn: [string, string][] = [];
   // Whoever has the fewest goes first and is paired with someone who also still needs one.
   for (let round = 0; round < guests.length * want; round++) {
@@ -344,7 +397,7 @@ export async function fillVerbindungen(sql: Sql, event: string, random: () => nu
 export async function listBegegnungen(sql: Sql, event: string) {
   const [guests, links, scans] = await Promise.all([
     sql`SELECT id, name, welt, checked_in_at IS NOT NULL AS present FROM e23_treffen_gaeste WHERE event=${event} ORDER BY lower(name)`,
-    listVerbindungen(sql, event).then((all) => all.filter((link) => link.approved)),
+    listVerbindungen(sql, event).then((all) => all.filter((link) => link.approved && !link.declined)),
     sql`SELECT scanner, scanned FROM e23_treffen_scans WHERE event=${event} ORDER BY created_at`,
   ]);
   const key = (a: string, b: string) => [a, b].sort().join(":");

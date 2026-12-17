@@ -3,7 +3,7 @@ import { z } from "zod";
 import { failure, json, read } from "@/lib/feier-http";
 import { treffenDb } from "@/lib/treffen-db";
 import { ANTWORT_MAX, bogenKeys } from "@/lib/treffen-fragen";
-import { clearAntworten, saveAntworten } from "@/lib/treffen-store";
+import { clearAntworten, declineVerbindung, gastByToken, saveAntworten } from "@/lib/treffen-store";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +41,22 @@ export async function DELETE(req: NextRequest) {
   try {
     const cleared = await clearAntworten(await treffenDb(), parsed.data.token);
     return cleared ? json({ ok: true }) : json({ error: "missing" }, 404);
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+/** Public, with the personal link: take a suggested conversation off the list. */
+export async function PATCH(req: NextRequest) {
+  const { body, refusal } = await read(req);
+  if (refusal) return refusal;
+  const parsed = z.object({ token, decline: z.uuid() }).safeParse(body);
+  if (!parsed.success) return json({ error: "invalid" }, 400);
+  try {
+    const sql = await treffenDb();
+    const guest = await gastByToken(sql, parsed.data.token);
+    if (!guest) return json({ error: "missing" }, 404);
+    return (await declineVerbindung(sql, guest.id, parsed.data.decline)) ? json({ ok: true }) : json({ error: "missing" }, 404);
   } catch (error) {
     return failure(error);
   }

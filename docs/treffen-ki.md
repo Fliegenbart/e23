@@ -1,4 +1,4 @@
-# Treffen: Wie aus Fragebögen Verbindungen werden
+# Zwirn (Treffen): Wie aus Fragebögen Verbindungen werden
 
 Stand: 17. Dezember 2026.
 
@@ -14,29 +14,31 @@ Stand: 17. Dezember 2026.
 | Art | Fragebogen | Wer liest | Frage beim Scan |
 | --- | --- | --- | --- |
 | Ohne KI | nein | niemand | feste Liste |
-| KI auf eigenem Rechner (Standard) | ja | Qwen auf dem Mac Studio, vorab | für vorgeschlagene Paare geschrieben, sonst feste Liste |
+| KI auf eigenem Rechner (Standard) | ja | Qwen auf dem Mac Studio, vorab | für übernommene Verbindungen geschrieben, sonst feste Liste |
 | KI-Dienst beim Scan | ja | wie oben, zusätzlich Anthropic (USA) beim Scan | für jedes Paar geschrieben, ein Drittel aus der Liste |
 
-## Der Algorithmus (`lib/treffen-wahl.ts`, `lib/treffen-auftrag.ts`)
+## Der Motor (`lib/treffen-wahl.ts`, `lib/treffen-auftrag.ts`)
 
-Ziel: unerwartete, aber anschlussfähige Begegnungen. Das Modell entscheidet nur zwei kleine Dinge, alles andere ist prüfbarer Code.
+Ziel: unerwartete, aber anschlussfähige Begegnungen. Wer zu wem passt, entscheiden Regeln, kein Modell. Das Modell liest nur (ohne Namen) und schreibt Fragen.
 
-1. **Vorauswahl ohne KI.** Für jeden Gast mit Fragebogen werden bis zu 30 andere zusammengestellt: ein Drittel, deren Antworten seltene Wörter mit seinen teilen, der Rest gelost, überwiegend aus anderen Welten. So bleibt Raum für Zufall, und bei 400 Gästen muss das Modell nicht 80 000 Paare lesen.
-2. **Wahl durch das Modell.** Es liest die Antworten des Gastes und der 30 anderen, ohne Namen, und wählt höchstens vier, mit Stärke 1 bis 5 und einer von drei Arten: Suche trifft Erfahrung, gemeinsames Thema, Brücke zwischen zwei Welten. Verschiedenheit allein reicht nicht.
-3. **Paare ohne KI.** Die Wahlen aller Gäste werden zusammengezählt. Gegenseitige Wahl und verschiedene Welten zählen mehr, eine einzelne schwache Wahl reicht nicht. Die stärksten Paare zuerst, höchstens zwei pro Gast; der dritte Platz bleibt für Zufall oder die Gastgeber.
-4. **Frage durch das Modell.** Für jedes gewählte Paar schreibt es eine Frage, nur aus dem, was beide freigegeben haben.
-5. **Freigabe durch die Gastgeber.** Sie sehen Paar, Art und Stärke, nie Antworten oder die Frage, und übernehmen oder verwerfen. Erst dann erscheint die Verbindung auf dem Bildschirm und die Frage beim Scan.
+1. **Lesen (Modell, ohne Namen).** Pro Gast ein Auftrag: Aus den Antworten werden Stichworte in drei Fächern notiert: was jemanden begeistert, was er sucht, was er kann. Jedes Stichwort bekommt einen Bereich aus einer festen Liste. Ob ein Stichwort genannt werden darf, leitet der Server aus der Freigabe der Antwort ab, nicht das Modell.
+2. **Bewerten (Regeln).** Jedes Paar bekommt eine Stärke von 0 bis 100. Es zählen: Suche trifft Können (am meisten), gemeinsame Leidenschaft, Leidenschaft trifft Können, schwächer gemeinsame Suche oder gleiches Können, zuletzt nur derselbe Bereich. Seltenes zählt mehr als etwas, das der halbe Saal teilt. Verschiedene Welten geben einen Bonus, dieselbe Welt einen Abschlag. Verschiedenheit allein ergibt null.
+3. **Regler (Gastgeber).** „Verbindungen pro Gast“ (1 bis 10) und „Mindeststärke“ (0 bis 100). Eine Vorschau zeigt sofort, wie viele Verbindungen entstünden und wie viele Gäste ohne blieben. Die stärksten Paare zuerst, bis jeder Gast sein Höchstmaß hat.
+4. **Fragen (Modell, ohne Namen).** Pro Verbindung drei Fragen, nur aus dem, was beide freigegeben haben, plus dem Anlass (z. B. „Beide: Langlauf“). Nicht freigegebene Antworten wirken nur in der Bewertung mit und erscheinen weder im Anlass noch in der Frage.
+5. **Werkstatt (Gastgeber).** Zu jedem Paar: Stärke, Anlass, Frage. Die Frage lässt sich ändern, gegen eine Alternative tauschen, neu schreiben lassen oder selbst tippen. Erst Übernommenes erscheint auf dem Bildschirm, beim Gast und beim Scan.
+6. **Freiheit des Gastes.** Auf seiner Seite sieht er die Vorschläge als Angebote mit Anlass und kann jeden streichen. Gestrichenes verschwindet für beide.
 
-Zieht ein Gast seine Antworten zurück, verschwinden die daraus gelesenen Vorschläge und Fragen.
+Ändert oder löscht ein Gast seine Antworten, verschwinden sein gelesenes Profil und die daraus entstandenen Vorschläge und Fragen.
 
 ## Einrichten auf dem Mac Studio
 
 Siehe `worker/README.md`, Abschnitt „Fragebögen der Treffen“. Kurz: `sh worker/install-treffen.sh`. Läuft dort schon der Leser der Wand, wird dessen Schlüssel übernommen und auf Vercel ist nichts zu tun.
 
-Zeitbedarf grob: ein Auftrag pro Gast plus einer pro Paar. Bei 400 Gästen sind das rund 800 Aufträge; mit Nachdenken des Modells mehrere Stunden. Also am Vortag lesen lassen.
+Zeitbedarf grob: ein Auftrag pro Gast plus einer pro Verbindung. Bei 400 Gästen und drei Verbindungen pro Gast sind das rund 1000 Aufträge; mit Nachdenken des Modells mehrere Stunden. Also am Vortag lesen lassen.
 
 ## Was noch offen ist
 
-- Mit dem echten Modell ist der Ablauf noch nicht gelaufen, nur mit einem Platzhalter-Modell. Die Qualität der Vorschläge ist deshalb unbewiesen.
-- Die Vorauswahl über gemeinsame Wörter ist grob. Besser wären Embeddings auf dem Mac.
-- Die Gastgeber können die geschriebenen Fragen nicht gegenlesen, weil sie aus Antworten stammen. Das schützt die Gäste, nimmt aber eine Kontrolle weg.
+- Mit dem echten Modell ist der Ablauf noch nicht gelaufen, nur mit einem Platzhalter-Modell. Wie gut Qwen Stichworte notiert und Fragen schreibt, ist unbewiesen.
+- Gleiche Themen erkennt der Motor über Wortgleichheit und Wortanfänge („Langlauf“ und „Skilanglauf“ ja, „Angeln“ und „Fliegenfischen“ nur über den Bereich). Besser wären Embeddings auf dem Mac.
+- Die Gewichte der Regeln sind gesetzt, nicht gemessen. Nach den ersten echten Veranstaltungen nachstellen.
+- Die Gastgeber lesen jetzt Anlass und Frage und damit mittelbar, was beide freigegeben haben. Das steht so auf der Gästeseite und im Datenschutzhinweis.
