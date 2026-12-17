@@ -12,23 +12,33 @@
   font-display: swap;
 }
 
+/*
+ * The same light stage as the big screen (globus/hell.css): warm paper,
+ * dark ink, one warm accent.
+ */
 .tr {
-  --ink: #0d0f0c;
-  --paper: #f4f2ec;
-  --neon: #00ffa1;
-  --muted: #9a9d96;
-  --line: rgba(244, 242, 236, 0.16);
+  --bg: #fdf7ec;
+  --fg: #1f2430;
+  --accent: #d8402f;
+  --on-accent: #fff;
+  --muted: #6f6a60;
+  --line: rgba(31, 36, 48, 0.16);
   min-height: 100dvh;
   margin: 0 auto;
   padding: clamp(1.2rem, 4vw, 3rem) 16px 4rem;
-  background: var(--ink);
-  color: var(--paper);
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(42rem 42rem at 0% 0%, #ffd9c7 0%, transparent 70%),
+    radial-gradient(38rem 38rem at 100% 0%, #d6e8ff 0%, transparent 70%),
+    radial-gradient(46rem 46rem at 100% 100%, #c9f0dd 0%, transparent 70%);
+  background-repeat: no-repeat;
+  color: var(--fg);
   font-family: "Sora", system-ui, sans-serif;
   font-size: 1rem;
   line-height: 1.5;
 }
 body:has(.tr) {
-  background: #0d0f0c;
+  background: #fdf7ec;
 }
 .tr > * {
   max-width: 40rem;
@@ -66,13 +76,13 @@ body:has(.tr) {
   display: block;
 }
 .tr-mark span {
-  color: var(--neon);
+  color: var(--accent);
 }
 .tr p {
   margin: 0 0 0.9rem;
 }
 .tr a {
-  color: var(--neon);
+  color: var(--accent);
 }
 .tr section,
 .tr form {
@@ -88,7 +98,7 @@ body:has(.tr) {
   padding: 0.75rem 0.9rem;
   border: 1.5px solid var(--line);
   border-radius: 0.6rem;
-  background: rgba(244, 242, 236, 0.05);
+  background: rgba(255, 255, 255, 0.7);
   color: inherit;
   font: inherit;
 }
@@ -96,14 +106,14 @@ body:has(.tr) {
 .tr textarea:focus-visible,
 .tr button:focus-visible,
 .tr a:focus-visible {
-  outline: 2px solid var(--neon);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 .tr button {
   padding: 0.6rem 1rem;
   border: 1.5px solid var(--line);
   border-radius: 999px;
-  background: transparent;
+  background: rgba(255, 255, 255, 0.55);
   color: inherit;
   font: inherit;
   cursor: pointer;
@@ -115,14 +125,14 @@ body:has(.tr) {
 .tr .tr-go,
 .tr-row button,
 .tr-add button {
-  border-color: var(--neon);
-  background: var(--neon);
-  color: var(--ink);
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
   font-weight: 700;
 }
 .tr .tr-danger {
   border-color: transparent;
-  color: #ff8a6a;
+  color: #b3261e;
 }
 .tr .tr-plain {
   margin-top: 0.6rem;
@@ -133,18 +143,19 @@ body:has(.tr) {
 }
 .tr-note {
   padding: 0.7rem 1rem;
-  border: 1.5px solid var(--neon);
+  border: 1.5px solid var(--accent);
   border-radius: 0.6rem;
 }
 .tr-note.is-bad {
-  border-color: #ff8a6a;
+  border-color: #b3261e;
 }
 
 /* Guest form */
 .tr-promise {
   padding: 1.2rem;
-  border: 1.5px solid var(--neon);
+  border: 1.5px solid var(--accent);
   border-radius: 0.9rem;
+  background: rgba(255, 255, 255, 0.6);
 }
 .tr-promise ul {
   display: grid;
@@ -174,7 +185,7 @@ body:has(.tr) {
   flex: none;
   width: 1.4rem;
   height: 1.4rem;
-  accent-color: var(--neon);
+  accent-color: var(--accent);
 }
 .tr .tr-go {
   width: 100%;
@@ -202,7 +213,7 @@ body:has(.tr) {
 }
 .tr-ask {
   margin-top: 8vh;
-  color: var(--neon);
+  color: var(--accent);
   font-weight: 700;
   font-size: 1.2rem;
 }
@@ -233,9 +244,9 @@ body:has(.tr) {
   padding: 0.9rem 1rem;
 }
 .tr-rate button[aria-pressed="true"] {
-  border-color: var(--neon);
-  background: var(--neon);
-  color: var(--ink);
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
   font-weight: 700;
 }
 
@@ -251,9 +262,10 @@ body:has(.tr) {
   padding: 1rem 1.2rem;
   border: 1.5px solid var(--line);
   border-radius: 0.9rem;
+  background: rgba(255, 255, 255, 0.6);
 }
 .tr-events li.is-open {
-  border-color: var(--neon);
+  border-color: var(--accent);
 }
 .tr-events a {
   display: flex;
@@ -365,7 +377,7 @@ body:has(.tr) {
   padding: 0.6rem 0.7rem;
   border: 1px solid var(--line);
   border-radius: 0.5rem;
-  background: transparent;
+  background: rgba(255, 255, 255, 0.7);
   color: inherit;
   font: inherit;
 }
@@ -392,6 +404,7 @@ body:has(.tr) {
   border-bottom: 1px solid var(--line);
 }
 .tr-pairs em {
+  font-family: inherit;
   color: var(--muted);
   font-size: 0.8em;
   font-style: normal;
@@ -435,4 +448,81 @@ body:has(.tr) {
   width: 9rem;
   padding: 0.25rem 0.45rem;
   font-size: 0.85rem;
+}
+
+/* How much AI an event uses. */
+.tr .tr-ki {
+  display: grid;
+  gap: 0.5rem;
+  margin: 1.6rem 0 0;
+}
+.tr-ki legend {
+  margin-bottom: 0.5rem;
+  font-weight: 700;
+}
+.tr .tr-ki > label {
+  display: flex;
+  gap: 0.7rem;
+  align-items: flex-start;
+  margin: 0;
+  padding: 0.7rem 0.9rem;
+  border: 1.5px solid var(--line);
+  border-radius: 0.7rem;
+  background: rgba(255, 255, 255, 0.6);
+  font-size: 0.9rem;
+  font-weight: 400;
+  cursor: pointer;
+}
+.tr .tr-ki > label:has(:checked) {
+  border-color: var(--accent);
+}
+.tr .tr-ki input[type="radio"] {
+  flex: none;
+  width: 1.2rem;
+  height: 1.2rem;
+  margin: 0.15rem 0 0;
+  padding: 0;
+  accent-color: var(--accent);
+}
+.tr-ki b {
+  display: block;
+}
+
+/* Suggestions read from the questionnaires, waiting for the hosts. */
+.tr-lesen {
+  display: grid;
+  gap: 0.7rem;
+  padding: 1rem 1.1rem;
+  border: 1.5px solid var(--line);
+  border-radius: 0.9rem;
+  background: rgba(255, 255, 255, 0.6);
+}
+.tr-lesen h4 {
+  margin: 0;
+  font-size: 1rem;
+}
+.tr-staerke {
+  flex: none !important;
+  color: var(--accent);
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+.tr-pairs.is-offered .tr-actions {
+  flex: none;
+}
+
+/* Legal text and footers of the guest pages. */
+.tr-legal ul {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0 0 0.9rem;
+  padding-left: 1.1rem;
+}
+.tr-scan footer {
+  margin-top: auto;
+  padding-top: 3rem;
+  font-size: 0.85rem;
+}
+.tr footer a {
+  color: var(--muted);
 }

@@ -1,4 +1,5 @@
 import "server-only";
+import { neon } from "@neondatabase/serverless";
 import { db } from "@/lib/workspace/db";
 import { purgeAbgelaufen, schema, type Sql } from "./treffen-store";
 
@@ -6,7 +7,9 @@ let ready: Promise<unknown> | null = null;
 let swept = 0;
 /** The database for the Treffen tables; they are created on first use. */
 export async function treffenDb(): Promise<Sql> {
-  const sql = db() as unknown as Sql;
+  // Guest data can live in a database of its own, apart from everything else on this site.
+  const own = process.env.TREFFEN_DATABASE_URL;
+  const sql = (own ? neon(own) : db()) as unknown as Sql;
   ready ??= schema(sql).catch((error) => {
     ready = null;
     throw error;

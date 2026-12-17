@@ -529,7 +529,7 @@ function createScene(canvas: HTMLCanvasElement, layer: HTMLElement, still: boole
 }
 
 /** The globe for the big screen. Without an event the first picture stays, for the example. */
-export function Globus({ event, initial }: { event: string; initial: Welt }) {
+export function Globus({ event, feed, initial }: { event: string; /** Where the current state comes from; empty for the example. */ feed: string; initial: Welt }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const layer = useRef<HTMLDivElement>(null);
   const find = useRef<HTMLInputElement>(null);
@@ -560,11 +560,11 @@ export function Globus({ event, initial }: { event: string; initial: Welt }) {
 
   // A real event: fetch again and again, so new guests and scans appear by themselves.
   useEffect(() => {
-    if (!event) return;
+    if (!feed) return;
     let stopped = false;
     const load = async () => {
       try {
-        const response = await fetch(`/api/treffen/globus?event=${event}`, { cache: "no-store" });
+        const response = await fetch(feed, { cache: "no-store" });
         if (stopped) return;
         if (response.status === 401) return setProblem("Bitte neu anmelden.");
         if (response.status === 404) return setProblem("Diese Veranstaltung gibt es nicht.");
@@ -581,7 +581,7 @@ export function Globus({ event, initial }: { event: string; initial: Welt }) {
       stopped = true;
       window.clearInterval(timer);
     };
-  }, [event]);
+  }, [feed]);
 
   useEffect(() => scene.current?.setWorld(welt), [welt]);
   useEffect(() => {

@@ -144,7 +144,7 @@ test("hosts suggest who should meet; chance fills up, and a scan ticks a suggest
   await store.clearZufall(sql, event);
   const kept = await store.listVerbindungen(sql, event);
   assert.deepEqual(kept.map((link) => link.source), ["hand"]);
-  await store.removeVerbindung(sql, kept[0]!.id);
+  await store.removeVerbindung(sql, event, kept[0]!.id);
   assert.equal((await store.listVerbindungen(sql, event)).length, 0);
 });
 
@@ -189,7 +189,7 @@ test("guests come from worlds, chance crosses them, and hosts name what connects
   assert.equal(await store.addGaeste(sql, event, ["Anna; Logistik", "Ben\tLogistik", "Cem; Musik", "Dana ;Musik", "Eli"]), 5);
   const guests = await store.listGaeste(sql, event);
   assert.deepEqual(guests.map((guest) => [guest.name, guest.welt]), [["Anna", "Logistik"], ["Ben", "Logistik"], ["Cem", "Musik"], ["Dana", "Musik"], ["Eli", ""]]);
-  await store.setWelt(sql, guests[4]!.id, "Verlag");
+  await store.setWelt(sql, event, guests[4]!.id, "Verlag");
 
   // One connection each: with a partner of another world available, nobody is paired inside their own.
   const weltOf = new Map((await store.listGaeste(sql, event)).map((guest) => [guest.id, guest.welt]));
@@ -203,7 +203,7 @@ test("guests come from worlds, chance crosses them, and hosts name what connects
   assert.ok(drawn.filter((link) => world.get(link.a) !== world.get(link.b)).length >= 4);
 
   const [first] = drawn;
-  await store.setHinweis(sql, first!.id, "Beide haben schon einmal ganz von vorn angefangen.");
+  await store.setHinweis(sql, small, first!.id, "Beide haben schon einmal ganz von vorn angefangen.");
   const seen = await store.listBegegnungen(sql, small);
   assert.equal(seen.links.find((link) => link.id === first!.id)!.hint, "Beide haben schon einmal ganz von vorn angefangen.");
   assert.equal(seen.guests[0]!.welt, "Logistik");

@@ -15,7 +15,8 @@ type Form = "kreis" | "globus";
  * can read every name; above that the globe carries them. The switch at
  * the top overrides that, and the example brings its own guests for each.
  */
-export function Ansicht({ event, welt, wanted }: { event: string; welt: Welt | null; wanted: Form | "" }) {
+export function Ansicht({ event, welt, wanted, zugang = "" }: { event: string; welt: Welt | null; wanted: Form | ""; /** The event's own link, when the hosts opened the screen with it instead of the site session. */ zugang?: string }) {
+  const key = zugang ? `&key=${zugang}` : "";
   const [form, setForm] = useState<Form>(wanted || (!welt || welt.guests.length > KREIS_BIS ? "globus" : "kreis"));
   // The example shows each picture at the size it is made for.
   const shown = useMemo(() => welt ?? demo(form === "kreis" ? 60 : 400), [welt, form]);
@@ -32,9 +33,9 @@ export function Ansicht({ event, welt, wanted }: { event: string; welt: Welt | n
         <KreisScreen
           key={`kreis-${shown.guests.length}`}
           initial={kreis}
-          feed={event ? `/api/treffen/globus?event=${event}&form=kreis` : ""}
-          login="/?next=treffen/globus"
-          heading={[shown.name || "Treffen", "E23"]}
+          feed={event ? `/api/treffen/globus?event=${event}&form=kreis${key}` : ""}
+          login={zugang ? `/v/${zugang}` : "/?next=treffen/globus"}
+          heading={[shown.name || "Treffen", zugang ? "" : "E23"]}
           legend={false}
           ticking={false}
           pool={(id) => auswahl(einstiege, id)}
@@ -44,7 +45,7 @@ export function Ansicht({ event, welt, wanted }: { event: string; welt: Welt | n
           worlds
         />
       ) : (
-        <Globus key={`globus-${shown.guests.length}`} event={event} initial={shown} />
+        <Globus key={`globus-${shown.guests.length}`} event={event} feed={event ? `/api/treffen/globus?event=${event}${key}` : ""} initial={shown} />
       )}
       <nav className="gl-switch" data-form={form} aria-label="Ansicht">
         {(["kreis", "globus"] as const).map((entry) => (
