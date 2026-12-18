@@ -15,7 +15,11 @@ const modi: { wert: KiModus; name: string; text: string }[] = [
     name: "KI auf eigenem Rechner",
     text: "Gäste füllen freiwillig einen Fragebogen aus. Ein eigener Rechner liest die Antworten ohne Namen und schreibt die Fragen; wer zu wem passt, entscheiden feste Regeln. Nichts geht an einen KI-Dienst.",
   },
-  { wert: "extern", name: "KI-Dienst beim Scan", text: "Wie oben, zusätzlich schreibt ein KI-Dienst in den USA (Anthropic) beim Scannen eine Frage aus den Antworten der beiden, ohne Namen." },
+  {
+    wert: "extern",
+    name: "KI-Dienst (Claude)",
+    text: "Gäste füllen freiwillig einen Fragebogen aus. Claude, ein KI-Dienst von Anthropic in den USA, liest alle Antworten ohne Namen, schlägt vor, wer sich etwas zu sagen hätte, und schreibt die Fragen. Keine Stichworte, keine Regeln.",
+  },
 ];
 
 async function send(body: unknown, host = "") {
@@ -24,7 +28,7 @@ async function send(body: unknown, host = "") {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  if (!response.ok) throw new Error(response.status === 401 ? "Bitte neu anmelden." : "Das hat nicht geklappt.");
+  if (!response.ok) throw new Error(response.status === 401 ? "Bitte neu anmelden." : response.status === 503 ? "Auf diesem Server ist kein Schlüssel für den KI-Dienst hinterlegt." : "Das hat nicht geklappt.");
   return (await response.json()) as { id?: string; added?: number; vorschau?: Vorschau };
 }
 
@@ -44,8 +48,10 @@ function Werkstatt({ event, guests, offered, taken, stand, busy, run, host }: { 
   const nameOf = new Map(guests.map((guest) => [guest.id, guest.name]));
   const answered = guests.filter((guest) => guest.answered).length;
   const read = stand?.gelesen ?? 0;
-  const working = stand ? stand.reading.open + stand.writing.open : 0;
-  const failed = stand ? stand.reading.failed + stand.writing.failed : 0;
+  /** With the AI service there are no profiles, rules or sliders: it reads the whole room. */
+  const claude = event.ki === "extern";
+  const working = stand ? stand.reading.open + stand.writing.open + stand.saal.open : 0;
+  const failed = stand ? stand.reading.failed + stand.writing.failed + stand.saal.failed : 0;
 
   // While the model is at work the page keeps itself up to date.
   useEffect(() => {
@@ -56,7 +62,7 @@ function Werkstatt({ event, guests, offered, taken, stand, busy, run, host }: { 
 
   // The sliders answer at once: what would these settings give?
   useEffect(() => {
-    if (!read) return;
+    if (!read || claude) return;
     let stale = false;
     const timer = setTimeout(() => {
       send({ event: event.id, vorschau: { pro, schwelle } }, host).then(
@@ -68,7 +74,7 @@ function Werkstatt({ event, guests, offered, taken, stand, busy, run, host }: { 
       stale = true;
       clearTimeout(timer);
     };
-  }, [pro, schwelle, read, event.id, host, offered.length, taken.length]);
+  }, [pro, schwelle, read, claude, event.id, host, offered.length, taken.length]);
 
   const card = (entry: Verbindung) => {
     const writing = stand?.schreibt.includes(entry.id) ?? false;
@@ -84,7 +90,14 @@ function Werkstatt({ event, guests, offered, taken, stand, busy, run, host }: { 
             <span>{entry.strength}</span>
           </span>
         </header>
-        <p className="tr-anlass">{entry.anlass || `${artText[entry.kind as Art] ?? "Passt nach den Regeln"}, aber der Anlass ist nicht freigegeben. Die beiden bekommen eine allgemeine Frage, solange ihr keine eigene schreibt.`}</p>
+        <p className="tr-anlass">
+          {entry.anlass ||
+            (writing && claude
+              ? "Anlass und Fragen werden geschrieben …"
+              : entry.kind === "saal"
+                ? "Passt nach dem, was beide geschrieben haben. Der Anlass ist nicht freigegeben und bleibt deshalb ungenannt."
+                : `${artText[entry.kind as Art] ?? "Passt nach den Regeln"}, aber der Anlass ist nicht freigegeben. Die beiden bekommen eine allgemeine Frage, solange ihr keine eigene schreibt.`)}
+        </p>
         <textarea
           key={entry.question}
           rows={2}
@@ -130,66 +143,101 @@ function Werkstatt({ event, guests, offered, taken, stand, busy, run, host }: { 
     <div className="tr-lesen">
       <h4>Verbindungen aus den Fragebögen</h4>
       <ol className="tr-schritte">
-        <li>
-          <b>Lesen.</b> {answered} von {guests.length} Gästen haben den Fragebogen ausgefüllt, {read} davon sind gelesen. Gelesen wird ohne Namen; notiert wird, was jemanden begeistert, was er sucht und was er kann.
-          <p className="tr-links">
-            <button
-              type="button"
-              disabled={busy || answered < 2}
-              onClick={() =>
-                void run(async () => {
-                  const result = await send({ event: event.id, lesen: "neue" }, host);
-                  return result.added ? `${result.added} Fragebögen liegen zum Lesen bereit.` : "Alle ausgefüllten Fragebögen sind schon gelesen.";
-                })
-              }
-            >
-              Neue Fragebögen lesen lassen
-            </button>
-            {stand && stand.reading.open > 0 && <span>Liest noch {stand.reading.open} …</span>}
-            {failed > 0 && <span className="tr-warn">{failed} Aufträge sind gescheitert.</span>}
-          </p>
-        </li>
-        <li>
-          <b>Einstellen.</b> Wer zu wem passt, entscheiden Regeln: Eine seltene gemeinsame Leidenschaft zählt viel, ebenso eine Suche, die auf Erfahrung trifft; zwei verschiedene Welten geben einen Bonus.
-          <div className="tr-regler">
-            <label>
-              <span>
-                Verbindungen pro Gast: <b>{pro}</b>
-              </span>
-              <input type="range" min={1} max={PRO_GAST_MAX} value={pro} onChange={(e) => setPro(Number(e.target.value))} />
-              <small>Kurze Veranstaltung: wenige. Ein ganzer Tag: mehr.</small>
-            </label>
-            <label>
-              <span>
-                Mindeststärke: <b>{schwelle}</b>
-              </span>
-              <input type="range" min={0} max={100} step={5} value={schwelle} onChange={(e) => setSchwelle(Number(e.target.value))} />
-              <small>Niedrig: auch lose Fäden. Hoch: nur, was wirklich trägt.</small>
-            </label>
-          </div>
-          <p className="tr-links">
-            <span className="tr-vorschau">
-              {!read
-                ? "Erst lesen lassen, dann zeigt sich hier die Wirkung."
-                : preview
-                  ? `Ergibt ${preview.paare} neue ${preview.paare === 1 ? "Verbindung" : "Verbindungen"}; ${preview.ohne} von ${preview.gelesen} gelesenen Gästen blieben ohne.`
-                  : "Rechnet …"}
-            </span>
-            <button
-              type="button"
-              disabled={busy || read < 2}
-              onClick={() => {
-                if (offered.length && !confirm("Vorschläge, die ihr noch nicht übernommen habt, werden ersetzt. Übernommene bleiben.")) return;
-                void run(async () => {
-                  const result = await send({ event: event.id, bilden: { pro, schwelle } }, host);
-                  return result.added ? `${result.added} Verbindungen vorgeschlagen. Die Fragen dazu werden jetzt geschrieben.` : "Mit diesen Einstellungen kommt keine neue Verbindung zustande.";
-                });
-              }}
-            >
-              Verbindungen bilden
-            </button>
-          </p>
-        </li>
+        {claude ? (
+          <li>
+            <b>Lesen und vorschlagen.</b> {answered} von {guests.length} Gästen haben den Fragebogen ausgefüllt. Claude liest alle Fragebögen ohne Namen, begreift die Menschen dahinter und schlägt vor, zwischen wem ein Gespräch lohnt. Das soll anregen, nicht vollständig sein: Die Gäste finden auch von selbst zueinander.
+            <div className="tr-regler">
+              <label>
+                <span>
+                  Höchstens pro Gast: <b>{pro}</b>
+                </span>
+                <input type="range" min={1} max={PRO_GAST_MAX} value={pro} onChange={(e) => setPro(Number(e.target.value))} />
+                <small>Kurze Veranstaltung: wenige. Ein ganzer Tag: mehr.</small>
+              </label>
+            </div>
+            <p className="tr-links">
+              <button
+                type="button"
+                disabled={busy || answered < 2}
+                onClick={() => {
+                  if (offered.length && !confirm("Vorschläge, die ihr noch nicht übernommen habt, werden ersetzt. Übernommene bleiben.")) return;
+                  void run(async () => {
+                    await send({ event: event.id, saal: { pro } }, host);
+                    return "Claude liest jetzt alle Fragebögen. Das dauert ein paar Minuten; die Vorschläge erscheinen hier von selbst.";
+                  });
+                }}
+              >
+                {stand && stand.saal.open > 0 ? "Noch einmal von vorn" : "Begegnungen vorschlagen"}
+              </button>
+              {stand && stand.saal.open > 0 && <span>Liest die Fragebögen …</span>}
+              {stand && !stand.saal.open && stand.saal.done > 0 && !offered.length && !taken.length && !stand.writing.open && <span>Diesmal kam kein Vorschlag zustande.</span>}
+              {failed > 0 && <span className="tr-warn">{stand && stand.saal.failed > 0 ? "Das Lesen ist gescheitert. Versucht es noch einmal." : `${failed} Aufträge sind gescheitert.`}</span>}
+            </p>
+          </li>
+        ) : (
+          <>
+            <li>
+              <b>Lesen.</b> {answered} von {guests.length} Gästen haben den Fragebogen ausgefüllt, {read} davon sind gelesen. Gelesen wird ohne Namen; notiert wird, was jemanden begeistert, was er sucht und was er kann.
+              <p className="tr-links">
+                <button
+                  type="button"
+                  disabled={busy || answered < 2}
+                  onClick={() =>
+                    void run(async () => {
+                      const result = await send({ event: event.id, lesen: "neue" }, host);
+                      return result.added ? `${result.added} Fragebögen liegen zum Lesen bereit.` : "Alle ausgefüllten Fragebögen sind schon gelesen.";
+                    })
+                  }
+                >
+                  Neue Fragebögen lesen lassen
+                </button>
+                {stand && stand.reading.open > 0 && <span>Liest noch {stand.reading.open} …</span>}
+                {failed > 0 && <span className="tr-warn">{failed} Aufträge sind gescheitert.</span>}
+              </p>
+            </li>
+            <li>
+              <b>Einstellen.</b> Wer zu wem passt, entscheiden Regeln: Eine seltene gemeinsame Leidenschaft zählt viel, ebenso eine Suche, die auf Erfahrung trifft; zwei verschiedene Welten geben einen Bonus.
+              <div className="tr-regler">
+                <label>
+                  <span>
+                    Verbindungen pro Gast: <b>{pro}</b>
+                  </span>
+                  <input type="range" min={1} max={PRO_GAST_MAX} value={pro} onChange={(e) => setPro(Number(e.target.value))} />
+                  <small>Kurze Veranstaltung: wenige. Ein ganzer Tag: mehr.</small>
+                </label>
+                <label>
+                  <span>
+                    Mindeststärke: <b>{schwelle}</b>
+                  </span>
+                  <input type="range" min={0} max={100} step={5} value={schwelle} onChange={(e) => setSchwelle(Number(e.target.value))} />
+                  <small>Niedrig: auch lose Fäden. Hoch: nur, was wirklich trägt.</small>
+                </label>
+              </div>
+              <p className="tr-links">
+                <span className="tr-vorschau">
+                  {!read
+                    ? "Erst lesen lassen, dann zeigt sich hier die Wirkung."
+                    : preview
+                      ? `Ergibt ${preview.paare} neue ${preview.paare === 1 ? "Verbindung" : "Verbindungen"}; ${preview.ohne} von ${preview.gelesen} gelesenen Gästen blieben ohne.`
+                      : "Rechnet …"}
+                </span>
+                <button
+                  type="button"
+                  disabled={busy || read < 2}
+                  onClick={() => {
+                    if (offered.length && !confirm("Vorschläge, die ihr noch nicht übernommen habt, werden ersetzt. Übernommene bleiben.")) return;
+                    void run(async () => {
+                      const result = await send({ event: event.id, bilden: { pro, schwelle } }, host);
+                      return result.added ? `${result.added} Verbindungen vorgeschlagen. Die Fragen dazu werden jetzt geschrieben.` : "Mit diesen Einstellungen kommt keine neue Verbindung zustande.";
+                    });
+                  }}
+                >
+                  Verbindungen bilden
+                </button>
+              </p>
+            </li>
+          </>
+        )}
         <li>
           <b>Durchgehen.</b> Zu jedem Paar seht ihr, was die beiden verbindet, und die Frage, die sie beim Scannen bekommen. Beides stammt nur aus dem, was beide freigegeben haben. Ändert die Frage, wählt eine andere oder schreibt eine eigene. Erst was ihr übernehmt, erscheint auf dem Bildschirm und bei den Gästen.
           {stand && stand.writing.open > 0 && <p className="tr-quiet">Schreibt noch Fragen für {stand.writing.open} Paare …</p>}

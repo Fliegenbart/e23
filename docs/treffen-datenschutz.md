@@ -22,7 +22,7 @@ Nicht pauschal beruhigen. Zuerst nach den konkreten Bedenken fragen und offenleg
 - [x] **Löschung:** automatisch 24 Stunden nach dem eingetragenen Ende. `CRON_SECRET` ist auf Vercel gesetzt. Offen: Veranstaltungen ohne Ende werden nicht gelöscht; Sicherungen des Datenbank-Anbieters ungeprüft.
 - [x] **Information der Gäste:** Das Formular nennt Bildschirm, KI-Betriebsart und Löschfrist. Datenschutzhinweise unter `/treffen/datenschutz` (Entwurf).
 - [x] **Ohne KI:** Schalter je Veranstaltung. Dann gibt es keinen Fragebogen.
-- [x] **KI ohne Dienstleister:** Standard ist das Lesen auf dem eigenen Rechner (`docs/treffen-ki.md`). Anthropic nur noch, wenn die Veranstaltung ausdrücklich darauf gestellt wird; dafür fehlen weiter Vertrag und Regelung zur Übermittlung in die USA.
+- [x] **KI ohne Dienstleister:** Standard ist das Lesen auf dem eigenen Rechner (`docs/treffen-ki.md`). Anthropic nur noch, wenn die Veranstaltung ausdrücklich darauf gestellt wird; dafür fehlen weiter Vertrag und Regelung zur Übermittlung in die USA. Seit dem 18.12.2026 gehen in dieser Betriebsart alle Antworten der Gäste ohne Namen an Anthropic, nicht mehr nur die zweier Gäste beim Scan; Formular und Datenschutzhinweis sagen das (Wortlaut nicht rechtlich geprüft).
 - [x] **Zugang:** Kunden bekommen einen eigenen Link je Veranstaltung und brauchen das Passwort der E23-Seite nicht. Offen: kein Zugriffsprotokoll; die Check-in-Station läuft weiter nur mit der E23-Anmeldung.
 - [ ] **Eigene Datenbank:** vorbereitet (`TREFFEN_DATABASE_URL`), aber noch nicht angelegt. Bis dahin liegen die Daten in der Datenbank der E23-Seite.
 - [ ] **Hosting:** Vercel und Neon sind Unterauftragsverarbeiter. Region der Datenbank und Verträge sind ungeprüft.

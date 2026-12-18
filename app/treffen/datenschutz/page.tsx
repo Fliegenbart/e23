@@ -68,7 +68,7 @@ export default function TreffenDatenschutz() {
             <b>KI auf eigenem Rechner:</b> Deine Antworten werden ohne deinen Namen von einem Sprachmodell gelesen, das auf einem eigenen Rechner des Betreibers läuft. Es notiert Stichworte und schreibt Fragen; wer zu wem passt, entscheiden feste Regeln. Nichts geht an einen KI-Dienst.
           </li>
           <li>
-            <b>KI-Dienst:</b> Zusätzlich schreibt beim Scannen eines Schilds der Dienst Anthropic (USA) eine Frage aus den Antworten der beiden Beteiligten, ohne Namen.
+            <b>KI-Dienst:</b> Deine Antworten gehen ohne deinen Namen an Claude, einen Dienst des Anbieters Anthropic (USA). Er liest die Antworten aller Gäste, schlägt vor, zwischen wem ein Gespräch lohnt, und schreibt die Fragen. In eine Frage fließt nur ein, was die beiden Beteiligten freigegeben haben.
           </li>
         </ul>
         <p>In keinem Fall werden deine Antworten zum Training eines Modells verwendet. Die Vorschläge sind Anregungen; niemand ist verpflichtet, ihnen zu folgen, und sie haben keine rechtliche Wirkung für dich.</p>

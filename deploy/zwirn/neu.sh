@@ -44,6 +44,7 @@ if [ ! -f "$ENV_FILE" ]; then
     echo "OLLAMA_URL=$OLLAMA"
     echo "OLLAMA_MODEL="
     echo "LLAMA_URL=$LLAMA"
+    echo "ANTHROPIC_API_KEY="
   } >"$ENV_FILE"
   echo "Neu angelegt: $ENV_FILE (nur für root lesbar). Das Passwort für die Gastgeber steht dort unter SITE_PASSWORD."
 else
@@ -56,7 +57,7 @@ else
 fi
 
 # The .env decides from here on; values from the shell would override it in compose.
-unset BIND SUBNET
+unset BIND SUBNET ANTHROPIC_API_KEY
 set -- -f "$HERE/compose.yml"
 if grep -q '^SUBNET=.' "$ENV_FILE"; then set -- "$@" -f "$HERE/netz.yml"; fi
 docker compose -p "zwirn-$KUNDE" --env-file "$ENV_FILE" "$@" up -d

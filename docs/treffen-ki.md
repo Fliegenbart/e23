@@ -1,6 +1,6 @@
 # Zwirn (Treffen): Wie aus Fragebögen Verbindungen werden
 
-Stand: 17. Dezember 2026.
+Stand: 18. Dezember 2026.
 
 ## Woher die Informationen kommen
 
@@ -15,9 +15,9 @@ Stand: 17. Dezember 2026.
 | --- | --- | --- | --- |
 | Ohne KI | nein | niemand | feste Liste |
 | KI auf eigenem Rechner (Standard) | ja | Qwen auf dem Mac Studio, vorab | für übernommene Verbindungen geschrieben, sonst feste Liste |
-| KI-Dienst beim Scan | ja | wie oben, zusätzlich Anthropic (USA) beim Scan | für jedes Paar geschrieben, ein Drittel aus der Liste |
+| KI-Dienst (Claude) | ja | Claude von Anthropic (USA): alle Fragebögen auf einmal, ohne Namen | für jede Verbindung geschrieben; für andere Paare beim Scan, ein Drittel aus der Liste |
 
-## Der Motor (`lib/treffen-wahl.ts`, `lib/treffen-auftrag.ts`)
+## Der Motor auf eigenem Rechner (`lib/treffen-wahl.ts`, `lib/treffen-auftrag.ts`)
 
 Ziel: unerwartete, aber anschlussfähige Begegnungen. Wer zu wem passt, entscheiden Regeln, kein Modell. Das Modell liest nur (ohne Namen) und schreibt Fragen.
 
@@ -30,7 +30,41 @@ Ziel: unerwartete, aber anschlussfähige Begegnungen. Wer zu wem passt, entschei
 
 Ändert oder löscht ein Gast seine Antworten, verschwinden sein gelesenes Profil und die daraus entstandenen Vorschläge und Fragen.
 
-## Welches Modell
+## Der Weg über den KI-Dienst (`lib/treffen-saal.ts`)
+
+Ziel ist dasselbe, der Weg ein anderer: keine Stichworte, keine Regeln, keine Punkte. Ein starkes Modell (Claude Opus 5.5) liest alle Fragebögen einer Veranstaltung auf einmal, begreift die Menschen dahinter und schlägt vor, zwischen wem ein Gespräch lohnt. Das soll anregen, nicht vollständig sein.
+
+1. **Saal lesen (ein Aufruf).** Hinaus gehen alle Antworten der Gäste, die eingewilligt haben, mit dem Vermerk, ob sie freigegeben sind. Keine Namen: Gäste sind Nummern, ihre „Welt“ wird zu „Gruppe 1, 2, …“. Zurück kommen nur Paare von Nummern mit einer Einschätzung von 1 bis 3. Kein Wort aus einem Fragebogen kann auf diesem Weg jemanden erreichen. Der Server prüft die Nummern, lässt Doppelte und schon vorhandene Paare weg und hält das Höchstmaß je Gast ein (Regler „Höchstens pro Gast“).
+2. **Für jedes Paar schreiben (ein Aufruf je Paar, vier gleichzeitig).** Hinaus geht nur, was diese beiden freigegeben haben. Zurück kommen der Anlass (höchstens 80 Zeichen) und drei Fragen. Was nicht freigegeben ist, kann darin nicht vorkommen, weil das Modell es an dieser Stelle nie gesehen hat. Hat einer der beiden nichts freigegeben, bleibt der Anlass leer.
+3. **Werkstatt und Gast** wie beim Weg auf eigenem Rechner: Die Gastgeber gehen die Vorschläge durch, ändern Fragen, übernehmen oder verwerfen; der Gast kann jeden Vorschlag streichen.
+
+Der Preis der Trennung in zwei Schritte: Trägt eine Verbindung vor allem über nicht freigegebene Antworten, wird ihre Frage allgemeiner. Dafür gilt das Versprechen an die Gäste ohne Vertrauen auf eine Anweisung.
+
+Die Arbeit läuft im Server selbst, nach dem Knopf „Begegnungen vorschlagen“, und geht nach einem Neustart weiter, sobald die Gastgeber ihre Veranstaltung wieder öffnen. Der Abholer auf dem Mac Studio bekommt von solchen Veranstaltungen nichts. Ein zweites „Begegnungen vorschlagen“ ersetzt, was noch nicht übernommen ist; Übernommenes bleibt und zählt mit. Nötig ist `ANTHROPIC_API_KEY`; fehlt er, meldet der Knopf das.
+
+### Geprüft am 18.12.2026, und was nicht
+
+Mit den 40 erfundenen Gästen des Prüfsatzes (34 gewollte Paare, 11 Fallen wie „Go“ als Brettspiel und als Programmiersprache), höchstens drei Vorschläge je Gast. **Die Schnittstelle von Anthropic war dabei nicht im Spiel**, weil kein Schlüssel vorlag: Für sie stand ein Claude-Opus-Agent ein, der genau die Anweisungen und Eingaben aus `lib/treffen-saal.ts` bekam. Ein Durchlauf.
+
+| | Qwen 4 mit Regeln (Mindeststärke 40) | Claude liest den Saal |
+| --- | --- | --- |
+| gewollte Paare gefunden | 16 bis 18 von 34 | 26 von 34 |
+| Vorschläge, die auf der Liste stehen | 76 bis 80 % | 26 von 26 |
+| Fallen | 1 bis 2 von 11 | 0 von 11 |
+| über Gruppen hinweg | nicht gezählt | 20 von 26 |
+
+Es kamen 26 Vorschläge. Zwei Gäste blieben ohne, kein Gast bekam mehr als zwei. Für die 26 Paare kamen 78 Fragen; die Prüfung nahm alle an, keine war länger als 160 Zeichen, zwei Paare blieben ohne Anlass. Beispiele: „Beide: Go – schwarze und weiße Steine, 361 Schnittpunkte“ mit „Was ist für dich anders, wenn jemand echt dir gegenüber am Brett sitzt statt online?“; „Früh, spät, nachts: Schichtpläne, die sich gerecht anfühlen sollen“ mit „Wie entscheidet sich bei euch, wer an Heiligabend arbeitet?“.
+
+Der Ablauf lief danach in der gebauten App mit echter Datenbank gegen einen lokalen Platzhalter, der die Schnittstelle nachstellt und diese Antworten abspielt: Knopf in der Werkstatt, ein Aufruf für den Saal (40 Gäste, kein Name in der Anfrage), 26 Aufrufe für Paare (in jedem nur Freigegebenes), 26 Vorschläge mit Anlass und Fragen auf der Seite, „Neue Fragen schreiben lassen“ für ein Paar, Weiterarbeiten nach einem abgebrochenen Server.
+
+Nicht geprüft:
+
+- Die echte Schnittstelle. Modell, Ausweichmodell und Denkaufwand folgen den Typen des SDK und der Dokumentation, sind aber von Anthropic noch nicht angenommen worden. Der erste Lauf mit Schlüssel ist deshalb ein Test mit erfundenen Gästen.
+- Die Liste gewollter Paare stammt von Claude, die Vorschläge auch. Dass beide übereinstimmen, heißt weniger, als die Zahlen nahelegen. Ob die Fragen gut sind, hat kein Mensch beurteilt.
+- Kosten und Dauer. Geschätzt nach Listenpreis (Opus 5.5: 4 $ je Million Token hinein, 20 $ heraus): wenige Dollar für 40 Gäste, bei 400 Gästen grob das Zehnfache; einige Minuten Laufzeit.
+- Säle mit mehreren hundert Gästen. Die Eingabe passt in ein Fenster; ob die Auswahl dann noch trägt, ist offen.
+
+## Welches Modell auf eigenem Rechner
 
 Voreingestellt ist Qwen 3.8 über Ollama. Wahlweise arbeitet der Abholer mit Qwen 4 (35B-A3B) über llama.cpp. Dann liest das Modell mit einem für Zwirn nachtrainierten Adapter und ohne Nachdenken; die Fragen schreibt es ohne Adapter und mit Nachdenken.
 

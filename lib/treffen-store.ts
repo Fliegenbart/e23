@@ -19,8 +19,9 @@ export const SCAN_LIMIT = 300;
 /**
  * How much AI an event uses. "aus": none, guests are asked nothing.
  * "lokal": the questionnaires are read on the hosts' own computer before
- * the event (worker/). "extern": a question is written by a cloud service
- * at the moment of a scan.
+ * the event (worker/), and rules decide who fits whom. "extern": an AI
+ * service reads all questionnaires without names, suggests who should meet
+ * and writes the questions (lib/treffen-saal.ts).
  */
 export const KI_MODI = ["aus", "lokal", "extern"] as const;
 export type KiModus = (typeof KI_MODI)[number];
@@ -130,7 +131,7 @@ export async function treffenByKey(sql: Sql, key: string) {
 /** Turning the AI off also throws away what it has suggested so far, and the answers it would have read. */
 export async function setKi(sql: Sql, event: string, ki: KiModus) {
   await sql`UPDATE e23_treffen SET ki=${ki} WHERE id=${event}`;
-  if (ki === "lokal") return;
+  // Work asked for the other way is not done after a change; what was suggested so far stays.
   await sql`DELETE FROM e23_treffen_auftraege WHERE event=${event}`;
   if (ki !== "aus") return;
   // Without AI the answers have no purpose left, so they are not kept.
