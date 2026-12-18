@@ -274,7 +274,7 @@ export type Verbindung = {
   b: string;
   /** "ki": read from the questionnaires on the hosts' own computer. */
   source: "hand" | "zufall" | "ki";
-  /** What the two could start from, in the hosts' words. Shown on the big screen, so never from a guest's answers. */
+  /** What the two could start from, in the hosts' words. Shown on the big screen in place of anlass. */
   hint: string;
   /** For "ki": why the two fit (see ARTEN in treffen-wahl) and how strongly, 0 to 100. */
   kind: string;
@@ -283,7 +283,7 @@ export type Verbindung = {
   approved: boolean;
   /** One of the two guests said no; kept so that it is not suggested again. */
   declined: boolean;
-  /** What connects the two, from released answers only. For the hosts and the two guests, not for the big screen. */
+  /** What connects the two, from released answers only. For the hosts and the two guests, and on the big screen once the hosts have taken the suggestion over. */
   anlass: string;
   /** The question the two get at a scan, written from released answers; the hosts may change it. */
   question: string;
@@ -407,8 +407,8 @@ export async function listBegegnungen(sql: Sql, event: string) {
   return {
     guests: guests as { id: string; name: string; welt: string; present: boolean }[],
     links: [
-      ...links.map((link) => ({ id: link.id, guests: [link.a, link.b] as [string, string], done: met.has(key(link.a, link.b)), chance: link.source === "zufall", hint: link.hint })),
-      ...[...met].filter((pair) => !suggested.has(pair)).map((pair) => ({ id: pair, guests: pair.split(":") as [string, string], done: true, chance: false, hint: "" })),
+      ...links.map((link) => ({ id: link.id, guests: [link.a, link.b] as [string, string], done: met.has(key(link.a, link.b)), chance: link.source === "zufall", hint: link.hint, anlass: link.anlass, question: link.question, fragen: link.fragen })),
+      ...[...met].filter((pair) => !suggested.has(pair)).map((pair) => ({ id: pair, guests: pair.split(":") as [string, string], done: true, chance: false, hint: "", anlass: "", question: "", fragen: [] as string[] })),
     ],
   };
 }

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PGlite } from "@electric-sql/pglite";
 import * as store from "../lib/treffen-store.ts";
-import { antworten, ausListe, material } from "../lib/treffen-fragen.ts";
+import { amBildschirm, antworten, ausListe, material } from "../lib/treffen-fragen.ts";
 
 /** The same tagged-template shape as the real database client. */
 async function database() {
@@ -207,4 +207,16 @@ test("guests come from worlds, chance crosses them, and hosts name what connects
   const seen = await store.listBegegnungen(sql, small);
   assert.equal(seen.links.find((link) => link.id === first!.id)!.hint, "Beide haben schon einmal ganz von vorn angefangen.");
   assert.equal(seen.guests[0]!.welt, "Logistik");
+});
+
+test("the big screen says what was written for a pair, and the hosts' own sentence first", () => {
+  const allgemein = ["Wofür bist du dankbar?"];
+  const leer = { hint: "", anlass: "", question: "", fragen: [] };
+  // Nothing written for the pair: the general questions, and no reason given.
+  assert.deepEqual(amBildschirm(leer, allgemein), { hint: "", questions: allgemein });
+  // Written from released answers: that reason, and the question the hosts settled on before its alternatives.
+  const geschrieben = { ...leer, anlass: "Beide: Langlauf", question: "Welche Loipe war deine schönste?", fragen: ["Klassisch oder Skating?", "Welche Loipe war deine schönste?"] };
+  assert.deepEqual(amBildschirm(geschrieben, allgemein), { hint: "Beide: Langlauf", questions: ["Welche Loipe war deine schönste?", "Klassisch oder Skating?"] });
+  // The hosts' own sentence stands in place of the written reason.
+  assert.equal(amBildschirm({ ...geschrieben, hint: "Ihr kennt beide Oslo." }, allgemein).hint, "Ihr kennt beide Oslo.");
 });

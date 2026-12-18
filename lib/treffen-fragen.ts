@@ -5,7 +5,7 @@ import type { Kreis } from "@/lib/feier-kreis";
  *
  * The promise to guests: every answer helps to bring people together, but
  * only answers they release themselves can ever turn into a question on
- * another guest's phone.
+ * another guest's phone or, with what connects the two, on the big screen.
  */
 export const bogen = [
   {
@@ -121,8 +121,17 @@ export type Welt = {
   /** welt: where a guest comes from, as the hosts named it; empty if they named none. */
   guests: { id: string; name: string; present: boolean; welt?: string }[];
   /** Who should meet whom, with questions to start on, and whether they have met. */
-  links: { id: string; guests: [string, string]; questions: string[]; done: boolean; /** Drawn by chance, not chosen by the hosts. */ chance: boolean; /** What the two could start from, in the hosts' words. */ hint?: string }[];
+  links: { id: string; guests: [string, string]; questions: string[]; done: boolean; /** Drawn by chance, not chosen by the hosts. */ chance: boolean; /** What the two could start from: the hosts' own sentence, else what was written from released answers. */ hint?: string }[];
 };
+/**
+ * What the big screen says about one meeting. The hosts' own sentence comes
+ * before the written one, and the questions written for this pair (the one
+ * the hosts settled on first) before the general ones.
+ */
+export function amBildschirm(link: { hint: string; anlass: string; question: string; fragen: string[] }, allgemein: string[]) {
+  const eigene = [link.question, ...link.fragen].map((text) => text.trim()).filter((text, i, all) => text && all.indexOf(text) === i);
+  return { hint: link.hint.trim() || link.anlass.trim(), questions: eigene.length ? eigene : allgemein };
+}
 /** Up to this many guests the circle is the better picture, above it the globe. */
 export const KREIS_BIS = 80;
 

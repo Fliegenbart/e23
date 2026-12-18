@@ -36,7 +36,7 @@ In den Betriebsarten „Ohne KI“ und „KI auf eigenem Rechner“ geht nichts 
 
 - **Zugang Gastgeber:** je Veranstaltung ein eigener, nicht erratbarer Link (192 Bit). Er öffnet nur diese Veranstaltung. Kein Zugriff auf andere Veranstaltungen oder die übrige Seite.
 - **Zugang Gäste:** persönlicher Link je Gast; ein Namensschild-Code verrät ohne diesen Link nichts.
-- **Vertraulichkeit der Antworten:** Gastgeber und Betreiberoberfläche zeigen nie den Wortlaut von Antworten. An das Sprachmodell gehen Antworten ohne Namen. Wer zu wem passt, entscheiden feste Regeln, kein Modell. In Anlass und Frage einer Verbindung fließt nur, was der Gast freigegeben hat; beides lesen die Gastgeber vor der Übernahme. Jeder Gast kann Vorschläge streichen.
+- **Vertraulichkeit der Antworten:** Gastgeber und Betreiberoberfläche zeigen nie den Wortlaut von Antworten. An das Sprachmodell gehen Antworten ohne Namen. Wer zu wem passt, entscheiden feste Regeln, kein Modell. In Anlass und Frage einer Verbindung fließt nur, was der Gast freigegeben hat; beides lesen die Gastgeber vor der Übernahme; danach steht es bei den beiden Gästen und auf dem großen Bildschirm. Jeder Gast kann Vorschläge streichen.
 - **Trennung:** eigene Tabellen; eine eigene Datenbank ist vorbereitet (`TREFFEN_DATABASE_URL`). [Vor dem ersten Kundeneinsatz einrichten.]
 - **Löschung:** automatisch 24 Stunden nach Ende; jederzeit durch Gast (eigene Antworten) und Gastgeber (ganze Veranstaltung). [Aufbewahrung in Datenbank-Sicherungen des Anbieters prüfen.]
 - **Transport:** ausschließlich TLS.

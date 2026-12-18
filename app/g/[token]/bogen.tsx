@@ -130,7 +130,7 @@ export function Bogen(props: { token: string; name: string; event: string; answe
               ? "Gelesen werden die Antworten von einer künstlichen Intelligenz auf einem eigenen Rechner des Betreibers, ohne deinen Namen. Sie gehen an keinen KI-Dienst und werden für kein Training verwendet. Wer zu wem passt, entscheiden feste Regeln."
               : "Gelesen werden die Antworten von einer künstlichen Intelligenz, ohne deinen Namen: von Claude, einem KI-Dienst des Anbieters Anthropic in den USA. Er schlägt vor, wer sich etwas zu sagen hätte, und schreibt die Fragen. Für ein Training werden die Antworten nicht verwendet."}
           </li>
-          <li>Auf der Veranstaltung zeigt ein Bildschirm deinen Namen und mit wem ein Gespräch möglich wäre oder stattgefunden hat. Deine Antworten stehen dort nicht.</li>
+          <li>Auf der Veranstaltung zeigt ein Bildschirm deinen Namen und mit wem ein Gespräch möglich wäre oder stattgefunden hat. Zu einem Vorschlag können dort auch der Anlass und die Frage stehen, also nur, was du freigegeben hast.</li>
           <li>Du kannst hier jederzeit alles löschen. 24 Stunden nach der Veranstaltung wird alles automatisch gelöscht: Name, Antworten und Begegnungen.</li>
         </ul>
       </section>
