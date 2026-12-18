@@ -44,8 +44,8 @@ function Werkstatt({ event, guests, offered, taken, stand, busy, run, host }: { 
   const nameOf = new Map(guests.map((guest) => [guest.id, guest.name]));
   const answered = guests.filter((guest) => guest.answered).length;
   const read = stand?.gelesen ?? 0;
-  const working = stand ? stand.reading.open + stand.writing.open : 0;
-  const failed = stand ? stand.reading.failed + stand.writing.failed : 0;
+  const working = stand ? stand.reading.open + stand.writing.open + stand.ordnen.open : 0;
+  const failed = stand ? stand.reading.failed + stand.writing.failed + stand.ordnen.failed : 0;
 
   // While the model is at work the page keeps itself up to date.
   useEffect(() => {
@@ -68,7 +68,8 @@ function Werkstatt({ event, guests, offered, taken, stand, busy, run, host }: { 
       stale = true;
       clearTimeout(timer);
     };
-  }, [pro, schwelle, read, event.id, host, offered.length, taken.length]);
+    // Once the keywords are compared, the same settings can give more.
+  }, [pro, schwelle, read, event.id, host, offered.length, taken.length, stand?.ordnen.open, stand?.ordnen.done]);
 
   const card = (entry: Verbindung) => {
     const writing = stand?.schreibt.includes(entry.id) ?? false;
@@ -131,7 +132,7 @@ function Werkstatt({ event, guests, offered, taken, stand, busy, run, host }: { 
       <h4>Verbindungen aus den Fragebögen</h4>
       <ol className="tr-schritte">
         <li>
-          <b>Lesen.</b> {answered} von {guests.length} Gästen haben den Fragebogen ausgefüllt, {read} davon sind gelesen. Gelesen wird ohne Namen; notiert wird, was jemanden begeistert, was er sucht und was er kann.
+          <b>Lesen.</b> {answered} von {guests.length} Gästen haben den Fragebogen ausgefüllt, {read} davon sind gelesen. Gelesen wird ohne Namen; notiert wird, was jemanden begeistert, was er sucht und was er kann. Danach werden Stichworte zusammengeführt, die dasselbe meinen.
           <p className="tr-links">
             <button
               type="button"
@@ -146,6 +147,7 @@ function Werkstatt({ event, guests, offered, taken, stand, busy, run, host }: { 
               Neue Fragebögen lesen lassen
             </button>
             {stand && stand.reading.open > 0 && <span>Liest noch {stand.reading.open} …</span>}
+            {stand && stand.reading.open === 0 && stand.ordnen.open > 0 && <span>Führt noch gleiche Themen zusammen …</span>}
             {failed > 0 && <span className="tr-warn">{failed} Aufträge sind gescheitert.</span>}
           </p>
         </li>
@@ -174,6 +176,7 @@ function Werkstatt({ event, guests, offered, taken, stand, busy, run, host }: { 
                 : preview
                   ? `Ergibt ${preview.paare} neue ${preview.paare === 1 ? "Verbindung" : "Verbindungen"}; ${preview.ohne} von ${preview.gelesen} gelesenen Gästen blieben ohne.`
                   : "Rechnet …"}
+              {read > 0 && stand && stand.ordnen.open > 0 && " Gleiche Themen werden noch zusammengeführt; danach können es mehr sein."}
             </span>
             <button
               type="button"

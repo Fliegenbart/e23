@@ -102,6 +102,19 @@ export async function schema(sql: Sql) {
   await sql`ALTER TABLE e23_treffen_verbindungen ADD COLUMN IF NOT EXISTS anlass varchar(200) NOT NULL DEFAULT ''`;
   await sql`ALTER TABLE e23_treffen_verbindungen ADD COLUMN IF NOT EXISTS fragen jsonb NOT NULL DEFAULT '[]'`;
   await sql`ALTER TABLE e23_treffen_verbindungen ADD COLUMN IF NOT EXISTS declined boolean NOT NULL DEFAULT false`;
+  // Keywords of this event's guests that mean the same (lib/treffen-wahl.ts). Null until compared, and again when a read guest changes.
+  await sql`ALTER TABLE e23_treffen ADD COLUMN IF NOT EXISTS themen jsonb`;
+}
+
+/**
+ * Asks for the event's keywords to be compared anew. What was found before
+ * goes at once when `forget` is set: it may hold words of a guest who has
+ * just taken theirs back.
+ */
+export async function themenNeu(sql: Sql, event: string, forget = false) {
+  if (forget) await sql`UPDATE e23_treffen SET themen=NULL WHERE id=${event}`;
+  await sql`INSERT INTO e23_treffen_auftraege (id, event, kind, subject) VALUES (${randomUUID()}, ${event}, 'themen', ${event})
+    ON CONFLICT (event, kind, subject) DO UPDATE SET state='offen', tries=0, leased_at=NULL, payload='[]'::jsonb, result='[]'::jsonb`;
 }
 
 export async function listTreffen(sql: Sql) {
@@ -136,6 +149,7 @@ export async function setKi(sql: Sql, event: string, ki: KiModus) {
   // Without AI the answers have no purpose left, so they are not kept.
   await sql`DELETE FROM e23_treffen_verbindungen WHERE event=${event} AND source='ki'`;
   await sql`DELETE FROM e23_treffen_scans WHERE event=${event} AND source='ki'`;
+  await sql`UPDATE e23_treffen SET themen=NULL WHERE id=${event}`;
   await sql`UPDATE e23_treffen_gaeste SET answers='[]'::jsonb, profile='', profil=NULL, consent_at=NULL WHERE event=${event}`;
 }
 
@@ -184,7 +198,8 @@ export async function setWelt(sql: Sql, event: string, id: string, welt: string)
 }
 
 export async function removeGast(sql: Sql, event: string, id: string) {
-  await sql`DELETE FROM e23_treffen_gaeste WHERE id=${id} AND event=${event}`;
+  const gone = (await sql`DELETE FROM e23_treffen_gaeste WHERE id=${id} AND event=${event} RETURNING profil IS NOT NULL AS read`) as { read: boolean }[];
+  if (gone[0]?.read) await themenNeu(sql, event, true);
 }
 
 export async function listGaeste(sql: Sql, event: string) {
@@ -226,7 +241,8 @@ export async function saveAntworten(sql: Sql, token: string, answers: Antwort[],
 
 /** Drops everything derived from a guest's answers: the notes, the suggestions, the questions. */
 async function forget(sql: Sql, id: string) {
-  await sql`UPDATE e23_treffen_gaeste SET profil=NULL WHERE id=${id}`;
+  const read = (await sql`UPDATE e23_treffen_gaeste SET profil=NULL WHERE id=${id} AND profil IS NOT NULL RETURNING event`) as { event: string }[];
+  if (read[0]) await themenNeu(sql, read[0].event, true);
   await sql`DELETE FROM e23_treffen_scans WHERE source='ki' AND (scanner=${id} OR scanned=${id})`;
   await sql`DELETE FROM e23_treffen_verbindungen WHERE source='ki' AND (a=${id} OR b=${id})`;
   await sql`DELETE FROM e23_treffen_auftraege WHERE subject=${id}`;
