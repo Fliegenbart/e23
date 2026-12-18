@@ -44,7 +44,7 @@ Die Arbeit läuft im Server selbst, nach dem Knopf „Begegnungen vorschlagen“
 
 ### Geprüft am 18.12.2026, und was nicht
 
-Mit den 40 erfundenen Gästen des Prüfsatzes (34 gewollte Paare, 11 Fallen wie „Go“ als Brettspiel und als Programmiersprache), höchstens drei Vorschläge je Gast. **Die Schnittstelle von Anthropic war dabei nicht im Spiel**, weil kein Schlüssel vorlag: Für sie stand ein Claude-Opus-Agent ein, der genau die Anweisungen und Eingaben aus `lib/treffen-saal.ts` bekam. Ein Durchlauf.
+Mit den 40 erfundenen Gästen des Prüfsatzes (34 gewollte Paare, 11 Fallen wie „Go“ als Brettspiel und als Programmiersprache), höchstens drei Vorschläge je Gast. **Die Schnittstelle von Anthropic war bei diesem ersten Durchlauf nicht im Spiel**, weil kein Schlüssel vorlag (der Lauf mit Schlüssel steht im Nachtrag unten): Für sie stand ein Claude-Opus-Agent ein, der genau die Anweisungen und Eingaben aus `lib/treffen-saal.ts` bekam. Ein Durchlauf.
 
 | | Qwen 4 mit Regeln (Mindeststärke 40) | Claude liest den Saal |
 | --- | --- | --- |
@@ -57,11 +57,24 @@ Es kamen 26 Vorschläge. Zwei Gäste blieben ohne, kein Gast bekam mehr als zwei
 
 Der Ablauf lief danach in der gebauten App mit echter Datenbank gegen einen lokalen Platzhalter, der die Schnittstelle nachstellt und diese Antworten abspielt: Knopf in der Werkstatt, ein Aufruf für den Saal (40 Gäste, kein Name in der Anfrage), 26 Aufrufe für Paare (in jedem nur Freigegebenes), 26 Vorschläge mit Anlass und Fragen auf der Seite, „Neue Fragen schreiben lassen“ für ein Paar, Weiterarbeiten nach einem abgebrochenen Server.
 
+**Nachtrag, 18.12.2026 abends: ein Lauf über die echte Schnittstelle.** Auf dem Server von E23, mit Schlüssel, dieselben 40 erfundenen Gäste, höchstens drei je Gast. Anthropic nahm die Anfrage so an (`claude-opus-5-5`, gestreamt, Ausweichmodell, Denkaufwand). Der Saal war nach weniger als einer Minute gelesen, alle Fragen standen nach weniger als zwei Minuten; kein Auftrag brauchte einen zweiten Versuch.
+
+| | Platzhalter (oben) | echte Schnittstelle |
+| --- | --- | --- |
+| Vorschläge | 26 | 27 |
+| davon auf der Liste | 26 | 25 |
+| gewollte Paare gefunden | 26 von 34 | 25 von 34 |
+| Fallen | 0 von 11 | 0 von 11 |
+| über Gruppen hinweg | 20 | 21 |
+| Gäste ohne Vorschlag | 2 | 2 |
+
+Die zwei Vorschläge außerhalb der Liste sind keine Fallen und vertretbar („Ein Fachwerkhaus von 1740 und einer, der Holztechnik unterrichtet“; „Einrad und Zirkuswagen – und beide ein großes Ziel bis zum Frühjahr“). 81 Fragen, keine über 160 Zeichen, jedes Paar mit Anlass; der längste Anlass hatte 84 Zeichen statt der verlangten 80. Beispiele: „Gerechte Schichtpläne: in Halle 2 nach vier Anläufen, im Pflegeheim noch offen“ mit „Welcher Dienst ist bei euch der, um den sich keiner reißt, und wie kommt trotzdem jemand dazu?“; „Ein Welpe, der Fußleisten frisst, und jemand, der Hunde und ihre Leute kennt“ mit „Wer erzieht im ersten Jahr eigentlich wen, der Mensch den Hund oder der Hund den Menschen?“.
+
 Nicht geprüft:
 
-- Die echte Schnittstelle. Modell, Ausweichmodell und Denkaufwand folgen den Typen des SDK und der Dokumentation, sind aber von Anthropic noch nicht angenommen worden. Der erste Lauf mit Schlüssel ist deshalb ein Test mit erfundenen Gästen.
 - Die Liste gewollter Paare stammt von Claude, die Vorschläge auch. Dass beide übereinstimmen, heißt weniger, als die Zahlen nahelegen. Ob die Fragen gut sind, hat kein Mensch beurteilt.
-- Kosten und Dauer. Geschätzt nach Listenpreis (Opus 5.5: 4 $ je Million Token hinein, 20 $ heraus): wenige Dollar für 40 Gäste, bei 400 Gästen grob das Zehnfache; einige Minuten Laufzeit.
+- Kosten. Geschätzt nach Listenpreis (Opus 5.5: 4 $ je Million Token hinein, 20 $ heraus): wenige Dollar für 40 Gäste, bei 400 Gästen grob das Zehnfache. Der Verbrauch des Laufs steht in der Konsole von Anthropic; Zwirn zeichnet ihn nicht auf.
+- Ein Lauf ist ein Lauf. Wie stark die Vorschläge von Mal zu Mal schwanken, ist nicht gemessen.
 - Säle mit mehreren hundert Gästen. Die Eingabe passt in ein Fenster; ob die Auswahl dann noch trägt, ist offen.
 
 ## Welches Modell auf eigenem Rechner
