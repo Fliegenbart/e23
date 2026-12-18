@@ -1,13 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { antworten } from "./treffen-fragen.ts";
-import type { Sql } from "./treffen-store.ts";
-import { Ungueltig, anlass, bildePaare, frageAuftrag, leseFragen, leseProfil, profil, profilAuftrag, type Person, type Regler } from "./treffen-wahl.ts";
+import { themenNeu, type Sql } from "./treffen-store.ts";
+import { Ungueltig, anlass, bildePaare, frageAuftrag, gruppen, leseFragen, leseProfil, leseThemen, profil, profilAuftrag, themenAuftraege, themenListe, type Gruppen, type Person, type Regler } from "./treffen-wahl.ts";
 
 /**
  * The work list for the model (worker/ in this repo) and what the hosts do
  * around it:
  *
- *   lese      one task per guest: read the answers, note a profile
+ *   lese      one task per guest: read the answers, note a profile;
+ *             then one for the event: which of the keywords mean the same
  *   vorschau  what the two sliders would give, without changing anything
  *   bilde     choose the connections by rule and ask for questions for each
  *   schreibe  ask for new questions for one connection
@@ -27,7 +28,16 @@ export async function lese(sql: Sql, event: string, alle = false) {
   const guests = rows.filter((row) => antworten(row.answers).length);
   await sql`DELETE FROM e23_treffen_auftraege WHERE event=${event} AND kind='profil'`;
   for (const guest of guests) await sql`INSERT INTO e23_treffen_auftraege (id, event, kind, subject) VALUES (${randomUUID()}, ${event}, 'profil', ${guest.id})`;
+  // New keywords are on their way, or the event was never compared (or the last try failed).
+  const [row] = (await sql`SELECT themen IS NULL AS ohne FROM e23_treffen WHERE id=${event}`) as { ohne: boolean }[];
+  if (row && (guests.length || row.ohne)) await themenNeu(sql, event);
   return guests.length;
+}
+
+/** Which keywords the model found to mean the same in this event. */
+async function same(sql: Sql, event: string): Promise<Gruppen> {
+  const [row] = (await sql`SELECT themen FROM e23_treffen WHERE id=${event}`) as { themen: unknown }[];
+  return gruppen(row?.themen);
 }
 
 async function people(sql: Sql, event: string): Promise<Person[]> {
@@ -53,7 +63,7 @@ export type Vorschau = { /** Guests whose answers have been read. */ gelesen: nu
 export async function vorschau(sql: Sql, event: string, regler: Regler): Promise<Vorschau> {
   const guests = await people(sql, event);
   const { taken, load } = await settled(sql, event);
-  const pairs = bildePaare(guests, regler, taken, load);
+  const pairs = bildePaare(guests, regler, taken, load, await same(sql, event));
   const served = new Set([...pairs.flatMap((pair) => [pair.a, pair.b]), ...load.keys()]);
   return { gelesen: guests.length, paare: pairs.length, ohne: guests.filter((guest) => !served.has(guest.id)).length };
 }
@@ -68,7 +78,7 @@ export async function bilde(sql: Sql, event: string, regler: Regler) {
   await sql`DELETE FROM e23_treffen_verbindungen WHERE event=${event} AND source='ki' AND NOT approved AND NOT declined`;
   const { taken, load } = await settled(sql, event);
   let added = 0;
-  for (const pair of bildePaare(await people(sql, event), regler, taken, load)) {
+  for (const pair of bildePaare(await people(sql, event), regler, taken, load, await same(sql, event))) {
     const id = randomUUID();
     const made = (await sql`INSERT INTO e23_treffen_verbindungen (id, event, a, b, source, kind, strength, anlass, approved) VALUES (${id}, ${event}, ${pair.a}, ${pair.b}, 'ki', ${pair.gruende[0]?.art ?? ""}, ${pair.score}, ${anlass(pair.gruende)}, false) ON CONFLICT (a, b) DO NOTHING RETURNING id`) as unknown[];
     if (!made.length) continue;
@@ -87,7 +97,7 @@ export async function schreibe(sql: Sql, event: string, link: string) {
   return true;
 }
 
-type Row = { id: string; event: string; kind: "profil" | "frage"; subject: string };
+type Row = { id: string; event: string; kind: "profil" | "frage" | "themen"; subject: string; payload: unknown; result: unknown };
 
 const done = (sql: Sql, id: string) => sql`UPDATE e23_treffen_auftraege SET state='fertig', leased_at=NULL WHERE id=${id}`;
 
@@ -97,10 +107,13 @@ export async function nimm(sql: Sql, now = new Date()): Promise<{ job: string; k
   // Bounded, so a row that can never be served cannot keep this busy.
   for (let round = 0; round < 500; round++) {
     // Questions first: there the hosts are waiting in front of the screen.
-    const [row] = (await sql`SELECT j.id, j.event, j.kind, j.subject FROM e23_treffen_auftraege j JOIN e23_treffen t ON t.id=j.event
-      WHERE t.ki <> 'aus' AND j.kind IN ('profil','frage') AND (j.state='offen' OR (j.state='laeuft' AND j.leased_at < ${stale})) ORDER BY j.kind, j.created_at, j.id LIMIT 1`) as Row[];
+    // Keywords are compared last, once every questionnaire of the event has been read.
+    const [row] = (await sql`SELECT j.id, j.event, j.kind, j.subject, j.payload, j.result FROM e23_treffen_auftraege j JOIN e23_treffen t ON t.id=j.event
+      WHERE t.ki <> 'aus' AND j.kind IN ('profil','frage','themen') AND (j.state='offen' OR (j.state='laeuft' AND j.leased_at < ${stale}))
+      AND (j.kind <> 'themen' OR NOT EXISTS (SELECT 1 FROM e23_treffen_auftraege p WHERE p.event=j.event AND p.kind='profil' AND p.state IN ('offen','laeuft')))
+      ORDER BY j.kind, j.created_at, j.id LIMIT 1`) as Row[];
     if (!row) return null;
-    const task = row.kind === "profil" ? await profilTask(sql, row) : await frageTask(sql, row);
+    const task = row.kind === "profil" ? await profilTask(sql, row) : row.kind === "frage" ? await frageTask(sql, row) : await themenTask(sql, row);
     if (!task) {
       // Nothing to read any more (answers withdrawn, guest or connection gone, nothing released).
       await done(sql, row.id);
@@ -129,18 +142,48 @@ async function frageTask(sql: Sql, row: Row) {
   return frageAuftrag(antworten(pair[0]!.answers), antworten(pair[1]!.answers), pair[0]!.anlass);
 }
 
+/** How far a comparison of keywords is: which part is out, and with which keywords. */
+function lage(payload: unknown) {
+  const { teil, themen } = (payload && typeof payload === "object" ? payload : {}) as Record<string, unknown>;
+  return { teil: Number.isInteger(teil) ? (teil as number) : 0, themen: Array.isArray(themen) ? themen.filter((entry): entry is string => typeof entry === "string") : [] };
+}
+
+const themenTeile = async (sql: Sql, event: string) => themenAuftraege(themenListe(await people(sql, event)));
+
+/** The next part of the event's keywords, without names. The list that went out is kept, so the answer is checked against exactly that. */
+async function themenTask(sql: Sql, row: Row) {
+  const { teil } = lage(row.payload);
+  const task = (await themenTeile(sql, row.event))[teil];
+  if (!task) {
+    // Nothing (left) to compare: what was found so far stands.
+    await sql`UPDATE e23_treffen SET themen=${JSON.stringify(gruppen(row.result))}::jsonb WHERE id=${row.event}`;
+    return null;
+  }
+  await sql`UPDATE e23_treffen_auftraege SET payload=${JSON.stringify({ teil, themen: task.themen })}::jsonb WHERE id=${row.id}`;
+  return task;
+}
+
 /**
  * Takes the model's answer for a task. Throws `Ungueltig` when it cannot be
  * used, so the model can be asked once more. Returns false for a task that
  * is not out (delivered twice, or asked for anew in between).
  */
 export async function liefere(sql: Sql, job: string, text: string) {
-  const [row] = (await sql`SELECT id, event, kind, subject FROM e23_treffen_auftraege WHERE id=${job} AND state='laeuft'`) as Row[];
+  const [row] = (await sql`SELECT id, event, kind, subject, payload, result FROM e23_treffen_auftraege WHERE id=${job} AND state='laeuft'`) as Row[];
   if (!row) return false;
   if (row.kind === "profil") {
     // Checked against the answers as they are now: what is released is decided here, not by the model.
     const answers = await guestAnswers(sql, row.subject);
     if (answers.length) await sql`UPDATE e23_treffen_gaeste SET profil=${JSON.stringify(leseProfil(text, answers))}::jsonb WHERE id=${row.subject}`;
+  } else if (row.kind === "themen") {
+    const { teil, themen } = lage(row.payload);
+    const found = JSON.stringify([...gruppen(row.result), ...leseThemen(text, themen)]);
+    if ((await themenTeile(sql, row.event)).length > teil + 1) {
+      // A large room is compared in parts; the task goes back for the next one.
+      await sql`UPDATE e23_treffen_auftraege SET result=${found}::jsonb, payload=${JSON.stringify({ teil: teil + 1 })}::jsonb, state='offen', leased_at=NULL, tries=0 WHERE id=${row.id}`;
+      return true;
+    }
+    await sql`UPDATE e23_treffen SET themen=${found}::jsonb WHERE id=${row.event}`;
   } else {
     const fragen = leseFragen(text);
     await sql`UPDATE e23_treffen_verbindungen SET question=${fragen[0]!}, fragen=${JSON.stringify(fragen)}::jsonb WHERE id=${row.subject}`;
@@ -156,7 +199,7 @@ export async function scheitere(sql: Sql, job: string) {
 }
 
 type Zahl = { open: number; done: number; failed: number };
-export type Stand = { reading: Zahl; writing: Zahl; /** Guests whose answers have been read. */ gelesen: number; /** Links whose questions are being written right now. */ schreibt: string[] };
+export type Stand = { reading: Zahl; writing: Zahl; /** Comparing the event's keywords: one task. */ ordnen: Zahl; /** Guests whose answers have been read. */ gelesen: number; /** Links whose questions are being written right now. */ schreibt: string[] };
 
 /** How far the reading and writing are, for the hosts. */
 export async function stand(sql: Sql, event: string): Promise<Stand> {
@@ -167,7 +210,7 @@ export async function stand(sql: Sql, event: string): Promise<Stand> {
   };
   const [read] = (await sql`SELECT count(*)::int AS n FROM e23_treffen_gaeste WHERE event=${event} AND profil IS NOT NULL`) as { n: number }[];
   const busy = (await sql`SELECT subject FROM e23_treffen_auftraege WHERE event=${event} AND kind='frage' AND state IN ('offen','laeuft')`) as { subject: string }[];
-  return { reading: of("profil"), writing: of("frage"), gelesen: read?.n ?? 0, schreibt: busy.map((row) => row.subject) };
+  return { reading: of("profil"), writing: of("frage"), ordnen: of("themen"), gelesen: read?.n ?? 0, schreibt: busy.map((row) => row.subject) };
 }
 
 export { Ungueltig };
