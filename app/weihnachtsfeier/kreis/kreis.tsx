@@ -25,6 +25,8 @@ const seat = (id: string) => {
   return hash >>> 0;
 };
 const size = { w: 1100, h: 1100, r: 338 };
+/** Server and browser disagree on the last digit of a sine; rounded, both draw the same picture. */
+const round = (n: number) => Math.round(n * 100) / 100;
 /** How long the spotlight stays on one connection, and how often data is fetched. */
 const STAY = 12000;
 const REFRESH = 15000;
@@ -55,6 +57,7 @@ export function KreisScreen({
   tint,
   wake = false,
   worlds = false,
+  rahmen,
 }: {
   initial: Kreis;
   /** Inside the guest page's tab instead of filling the page. */
@@ -84,6 +87,24 @@ export function KreisScreen({
    * one colour, so a thread from one colour to another crosses worlds.
    */
   worlds?: boolean;
+  /**
+   * Another frame around the picture. The circle then draws only itself and
+   * hands over what the frame needs for the words, the search and the numbers.
+   */
+  rahmen?: (
+    bild: React.ReactNode,
+    stand: {
+      guests: Kreis["guests"];
+      links: Kreis["links"];
+      palette: Map<string, string>;
+      colour: (id: string) => string;
+      chosen: string | null;
+      onChoose: (id: string | null) => void;
+      spot: string[] | null;
+      query: string;
+      onQuery: (text: string) => void;
+    },
+  ) => React.ReactNode;
 }) {
   const [data, setData] = useState(initial);
   const palette = useMemo(() => (worlds ? weltFarben(data.guests.map((guest) => guest.welt)) : new Map<string, string>()), [worlds, data.guests]);
@@ -244,8 +265,8 @@ export function KreisScreen({
       Math.PI / 2;
     return {
       angle,
-      x: size.w / 2 + Math.cos(angle) * size.r,
-      y: size.h / 2 + Math.sin(angle) * size.r,
+      x: round(size.w / 2 + Math.cos(angle) * size.r),
+      y: round(size.h / 2 + Math.sin(angle) * size.r),
     };
   };
   /** Neighbours get a shallow arc, guests far apart a deep one towards the middle. */
@@ -275,7 +296,8 @@ export function KreisScreen({
    * same two always find each other, and they get questions like everyone.
    */
   const chance = useMemo(() => {
-    if (!chosen || own.length) return null;
+    // The other frame has its own words for a guest without a connection.
+    if (!chosen || own.length || rahmen) return null;
     const others = data.guests.filter((guest) => guest.coming && guest.id !== chosen.id);
     const loose = others.filter((guest) => !ties.get(guest.id));
     const free = loose.length ? loose : others;
@@ -342,6 +364,163 @@ export function KreisScreen({
   usePanelFit(frame, data, chosen?.id ?? litLink?.id ?? null);
 
   const toggle = (id: string) => setPicked((now) => (now === id ? null : id));
+
+  const map = (
+    <svg
+      className="kreis-map"
+      onPointerMove={motion.hold} onPointerDown={motion.hold}
+      viewBox={`0 0 ${size.w} ${size.h}`}
+      role="img"
+      aria-label={`Kreis aus ${data.guests.length} Gästen mit ${data.links.length} Verbindungen.`}
+    >
+      <g ref={motion.turn}>
+      <circle
+        cx={size.w / 2}
+        cy={size.h / 2}
+        r={size.r}
+        className="kreis-track"
+      />
+      {data.links.map((link, index) =>
+        link.guests.flatMap((a, i) =>
+          link.guests.slice(i + 1).map((b) => {
+            const d = curve(a, b);
+            const shining = active.has(link.id);
+            // Asleep: one quiet tone. Awake, or in the light: the two guests' colours.
+            const asleep = wake && !link.done && !shining;
+            const from = spot(a), to = spot(b);
+            const gradient = prefix + "-" + index + "-" + i + "-" + seats.get(b);
+            return (
+              <g key={link.id + "-" + a + "-" + b}>
+                <defs>
+                  <linearGradient id={gradient} gradientUnits="userSpaceOnUse"
+                    x1={from.x.toFixed(1)} y1={from.y.toFixed(1)} x2={to.x.toFixed(1)} y2={to.y.toFixed(1)}>
+                    <stop stopColor={(asleep ? undefined : colourOf(byId.get(a))) ?? line} />
+                    {/* On paper a lit connection keeps the guests' colours; in the dark room it glows. */}
+                    {!(bright && shining) && !(wake && link.done) && <stop offset=".5" stopColor={shining ? "#fff6de" : line} />}
+                    <stop offset="1" stopColor={(asleep ? undefined : colourOf(byId.get(b))) ?? line} />
+                  </linearGradient>
+                </defs>
+                <path
+                  d={d}
+                  fill="none"
+                  stroke={"url(#" + gradient + ")"}
+                  strokeWidth={shining ? 2.8 : wake ? (link.done ? 2.2 : 1.1) : 1.25}
+                  opacity={shining ? 1 : wake ? (link.done ? (dimming ? 0.5 : 0.95) : dimming ? 0.35 : 0.7) : dimming ? 0.32 : 0.65}
+                  pathLength={1}
+                  className={`kreis-line${link.done ? " is-done" : ""}${wake ? " is-wake" : ""}${link.chance ? " is-chance" : ""}`}
+                  style={
+                    {
+                      "--d": `${0.6 + index * 0.16}s`,
+                    } as React.CSSProperties
+                  }
+                />
+                {shining ? (
+                  <g className="kreis-beam" aria-hidden="true">
+                    <path d={d} pathLength={1} />
+                    <path d={d} pathLength={1} className="is-return" />
+                  </g>
+                ) : !link.done && index % 3 === 0 && (
+                  <path d={d} pathLength={1} className="kreis-glint"
+                    style={{ animationDelay: -(index % 7) + "s" }} />
+                )}
+              </g>
+            );
+          }),
+        ),
+      )}
+      {nodes.map((id, index) => {
+        const guest = byId.get(id)!;
+        const { angle, x, y } = spot(id);
+        const left = Math.cos(angle) < 0;
+        const degrees = (angle * 180) / Math.PI + (left ? 180 : 0);
+        const tie = ties.get(id) ?? 0;
+        const from = colourOf(guest);
+        const radius = tie ? Math.min(6 + tie * 1.8, 12) : 5.5;
+        const shining = litGuests.has(id);
+        const tx = round(x + Math.cos(angle) * 22);
+        const ty = round(y + Math.sin(angle) * 22);
+        return (
+          <g
+            key={id}
+            className={`kreis-guest${tie ? "" : " is-loose"}${shining ? " is-lit" : ""}`}
+            opacity={dimming && !shining ? 0.92 : 1}
+            role="button"
+            tabIndex={0}
+            aria-pressed={picked === id}
+            aria-label={`Verbindungen von ${guest.name} zeigen`}
+            onClick={(event) => {
+              event.stopPropagation();
+              toggle(id);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                toggle(id);
+              }
+            }}
+            style={
+              {
+                "--d": `${(index * 0.02).toFixed(2)}s`,
+              } as React.CSSProperties
+            }
+          >
+            {/* A generous target along the name, for fingers and remotes. */}
+            <line
+              x1={x}
+              y1={y}
+              x2={round(x + Math.cos(angle) * 230)}
+              y2={round(y + Math.sin(angle) * 230)}
+              className="kreis-hit"
+            />
+            {shining && (
+              <circle
+                cx={x}
+                cy={y}
+                r={radius+6}
+                className="kreis-halo"
+                style={{ stroke: from ?? GLOW }}
+              />
+            )}
+            <circle
+              cx={x}
+              cy={y}
+              r={radius}
+              style={from ? { fill: from } : undefined}
+              className="kreis-dot"
+            />
+            <text
+              x={tx}
+              y={ty}
+              textAnchor={left ? "end" : "start"}
+              dominantBaseline="middle"
+              transform={`rotate(${degrees.toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)})`}
+              className="kreis-name"
+            >
+              {guest.name}
+            </text>
+          </g>
+        );
+      })}
+      </g>
+    </svg>
+  );
+  if (rahmen)
+    return rahmen(
+      <div ref={frame} className={`kreis-frame is-hell is-buehne${motion.running === "Ruhe" ? " is-still" : ""}${idle ? " is-idle" : ""}`} onClick={() => setPicked(null)}>
+        {map}
+      </div>,
+      {
+        guests: data.guests,
+        links: data.links,
+        palette,
+        colour: (id) => colourOf(byId.get(id)) ?? OHNE_WELT,
+        chosen: picked,
+        onChoose: setPicked,
+        spot: litLink?.guests ?? null,
+        query,
+        onQuery: setQuery,
+      },
+    );
 
   const Stage = embedded ? "div" : "main";
   return (
@@ -430,143 +609,7 @@ export function KreisScreen({
             ))}
           </div>
 
-          <svg
-            className="kreis-map"
-            onPointerMove={motion.hold} onPointerDown={motion.hold}
-            viewBox={`0 0 ${size.w} ${size.h}`}
-            role="img"
-            aria-label={`Kreis aus ${data.guests.length} Gästen mit ${data.links.length} Verbindungen.`}
-          >
-            <g ref={motion.turn}>
-            <circle
-              cx={size.w / 2}
-              cy={size.h / 2}
-              r={size.r}
-              className="kreis-track"
-            />
-            {data.links.map((link, index) =>
-              link.guests.flatMap((a, i) =>
-                link.guests.slice(i + 1).map((b) => {
-                  const d = curve(a, b);
-                  const shining = active.has(link.id);
-                  // Asleep: one quiet tone. Awake, or in the light: the two guests' colours.
-                  const asleep = wake && !link.done && !shining;
-                  const from = spot(a), to = spot(b);
-                  const gradient = prefix + "-" + index + "-" + i + "-" + seats.get(b);
-                  return (
-                    <g key={link.id + "-" + a + "-" + b}>
-                      <defs>
-                        <linearGradient id={gradient} gradientUnits="userSpaceOnUse"
-                          x1={from.x} y1={from.y} x2={to.x} y2={to.y}>
-                          <stop stopColor={(asleep ? undefined : colourOf(byId.get(a))) ?? line} />
-                          {/* On paper a lit connection keeps the guests' colours; in the dark room it glows. */}
-                          {!(bright && shining) && !(wake && link.done) && <stop offset=".5" stopColor={shining ? "#fff6de" : line} />}
-                          <stop offset="1" stopColor={(asleep ? undefined : colourOf(byId.get(b))) ?? line} />
-                        </linearGradient>
-                      </defs>
-                      <path
-                        d={d}
-                        fill="none"
-                        stroke={"url(#" + gradient + ")"}
-                        strokeWidth={shining ? 2.8 : wake ? (link.done ? 2.2 : 1.1) : 1.25}
-                        opacity={shining ? 1 : wake ? (link.done ? (dimming ? 0.5 : 0.95) : dimming ? 0.35 : 0.7) : dimming ? 0.32 : 0.65}
-                        pathLength={1}
-                        className={`kreis-line${link.done ? " is-done" : ""}${wake ? " is-wake" : ""}${link.chance ? " is-chance" : ""}`}
-                        style={
-                          {
-                            "--d": `${0.6 + index * 0.16}s`,
-                          } as React.CSSProperties
-                        }
-                      />
-                      {shining ? (
-                        <g className="kreis-beam" aria-hidden="true">
-                          <path d={d} pathLength={1} />
-                          <path d={d} pathLength={1} className="is-return" />
-                        </g>
-                      ) : !link.done && index % 3 === 0 && (
-                        <path d={d} pathLength={1} className="kreis-glint"
-                          style={{ animationDelay: -(index % 7) + "s" }} />
-                      )}
-                    </g>
-                  );
-                }),
-              ),
-            )}
-            {nodes.map((id, index) => {
-              const guest = byId.get(id)!;
-              const { angle, x, y } = spot(id);
-              const left = Math.cos(angle) < 0;
-              const degrees = (angle * 180) / Math.PI + (left ? 180 : 0);
-              const tie = ties.get(id) ?? 0;
-              const from = colourOf(guest);
-              const radius = tie ? Math.min(6 + tie * 1.8, 12) : 5.5;
-              const shining = litGuests.has(id);
-              const tx = x + Math.cos(angle) * 22;
-              const ty = y + Math.sin(angle) * 22;
-              return (
-                <g
-                  key={id}
-                  className={`kreis-guest${tie ? "" : " is-loose"}${shining ? " is-lit" : ""}`}
-                  opacity={dimming && !shining ? 0.92 : 1}
-                  role="button"
-                  tabIndex={0}
-                  aria-pressed={picked === id}
-                  aria-label={`Verbindungen von ${guest.name} zeigen`}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    toggle(id);
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" || event.key === " ") {
-                      event.preventDefault();
-                      toggle(id);
-                    }
-                  }}
-                  style={
-                    {
-                      "--d": `${(index * 0.02).toFixed(2)}s`,
-                    } as React.CSSProperties
-                  }
-                >
-                  {/* A generous target along the name, for fingers and remotes. */}
-                  <line
-                    x1={x}
-                    y1={y}
-                    x2={x + Math.cos(angle) * 230}
-                    y2={y + Math.sin(angle) * 230}
-                    className="kreis-hit"
-                  />
-                  {shining && (
-                    <circle
-                      cx={x}
-                      cy={y}
-                      r={radius+6}
-                      className="kreis-halo"
-                      style={{ stroke: from ?? GLOW }}
-                    />
-                  )}
-                  <circle
-                    cx={x}
-                    cy={y}
-                    r={radius}
-                    style={from ? { fill: from } : undefined}
-                    className="kreis-dot"
-                  />
-                  <text
-                    x={tx}
-                    y={ty}
-                    textAnchor={left ? "end" : "start"}
-                    dominantBaseline="middle"
-                    transform={`rotate(${degrees.toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)})`}
-                    className="kreis-name"
-                  >
-                    {guest.name}
-                  </text>
-                </g>
-              );
-            })}
-            </g>
-          </svg>
+          {map}
 
           {/* Beside the circle on a wide screen, in its middle on a narrow one. */}
           <div

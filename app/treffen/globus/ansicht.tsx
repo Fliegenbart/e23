@@ -5,6 +5,7 @@ import { alsKreis, einstiege, farbe, KREIS_BIS, type Welt } from "@/lib/treffen-
 import { KreisScreen } from "@/app/weihnachtsfeier/kreis/kreis";
 import { demo } from "./demo";
 import { Globus } from "./globus";
+import { Rahmen } from "./rahmen";
 import "./globus.css";
 import "./hell.css";
 
@@ -12,8 +13,9 @@ type Form = "kreis" | "globus";
 
 /**
  * The big screen. Up to KREIS_BIS guests everyone fits round a circle and
- * can read every name; above that the globe carries them. The switch at
- * the top overrides that, and the example brings its own guests for each.
+ * can read every name; above that the globe carries them. The switch
+ * overrides that, and the example brings its own guests for each. Both
+ * pictures stand in the same frame (rahmen.tsx): same words, same places.
  */
 export function Ansicht({ event, welt, wanted, zugang = "" }: { event: string; welt: Welt | null; wanted: Form | ""; /** The event's own link, when the hosts opened the screen with it instead of the site session. */ zugang?: string }) {
   const key = zugang ? `&key=${zugang}` : "";
@@ -35,7 +37,6 @@ export function Ansicht({ event, welt, wanted, zugang = "" }: { event: string; w
           initial={kreis}
           feed={event ? `/api/treffen/globus?event=${event}&form=kreis${key}` : ""}
           login={zugang ? `/v/${zugang}` : "/?next=treffen/globus"}
-          heading={[shown.name || "Treffen", zugang ? "" : "E23"]}
           legend={false}
           ticking={false}
           pool={(id) => auswahl(einstiege, id)}
@@ -43,6 +44,11 @@ export function Ansicht({ event, welt, wanted, zugang = "" }: { event: string; w
           tint={farbe}
           wake
           worlds
+          rahmen={(bild, stand) => (
+            <Rahmen name={shown.name} {...stand}>
+              {bild}
+            </Rahmen>
+          )}
         />
       ) : (
         <Globus key={`globus-${shown.guests.length}`} event={event} feed={event ? `/api/treffen/globus?event=${event}${key}` : ""} initial={shown} />

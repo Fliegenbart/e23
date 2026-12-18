@@ -189,11 +189,18 @@
 .gl-met b {
   font-weight: 600;
 }
+/* What connects two guests is a statement; the question to start on is a quote. */
+.gl-anlass {
+  font-size: 0.86em;
+  font-weight: 500;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
 .gl-met q {
   color: var(--muted);
   font-size: 0.82em;
   line-height: 1.35;
-  quotes: none;
+  quotes: "„" "“";
   text-wrap: pretty;
 }
 .gl-met small {
@@ -430,13 +437,9 @@
   outline: 2px solid #ff9a1f;
   outline-offset: 2px;
 }
-/* Upright screens: each picture has a different free corner. */
+/* Upright screens: the words take the bottom, so the switch moves up beside the name. */
 @media (max-aspect-ratio: 1/1) {
-  .gl-switch[data-form="kreis"] {
-    right: auto;
-    left: clamp(0.9rem, 2.2vw, 2rem);
-  }
-  .gl-switch[data-form="globus"] {
+  .gl-switch {
     top: clamp(0.7rem, 2.2vw, 2rem);
     bottom: auto;
   }
@@ -448,13 +451,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  /* A long event name and the count share the top edge of the circle. */
-  :root:has(.gl-switch) .kreis-head {
-    max-width: 54cqw;
-  }
-  :root:has(.gl-switch) .kreis-count {
-    max-width: 36cqw;
   }
 }
 
@@ -597,10 +593,6 @@
   font-weight: 600;
   line-height: 1.3;
   text-wrap: pretty;
-}
-.gl-met q.is-hint {
-  color: inherit;
-  font-weight: 500;
 }
 @media (max-width: 720px) {
   .gl-worlds {

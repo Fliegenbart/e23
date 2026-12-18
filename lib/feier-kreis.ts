@@ -20,6 +20,8 @@ export type Kreis = {
     coming: boolean;
     /** Only at events where guests come from named worlds. */
     welt?: string;
+    /** Only at events where a scan checks guests in. */
+    present?: boolean;
   }[];
   links: { id: string; guests: string[]; questions: string[]; done: boolean; chance?: boolean; hint?: string }[];
 };
