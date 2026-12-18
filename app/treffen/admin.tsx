@@ -68,7 +68,8 @@ function Werkstatt({ event, guests, offered, taken, stand, busy, run, host }: { 
       stale = true;
       clearTimeout(timer);
     };
-  }, [pro, schwelle, read, event.id, host, offered.length, taken.length]);
+    // Once the keywords are compared, the same settings can give more.
+  }, [pro, schwelle, read, event.id, host, offered.length, taken.length, stand?.ordnen.open, stand?.ordnen.done]);
 
   const card = (entry: Verbindung) => {
     const writing = stand?.schreibt.includes(entry.id) ?? false;

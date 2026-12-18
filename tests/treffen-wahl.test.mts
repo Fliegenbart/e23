@@ -142,6 +142,19 @@ test("keywords the model found to mean the same count as one theme", () => {
   assert.ok(careKeys.includes("q:r") && !careKeys.includes("p:r"), `${careKeys}`);
   assert.deepEqual(careKeys.filter((key) => key !== "q:r"), bildePaare(care, { pro: 3, schwelle: 40 }).map((pair) => `${pair.a}:${pair.b}`).sort(), "what the rules found alone stays as it was");
 
+  // One theme is one reason, in either direction, also when one guest names it twice in words that resemble each other.
+  const twice = [person("u", "X", { l: [e("Ahnenforschung"), e("Ahnenforscher")] }), person("v", "Y", { l: [e("Ahnenforschung")] }), person("w", "Z", { l: [e("Genealogie")] })];
+  const tied = raum(twice, [["Ahnenforschung", "Genealogie"]]);
+  const one = (id: string) => tied.tagged.find((entry) => entry.id === id)!;
+  assert.equal(bewerte(tied, one("u"), one("v")).gruende.length, 1);
+  assert.equal(bewerte(tied, one("u"), one("v")).score, bewerte(tied, one("v"), one("u")).score);
+  assert.equal(bewerte(tied, one("u"), one("w")).score, bewerte(tied, one("w"), one("u")).score);
+  assert.equal(bewerte(tied, one("u"), one("v")).score, bewerte(raum(twice), raum(twice).tagged[0]!, raum(twice).tagged[1]!).score, "a group does not change what two guests share by the same word");
+
+  // A word filed under two fields shows both, so the model can tell that it may be two things.
+  const bank = themenListe([person("m", "", { l: [e("Bank", "Finanzen")] }), person("n", "", { l: [e("Bank", "Handwerk und Garten")] })]);
+  assert.deepEqual(bank, [{ thema: "Bank", bereich: "Finanzen, Handwerk und Garten" }]);
+
   const large = Array.from({ length: THEMEN_MAX + 2 }, (_, i) => ({ thema: `Thema ${i}`, bereich: "Sport" }));
   assert.deepEqual(themenAuftraege(large).map((part) => part.themen.length), [THEMEN_MAX, 2]);
   assert.equal(themenAuftraege(large.slice(0, THEMEN_MAX + 1)).length, 1, "a single keyword left over has nothing to be compared with");
@@ -319,6 +332,14 @@ test("after reading, the event's keywords are compared once, and again when a re
   for (let i = 0; i < 3; i++) await auftrag.scheitere(sql, (await auftrag.nimm(sql))!.job);
   assert.equal(await auftrag.nimm(sql), null);
   assert.deepEqual((await auftrag.stand(sql, event)).ordnen, { open: 0, done: 0, failed: 1 });
+  await auftrag.lese(sql, event);
+  const retry = (await auftrag.nimm(sql))!;
+  assert.equal(retry.kind, "themen");
+  await auftrag.liefere(sql, retry.job, '{"gruppen":[]}');
+
+  // The same when groups from an earlier comparison are still there: a failed comparison is asked for again.
+  await sql`UPDATE e23_treffen_auftraege SET state='fehler' WHERE event=${event} AND kind='themen'`;
+  assert.deepEqual(await themen(), []);
   await auftrag.lese(sql, event);
   assert.equal((await auftrag.nimm(sql))!.kind, "themen");
 });

@@ -55,14 +55,14 @@ Seit dem 18.12.2026 führt das Modell nach dem Lesen Stichworte zusammen, die da
 | | nur Regeln | mit Zusammenführen |
 | --- | --- | --- |
 | gewollte Paare gefunden, drei Leseläufe | 16 bis 18 von 34 | 19 bis 21 von 34 |
-| richtige unter den Vorschlägen | 76 bis 80 % | 78 bis 84 % |
+| richtige unter den Vorschlägen | 76 bis 80 % | 78 bis 83 % |
 | Fallen (gleiches Wort, andere Sache) | 1 bis 2 von 11 | unverändert |
 | vierter Durchlauf, neu gelesen | 15 von 34 | 17 von 34 |
-| Dauer je Veranstaltung (rund 105 Stichworte) | | 18 bis 59 s |
+| Dauer je Veranstaltung (rund 105 Stichworte) | | 49 bis 139 s |
 
 Ein Paar kam hinzu, das nicht als gewollt geführt ist: einer kann Förderanträge, einer sucht Fördermittel. An 424 Stichworten aus den Trainingsdaten fand das Modell in drei Läufen 20 bis 25 von 38 bekannten Doppelnamen und fasste drei bis vier weitere Paare zusammen, alle vertretbar („Friseurhandwerk“ und „Haareschneiden“); das dauerte zwei Minuten.
 
-Einschränkungen: Die Anweisung wurde an den Trainingsdaten entwickelt, der Prüfsatz war aber vom Vortag bekannt, und nach der ersten Messung daran wurde eine Regel berichtigt (eine Gruppe verbindet nur genau ihre Wörter, nicht was ihnen ähnelt; das nahm ein falsches Paar weg). Das Modell ist vorsichtig: Lockere Entsprechungen („Bücher“ und „Lesen“, „Wohnmobil“ und „Camping“) lässt es getrennt, und in langen Listen übersieht es auch Offensichtliches („Bahnreisen“ und „Zugreisen“). Welche Gruppen entstehen, schwankt von Lauf zu Lauf. Mit Qwen 3.8 ist der Schritt nicht gemessen.
+Einschränkungen: Die Anweisung wurde an den Trainingsdaten entwickelt, der Prüfsatz war aber vom Vortag bekannt, und nach der ersten Messung daran wurde eine Regel berichtigt (eine Gruppe verbindet nur genau ihre Wörter, nicht was ihnen ähnelt; das nahm ein falsches Paar weg). Das Modell ist vorsichtig: Lockere Entsprechungen („Bücher“ und „Lesen“, „Wohnmobil“ und „Camping“) lässt es getrennt, und in langen Listen übersieht es auch Offensichtliches („Bahnreisen“ und „Zugreisen“). Welche Gruppen entstehen, schwankt von Lauf zu Lauf. Ein Wort, das Gäste in verschiedenen Bereichen genannt haben („Bank“), zeigt die Liste mit allen Bereichen; fasst das Modell es trotzdem mit einem anderen zusammen, gilt das für alle, die es geschrieben haben. Der vierte Durchlauf lief vor dieser letzten Änderung an der Anweisung. Mit Qwen 3.8 ist der Schritt nicht gemessen.
 
 Trainiert wurde mit 553 erfundenen Beispielen. Adapter, Daten und Messwerte liegen auf dem Mac Studio unter `~/Zwirn-Qwen4/v1`, nicht in diesem Repository. Ändern sich die Anweisungen fürs Lesen in `lib/treffen-wahl.ts`, passt der Adapter nicht mehr sicher dazu: neu messen.
 

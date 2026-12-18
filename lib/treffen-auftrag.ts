@@ -28,8 +28,8 @@ export async function lese(sql: Sql, event: string, alle = false) {
   const guests = rows.filter((row) => antworten(row.answers).length);
   await sql`DELETE FROM e23_treffen_auftraege WHERE event=${event} AND kind='profil'`;
   for (const guest of guests) await sql`INSERT INTO e23_treffen_auftraege (id, event, kind, subject) VALUES (${randomUUID()}, ${event}, 'profil', ${guest.id})`;
-  // New keywords are on their way, or the event was never compared (or the last try failed).
-  const [row] = (await sql`SELECT themen IS NULL AS ohne FROM e23_treffen WHERE id=${event}`) as { ohne: boolean }[];
+  // New keywords are on their way, the event was never compared, or the last comparison failed.
+  const [row] = (await sql`SELECT themen IS NULL OR EXISTS (SELECT 1 FROM e23_treffen_auftraege j WHERE j.event=t.id AND j.kind='themen' AND j.state='fehler') AS ohne FROM e23_treffen t WHERE t.id=${event}`) as { ohne: boolean }[];
   if (row && (guests.length || row.ohne)) await themenNeu(sql, event);
   return guests.length;
 }
