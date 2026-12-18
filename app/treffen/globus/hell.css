@@ -158,3 +158,21 @@
   text-wrap: pretty;
 }
 .kreis-own q.is-hint { font-style: normal; font-weight: 600 }
+
+/* The circle as the picture in the big screen's frame (rahmen.tsx): it stands where the globe stands. */
+.gl-stage .kreis-frame.is-buehne {
+  position: absolute;
+  inset: 0 0 calc(var(--pad) + 4.2rem);
+  display: grid;
+  place-items: center;
+  background: none;
+}
+.is-buehne .kreis-map {
+  translate: none;
+}
+/* Upright, the names on the ring would run into the worlds above them. */
+@media (max-aspect-ratio: 1/1) {
+  .gl-stage .kreis-frame.is-buehne {
+    inset: 5rem 0 0;
+  }
+}

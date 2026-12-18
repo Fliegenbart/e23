@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { farbe, OHNE_WELT, weltFarben, type Welt } from "@/lib/treffen-fragen";
+import { Rahmen } from "./rahmen";
 
 /** With worlds a guest has the colour of their world; without, a colour of their own. */
 function faerbung(welt: Welt) {
@@ -21,13 +22,6 @@ const SPOT = 7_000;
 const FOV = 30;
 /** How far the camera stands back on a wide screen. */
 const FAR = 4.7;
-
-const plain = (text: string) =>
-  text
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .trim();
 
 /** Evenly spread places on a sphere; guest n always gets place n. */
 function place(index: number, count: number) {
@@ -532,7 +526,6 @@ function createScene(canvas: HTMLCanvasElement, layer: HTMLElement, still: boole
 export function Globus({ event, feed, initial }: { event: string; /** Where the current state comes from; empty for the example. */ feed: string; initial: Welt }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const layer = useRef<HTMLDivElement>(null);
-  const find = useRef<HTMLInputElement>(null);
   const scene = useRef<Scene | null>(null);
   const [welt, setWelt] = useState<Welt>(initial);
   const [problem, setProblem] = useState("");
@@ -607,188 +600,12 @@ export function Globus({ event, feed, initial }: { event: string; /** Where the 
     };
   }, [busy, welt]);
 
-  // Typing anywhere starts the search: at a big screen nobody looks for a field first.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setChosen(null);
-        setQuery("");
-        find.current?.blur();
-      } else if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey && document.activeElement !== find.current) find.current?.focus();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
-  const found = useMemo(() => {
-    const wanted = plain(query);
-    if (!wanted) return [];
-    const names = welt.guests.map((guest) => ({ guest, name: plain(guest.name) }));
-    const starts = names.filter(({ name }) => name.split(/\s+/).some((word) => word.startsWith(wanted)));
-    const rest = names.filter((entry) => !starts.includes(entry) && entry.name.includes(wanted));
-    return [...starts, ...rest].slice(0, 6).map((entry) => entry.guest);
-  }, [query, welt]);
-
-  const person = welt.guests.find((guest) => guest.id === chosen) ?? null;
-  /** The chosen guest's meetings, the ones still ahead first. */
-  const own = useMemo(() => {
-    if (!person) return [];
-    const names = new Map(welt.guests.map((guest) => [guest.id, guest.name]));
-    return welt.links
-      .filter((link) => link.guests.includes(person.id))
-      .map((link) => {
-        const other = link.guests[0] === person.id ? link.guests[1] : link.guests[0];
-        return { id: link.id, other, name: names.get(other) ?? "", question: link.questions[0] ?? "", done: link.done, chance: link.chance, hint: link.hint ?? "" };
-      })
-      .filter((entry) => entry.name)
-      .sort((a, b) => Number(a.done) - Number(b.done));
-  }, [person, welt]);
-  const pick = (id: string) => {
-    setChosen(id);
-    setQuery("");
-    find.current?.blur();
-  };
-  /** The pair in the light, with a question for them. */
-  const shown = useMemo(() => {
-    if (busy || !spot) return null;
-    const link = welt.links.find((entry) => entry.guests.includes(spot[0]) && entry.guests.includes(spot[1]));
-    const pair = spot.flatMap((id) => welt.guests.find((guest) => guest.id === id) ?? []);
-    return link && pair.length === 2 ? { id: link.id, pair, question: link.questions[0] ?? "", chance: link.chance, hint: link.hint ?? "" } : null;
-  }, [busy, spot, welt]);
   const { palette, colour } = useMemo(() => faerbung(welt), [welt]);
-  const present = welt.guests.filter((guest) => guest.present).length;
-  const happened = welt.links.filter((link) => link.done).length;
 
   return (
-    <main className="gl" data-chosen={person ? "" : undefined}>
-      <div className="gl-stage">
-        <canvas ref={canvas} aria-label={`Globus mit ${welt.guests.length} Gästen`} />
-        <div ref={layer} className="gl-names" aria-hidden="true" />
-      </div>
-
-      <header className="gl-top">
-        <p className="gl-mark">
-          E23<span>.</span>
-        </p>
-        <h1>{welt.name || "Treffen"}</h1>
-      </header>
-
-      {palette.size > 0 && (
-        <ul className="gl-worlds" aria-label="Welten der Gäste">
-          {[...palette].map(([name, tone]) => (
-            <li key={name} style={{ "--c": tone } as React.CSSProperties}>
-              {name}
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <section className="gl-focus" aria-live="polite">
-        {problem && <p className="gl-problem">{problem}</p>}
-        {person ? (
-          <div className="gl-card" key={person.id}>
-            <p className="gl-eyebrow">{own.length === 0 ? "Noch alles offen" : own.length === 1 ? "Ein mögliches Gespräch für" : `${own.length} mögliche Gespräche für`}</p>
-            <h2>{person.name}</h2>
-            {own.length ? (
-              <ul className="gl-met">
-                {own.slice(0, 5).map((entry) => (
-                  <li key={entry.id} data-done={entry.done ? "" : undefined}>
-                    <button type="button" style={{ "--c": colour(entry.other) } as React.CSSProperties} onClick={() => pick(entry.other)}>
-                      {entry.name}
-                    </button>
-                    {entry.chance && !entry.done && <i className="gl-zufall">Zufall</i>}
-                    {entry.done ? <small>Geweckt</small> : entry.hint ? <q className="is-hint">{entry.hint}</q> : <q>{entry.question}</q>}
-                  </li>
-                ))}
-                {own.length > 5 && <li className="gl-quiet">und {own.length - 5} weitere</li>}
-              </ul>
-            ) : (
-              <p>Scanne das Namensschild von jemandem, den du noch nicht kennst. Dann leuchtet hier euer Faden.</p>
-            )}
-            <button type="button" className="gl-back" onClick={() => setChosen(null)}>
-              Fertig
-            </button>
-          </div>
-        ) : (
-          <div className="gl-hero" key="hero">
-            <h2>
-              Was könnte hier <em>entstehen?</em>
-            </h2>
-            {shown ? (
-              <div className="gl-spot" key={shown.id}>
-                <p className="gl-eyebrow">
-                  {shown.chance ? "Der Zufall bietet ein Gespräch an" : "Hier schlummert ein Gespräch"}
-                  {shown.chance && <i className="gl-zufall">Zufall</i>}
-                </p>
-                <p className="gl-pair">
-                  {shown.pair.map((guest) => (
-                    <button type="button" key={guest.id} style={{ "--c": colour(guest.id) } as React.CSSProperties} onClick={() => pick(guest.id)}>
-                      {guest.name}
-                    </button>
-                  ))}
-                </p>
-                {shown.hint && <p className="gl-hint">{shown.hint}</p>}
-                {shown.question && <q>{shown.question}</q>}
-              </div>
-            ) : (
-              <p>Jeder Punkt ist ein Gast, jeder Faden ein Gespräch, das möglich wäre. Wo sich zwei begegnen, leuchtet er auf. Tippe auf einen Namen.</p>
-            )}
-          </div>
-        )}
-      </section>
-
-      <div className="gl-find">
-        {query.trim() && (
-          <ul>
-            {found.map((guest) => (
-              <li key={guest.id}>
-                <button type="button" onClick={() => pick(guest.id)}>
-                  {guest.name}
-                </button>
-              </li>
-            ))}
-            {found.length === 0 && <li className="gl-quiet">Kein Name passt</li>}
-          </ul>
-        )}
-        <label>
-          <svg viewBox="0 0 20 20" aria-hidden="true">
-            <circle cx="8.5" cy="8.5" r="5.5" />
-            <path d="m13 13 4.5 4.5" />
-          </svg>
-          <input
-            ref={find}
-            type="search"
-            value={query}
-            placeholder="Finde dich"
-            aria-label="Namen suchen"
-            autoComplete="off"
-            spellCheck={false}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && found[0]) pick(found[0].id);
-            }}
-          />
-        </label>
-      </div>
-
-      <dl className="gl-stats">
-        <div>
-          <dd>{welt.guests.length}</dd>
-          <dt>Gäste</dt>
-        </div>
-        <div>
-          <dd>{present}</dd>
-          <dt>sind da</dt>
-        </div>
-        <div>
-          <dd>{welt.links.length}</dd>
-          <dt>mögliche Gespräche</dt>
-        </div>
-        <div>
-          <dd>{happened}</dd>
-          <dt>geweckt</dt>
-        </div>
-      </dl>
-    </main>
+    <Rahmen name={welt.name} guests={welt.guests} links={welt.links} palette={palette} colour={colour} chosen={chosen} onChoose={setChosen} spot={spot} problem={problem} query={query} onQuery={setQuery}>
+      <canvas ref={canvas} aria-label={`Globus mit ${welt.guests.length} Gästen`} />
+      <div ref={layer} className="gl-names" aria-hidden="true" />
+    </Rahmen>
   );
 }

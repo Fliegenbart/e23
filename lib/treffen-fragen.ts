@@ -129,7 +129,7 @@ export const KREIS_BIS = 80;
 /** The same event in the shape the circle of the Christmas party draws. */
 export function alsKreis(welt: Welt): Kreis {
   return {
-    guests: welt.guests.map((guest) => ({ id: guest.id, name: guest.name, photo: null, host: "" as const, coming: true, welt: guest.welt ?? "" })),
+    guests: welt.guests.map((guest) => ({ id: guest.id, name: guest.name, photo: null, host: "" as const, coming: true, welt: guest.welt ?? "", present: guest.present })),
     links: welt.links,
   };
 }
