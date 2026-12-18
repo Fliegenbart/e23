@@ -239,7 +239,7 @@ function Werkstatt({ event, guests, offered, taken, stand, busy, run, host }: { 
           </>
         )}
         <li>
-          <b>Durchgehen.</b> Zu jedem Paar seht ihr, was die beiden verbindet, und die Frage, die sie beim Scannen bekommen. Beides stammt nur aus dem, was beide freigegeben haben. Ändert die Frage, wählt eine andere oder schreibt eine eigene. Erst was ihr übernehmt, erscheint auf dem Bildschirm und bei den Gästen.
+          <b>Durchgehen.</b> Zu jedem Paar seht ihr, was die beiden verbindet, und die Frage, die sie beim Scannen bekommen. Beides stammt nur aus dem, was beide freigegeben haben. Ändert die Frage, wählt eine andere oder schreibt eine eigene. Erst was ihr übernehmt, erscheint bei den Gästen und, für alle lesbar, auf dem großen Bildschirm.
           {stand && stand.writing.open > 0 && <p className="tr-quiet">Schreibt noch Fragen für {stand.writing.open} Paare …</p>}
           {offered.length > 0 && (
             <p className="tr-links">
@@ -576,7 +576,7 @@ export function Admin({
                 <details>
                   <summary>Alle Verbindungen und ihre Anknüpfungspunkte</summary>
                   <p className="tr-quiet">
-                    Ein Anknüpfungspunkt sagt in einem Satz, wovon die beiden ausgehen könnten. Er steht für alle sichtbar auf dem großen Bildschirm: also nichts aus den Fragebögen, nur was ihr öffentlich sagen würdet.
+                    Ein Anknüpfungspunkt sagt in einem Satz, wovon die beiden ausgehen könnten. Er steht für alle sichtbar auf dem großen Bildschirm, an der Stelle des Anlasses: also nur, was ihr öffentlich sagen würdet.
                   </p>
                   <ul className="tr-pairs">
                     {links.map((entry) => (

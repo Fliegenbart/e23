@@ -51,8 +51,8 @@ export default function TreffenDatenschutz() {
         <h2>Wer was sieht</h2>
         <ul>
           <li>Deine Antworten im Wortlaut sieht kein Mensch: kein Gast, nicht der Veranstalter.</li>
-          <li>Ein Bildschirm auf der Veranstaltung zeigt Namen, woher jemand kommt, und zwischen wem ein Gespräch vorgeschlagen ist oder stattgefunden hat.</li>
-          <li>Nur Antworten, die du ausdrücklich freigibst, können in eine Frage einfließen, die ein anderer Gast über dich bekommt, und als Anlass genannt werden (etwa „Beide: Langlauf“). Der Veranstalter liest diese Fragen und Anlässe vorher gegen.</li>
+          <li>Ein Bildschirm auf der Veranstaltung zeigt Namen, woher jemand kommt, und zwischen wem ein Gespräch vorgeschlagen ist oder stattgefunden hat. Zu einem Vorschlag können dort der Anlass und die Frage stehen.</li>
+          <li>Nur Antworten, die du ausdrücklich freigibst, können in eine Frage einfließen, die ein anderer Gast über dich bekommt, und als Anlass genannt werden (etwa „Beide: Langlauf“). Der Veranstalter liest diese Fragen und Anlässe vorher gegen. Erst danach stehen sie bei den beiden Gästen und auf dem Bildschirm.</li>
           <li>Auf deiner persönlichen Seite siehst du, mit wem dir ein Gespräch vorgeschlagen wird. Du kannst jeden Vorschlag streichen.</li>
         </ul>
       </section>

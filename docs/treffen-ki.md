@@ -109,3 +109,4 @@ Zeitbedarf grob: ein Auftrag pro Gast plus einer pro Verbindung. Gemessen am 17.
 - Gleiche Themen erkennt der Motor über Wortgleichheit und Wortanfänge („Langlauf“ und „Skilanglauf“ ja, „Angeln“ und „Fliegenfischen“ nur über den Bereich). Besser wären Embeddings auf dem Mac.
 - Die Gewichte der Regeln sind gesetzt, nicht gemessen. Nach den ersten echten Veranstaltungen nachstellen.
 - Die Gastgeber lesen jetzt Anlass und Frage und damit mittelbar, was beide freigegeben haben. Das steht so auf der Gästeseite und im Datenschutzhinweis.
+- Seit 18.12.2026 stehen Anlass und Frage eines übernommenen Vorschlags auch auf dem großen Bildschirm (vorher dort nur allgemeine Fragen). Die Zusage an die Gäste ist entsprechend geändert.
