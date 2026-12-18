@@ -92,6 +92,17 @@ body:has(.tr) {
   color: var(--muted);
   font-size: 0.85rem;
 }
+/* The front door (app/zwirn): one field, one button, with room between them. */
+.tr-tor label {
+  display: block;
+  margin-bottom: 0.4rem;
+}
+.tr-tor form .tr-note {
+  margin-top: 0.75rem;
+}
+.tr-tor form button {
+  margin-top: 1.25rem;
+}
 .tr input:not([type="checkbox"]),
 .tr textarea {
   width: 100%;
