@@ -2,8 +2,9 @@ import { NextRequest } from "next/server";
 import { z } from "zod";
 import { authenticated } from "@/lib/auth";
 import { failure, json, read } from "@/lib/feier-http";
-import { bilde, lese, schreibe, vorschau } from "@/lib/treffen-auftrag";
+import { bilde, lese, saal, schreibe, vorschau } from "@/lib/treffen-auftrag";
 import { treffenDb } from "@/lib/treffen-db";
+import { arbeite, claudeBereit } from "@/lib/treffen-ki";
 import { KI_MODI, addGaeste, addVerbindung, approveVerbindung, clearZufall, createTreffen, deleteTreffen, fillVerbindungen, listTreffen, removeGast, removeVerbindung, setEnde, setFrage, setHinweis, setKi, setRegler, setWelt } from "@/lib/treffen-store";
 import { PRO_GAST_MAX } from "@/lib/treffen-wahl";
 import { darf } from "@/lib/treffen-zugang";
@@ -28,6 +29,7 @@ const input = z.union([
   z.object({ event, lesen: z.enum(["neue", "alle"]) }),
   z.object({ event, vorschau: regler }),
   z.object({ event, bilden: regler }),
+  z.object({ event, saal: z.object({ pro: z.number().int().min(1).max(PRO_GAST_MAX) }) }),
   z.object({ event, link: z.uuid(), question: z.string().trim().max(240) }),
   z.object({ event, neu: z.uuid() }),
   z.object({ event, approve: z.union([z.uuid(), z.literal("alle")]) }),
@@ -66,10 +68,22 @@ export async function POST(req: NextRequest) {
     else if ("hint" in data) await setHinweis(sql, data.event, data.link, data.hint);
     else if ("ki" in data) await setKi(sql, data.event, data.ki);
     else if ("question" in data) await setFrage(sql, data.event, data.link, data.question);
-    else if ("lesen" in data || "vorschau" in data || "bilden" in data || "neu" in data) {
+    else if ("lesen" in data || "vorschau" in data || "bilden" in data || "saal" in data || "neu" in data) {
       // Everything that reads questionnaires needs an event that uses AI.
-      const mode = (await listTreffen(sql)).find((entry) => entry.id === data.event)?.ki;
-      if (!mode || mode === "aus") return json({ error: "invalid" }, 400);
+      const found = (await listTreffen(sql)).find((entry) => entry.id === data.event);
+      if (!found || found.ki === "aus") return json({ error: "invalid" }, 400);
+      if (found.ki === "extern") {
+        // The AI service reads the whole room and writes for each pair; the work runs on after the answer.
+        if (!("saal" in data || "neu" in data)) return json({ error: "invalid" }, 400);
+        if (!claudeBereit()) return json({ error: "kein-schluessel" }, 503);
+        if ("saal" in data) {
+          await setRegler(sql, data.event, data.saal.pro, found.schwelle);
+          await saal(sql, data.event);
+        } else if (!(await schreibe(sql, data.event, data.neu))) return json({ error: "invalid" }, 400);
+        arbeite(sql, data.event);
+        return json({ ok: true });
+      }
+      if ("saal" in data) return json({ error: "invalid" }, 400);
       if ("lesen" in data) return json({ added: await lese(sql, data.event, data.lesen === "alle") });
       if ("vorschau" in data) return json({ vorschau: await vorschau(sql, data.event, data.vorschau) });
       if ("neu" in data) return (await schreibe(sql, data.event, data.neu)) ? json({ ok: true }) : json({ error: "invalid" }, 400);

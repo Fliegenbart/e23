@@ -94,7 +94,7 @@ export function profilAuftrag(answers: Antwort[]) {
 }
 
 /** Models like to wrap JSON in a code fence or a sentence; the object inside is what counts. */
-function objekt(text: string): Record<string, unknown> {
+export function objekt(text: string): Record<string, unknown> {
   const clean = text.replace(/<think>[\s\S]*?<\/think>/g, "");
   const from = clean.indexOf("{");
   const to = clean.lastIndexOf("}");
@@ -322,7 +322,7 @@ export function frageAuftrag(a: Antwort[], b: Antwort[], hook = "") {
   return { system: SYSTEM_FRAGE, user: JSON.stringify({ anlass: hook, a: open[0], b: open[1] }) };
 }
 
-const sauber = (text: string) =>
+export const sauber = (text: string) =>
   text
     .replace(/\s+/g, " ")
     .replace(/^[„"«»]+|[“"«»]+$/g, "")

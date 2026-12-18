@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { antworten } from "./treffen-fragen.ts";
+import { begegnungAuftrag, leseBegegnung, leseSaal, saalAuftrag } from "./treffen-saal.ts";
 import type { Sql } from "./treffen-store.ts";
 import { Ungueltig, anlass, bildePaare, frageAuftrag, leseFragen, leseProfil, profil, profilAuftrag, type Person, type Regler } from "./treffen-wahl.ts";
 
@@ -11,6 +12,12 @@ import { Ungueltig, anlass, bildePaare, frageAuftrag, leseFragen, leseProfil, pr
  *   vorschau  what the two sliders would give, without changing anything
  *   bilde     choose the connections by rule and ask for questions for each
  *   schreibe  ask for new questions for one connection
+ *
+ * Events set to the AI service ("extern") go another way, without profiles
+ * and rules (see treffen-saal.ts):
+ *
+ *   saal      ask for the whole room to be read and connections suggested
+ *   erledige  do that work here, in the app, with the service
  *
  * A task row holds ids only. Answers are read fresh when a task is handed
  * out, so whoever withdraws theirs is left out from then on.
@@ -87,18 +94,125 @@ export async function schreibe(sql: Sql, event: string, link: string) {
   return true;
 }
 
-type Row = { id: string; event: string; kind: "profil" | "frage"; subject: string };
+/**
+ * The hosts want the whole room read by the AI service. Replaces a run that
+ * is still going. The work itself is done by `erledige`.
+ */
+export async function saal(sql: Sql, event: string) {
+  await sql`DELETE FROM e23_treffen_auftraege WHERE event=${event} AND kind IN ('saal','frage')`;
+  await sql`INSERT INTO e23_treffen_auftraege (id, event, kind, subject) VALUES (${randomUUID()}, ${event}, 'saal', ${event})`;
+}
+
+/** Asks the AI service: instructions and input in, its text out. `gross` for the one big task of reading the room. */
+export type Modell = (system: string, user: string, gross: boolean) => Promise<string>;
+
+/** Events being worked on in this process; shared by everything Next bundles separately. */
+const amWerk: Set<string> = ((globalThis as { e23TreffenAmWerk?: Set<string> }).e23TreffenAmWerk ??= new Set());
+/** Only matters after a restart in the middle of the work: then a task is picked up again after this long. Writing for a pair is quick, reading the room is not. */
+const APP_LEASE_MINUTES = { saal: 15, frage: 3, profil: 3 } as const;
+const PARALLEL = 4;
+
+async function claim(sql: Sql, event: string, kind: Row["kind"]) {
+  const now = new Date();
+  const stale = new Date(now.getTime() - APP_LEASE_MINUTES[kind] * 60_000).toISOString();
+  const [row] = (await sql`UPDATE e23_treffen_auftraege SET state='laeuft', leased_at=${now.toISOString()} WHERE id=(
+      SELECT j.id FROM e23_treffen_auftraege j JOIN e23_treffen t ON t.id=j.event
+      WHERE j.event=${event} AND t.ki='extern' AND j.kind=${kind} AND (j.state='offen' OR (j.state='laeuft' AND j.leased_at < ${stale}))
+      ORDER BY j.created_at, j.id LIMIT 1 FOR UPDATE OF j SKIP LOCKED)
+    RETURNING id, event, kind, subject`) as Row[];
+  return row ?? null;
+}
+
+/**
+ * Reads the room: every answer of every guest who agreed, without names.
+ * All that comes back are pairs of numbers, so nothing a guest wrote can
+ * reach anyone from here. Suggestions the hosts have not taken over are
+ * replaced; everything they decided stays and counts.
+ */
+async function saalLauf(sql: Sql, row: Row, model: Modell) {
+  const [setting] = (await sql`SELECT pro_gast FROM e23_treffen WHERE id=${row.event}`) as { pro_gast: number }[];
+  const rows = (await sql`SELECT id, welt, answers FROM e23_treffen_gaeste WHERE event=${row.event} AND consent_at IS NOT NULL ORDER BY id`) as { id: string; welt: string; answers: unknown }[];
+  const guests = rows.map((guest) => ({ id: guest.id, welt: guest.welt, answers: antworten(guest.answers) })).filter((guest) => guest.answers.length);
+  let pairs: { a: string; b: string; staerke: number }[] = [];
+  if (setting && guests.length > 1) {
+    const { taken, load } = await settled(sql, row.event);
+    const nr = new Map(guests.map((guest, index) => [guest.id, index + 1]));
+    const schon = taken.flatMap((key) => {
+      const [x, y] = key.split(":").map((id) => nr.get(id));
+      return x && y ? [[Math.min(x, y), Math.max(x, y)] as [number, number]] : [];
+    });
+    const frei = guests.map((guest) => Math.max(0, setting.pro_gast - (load.get(guest.id) ?? 0)));
+    const task = saalAuftrag(guests, setting.pro_gast, schon);
+    const read = leseSaal(await model(task.system, task.user, true), frei, schon.map(([x, y]) => `${x}:${y}`));
+    pairs = read.map((pair) => {
+      const [a, b] = [guests[pair.a - 1]!.id, guests[pair.b - 1]!.id].sort() as [string, string];
+      return { a, b, staerke: pair.staerke };
+    });
+  }
+  // Only now, with a usable answer in hand, do the old suggestions go.
+  await sql`DELETE FROM e23_treffen_auftraege WHERE event=${row.event} AND kind='frage'`;
+  await sql`DELETE FROM e23_treffen_verbindungen WHERE event=${row.event} AND source='ki' AND NOT approved AND NOT declined`;
+  for (const pair of pairs) {
+    const id = randomUUID();
+    const made = (await sql`INSERT INTO e23_treffen_verbindungen (id, event, a, b, source, kind, strength, anlass, approved) VALUES (${id}, ${row.event}, ${pair.a}, ${pair.b}, 'ki', 'saal', ${pair.staerke}, '', false) ON CONFLICT (a, b) DO NOTHING RETURNING id`) as unknown[];
+    if (made.length) await sql`INSERT INTO e23_treffen_auftraege (id, event, kind, subject) VALUES (${randomUUID()}, ${row.event}, 'frage', ${id})`;
+  }
+}
+
+/** Writes for one pair what connects the two and their questions, from what both released and nothing else. */
+async function begegnungLauf(sql: Sql, row: Row, model: Modell) {
+  const pair = (await sql`SELECT g.answers FROM e23_treffen_verbindungen v JOIN e23_treffen_gaeste g ON g.id IN (v.a, v.b) WHERE v.id=${row.subject} ORDER BY g.id`) as { answers: unknown }[];
+  if (pair.length !== 2) return;
+  const [a, b] = pair.map((guest) => antworten(guest.answers)) as [ReturnType<typeof antworten>, ReturnType<typeof antworten>];
+  const task = begegnungAuftrag(a, b);
+  if (!task) return;
+  const { anlass, fragen } = leseBegegnung(await model(task.system, task.user, false));
+  // A reason needs two sides. Where one released nothing, there is none to name.
+  const both = [a, b].every((list) => list.some((entry) => entry.share));
+  await sql`UPDATE e23_treffen_verbindungen SET anlass=${both ? anlass : ""}, question=${fragen[0]!}, fragen=${JSON.stringify(fragen)}::jsonb WHERE id=${row.subject}`;
+}
+
+/**
+ * Does the open work of an event set to the AI service: first the room,
+ * then the pairs, a few at a time. Safe to call at any time and more than
+ * once; returns when nothing is left. A task that fails is tried again, at
+ * most TRIES times in all.
+ */
+export async function erledige(sql: Sql, event: string, model: Modell) {
+  if (amWerk.has(event)) return;
+  amWerk.add(event);
+  try {
+    const work = async (kind: Row["kind"], run: typeof saalLauf) => {
+      for (let row = await claim(sql, event, kind); row; row = await claim(sql, event, kind)) {
+        try {
+          await run(sql, row, model);
+          await done(sql, row.id);
+        } catch (error) {
+          // No word of what guests wrote belongs in a log.
+          console.error("treffen", kind, "failed", error instanceof Ungueltig ? error.message : error instanceof Error ? error.name : "unknown");
+          await scheitere(sql, row.id);
+        }
+      }
+    };
+    await work("saal", saalLauf);
+    await Promise.all(Array.from({ length: PARALLEL }, () => work("frage", begegnungLauf)));
+  } finally {
+    amWerk.delete(event);
+  }
+}
+
+type Row = { id: string; event: string; kind: "profil" | "frage" | "saal"; subject: string };
 
 const done = (sql: Sql, id: string) => sql`UPDATE e23_treffen_auftraege SET state='fertig', leased_at=NULL WHERE id=${id}`;
 
-/** The next task with everything the model needs, or null when there is none. Events without AI are never served. */
+/** The next task with everything the model needs, or null when there is none. Only events set to the hosts' own computer are served here. */
 export async function nimm(sql: Sql, now = new Date()): Promise<{ job: string; kind: Row["kind"]; system: string; user: string; waiting: number } | null> {
   const stale = new Date(now.getTime() - LEASE_MINUTES * 60_000).toISOString();
   // Bounded, so a row that can never be served cannot keep this busy.
   for (let round = 0; round < 500; round++) {
     // Questions first: there the hosts are waiting in front of the screen.
     const [row] = (await sql`SELECT j.id, j.event, j.kind, j.subject FROM e23_treffen_auftraege j JOIN e23_treffen t ON t.id=j.event
-      WHERE t.ki <> 'aus' AND j.kind IN ('profil','frage') AND (j.state='offen' OR (j.state='laeuft' AND j.leased_at < ${stale})) ORDER BY j.kind, j.created_at, j.id LIMIT 1`) as Row[];
+      WHERE t.ki = 'lokal' AND j.kind IN ('profil','frage') AND (j.state='offen' OR (j.state='laeuft' AND j.leased_at < ${stale})) ORDER BY j.kind, j.created_at, j.id LIMIT 1`) as Row[];
     if (!row) return null;
     const task = row.kind === "profil" ? await profilTask(sql, row) : await frageTask(sql, row);
     if (!task) {
@@ -107,7 +221,7 @@ export async function nimm(sql: Sql, now = new Date()): Promise<{ job: string; k
       continue;
     }
     await sql`UPDATE e23_treffen_auftraege SET state='laeuft', leased_at=${now.toISOString()} WHERE id=${row.id}`;
-    const [left] = (await sql`SELECT count(*)::int AS n FROM e23_treffen_auftraege j JOIN e23_treffen t ON t.id=j.event WHERE t.ki <> 'aus' AND j.state='offen'`) as { n: number }[];
+    const [left] = (await sql`SELECT count(*)::int AS n FROM e23_treffen_auftraege j JOIN e23_treffen t ON t.id=j.event WHERE t.ki = 'lokal' AND j.state='offen'`) as { n: number }[];
     return { job: row.id, kind: row.kind, system: task.system, user: task.user, waiting: left?.n ?? 0 };
   }
   return null;
@@ -156,7 +270,7 @@ export async function scheitere(sql: Sql, job: string) {
 }
 
 type Zahl = { open: number; done: number; failed: number };
-export type Stand = { reading: Zahl; writing: Zahl; /** Guests whose answers have been read. */ gelesen: number; /** Links whose questions are being written right now. */ schreibt: string[] };
+export type Stand = { reading: Zahl; writing: Zahl; /** The whole room, read by the AI service. */ saal: Zahl; /** Guests whose answers have been read. */ gelesen: number; /** Links whose questions are being written right now. */ schreibt: string[] };
 
 /** How far the reading and writing are, for the hosts. */
 export async function stand(sql: Sql, event: string): Promise<Stand> {
@@ -167,7 +281,7 @@ export async function stand(sql: Sql, event: string): Promise<Stand> {
   };
   const [read] = (await sql`SELECT count(*)::int AS n FROM e23_treffen_gaeste WHERE event=${event} AND profil IS NOT NULL`) as { n: number }[];
   const busy = (await sql`SELECT subject FROM e23_treffen_auftraege WHERE event=${event} AND kind='frage' AND state IN ('offen','laeuft')`) as { subject: string }[];
-  return { reading: of("profil"), writing: of("frage"), gelesen: read?.n ?? 0, schreibt: busy.map((row) => row.subject) };
+  return { reading: of("profil"), writing: of("frage"), saal: of("saal"), gelesen: read?.n ?? 0, schreibt: busy.map((row) => row.subject) };
 }
 
 export { Ungueltig };

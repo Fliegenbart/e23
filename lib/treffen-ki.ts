@@ -1,7 +1,10 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
+import { after } from "next/server";
 import { auswahl } from "@/lib/feier-fragen";
+import { erledige, type Modell, type Stand } from "@/lib/treffen-auftrag";
 import { ausListe, einstiege, material, type Antwort } from "@/lib/treffen-fragen";
+import type { Sql } from "@/lib/treffen-store";
 
 /**
  * Writes the one question a guest sees after scanning someone's name tag.
@@ -54,4 +57,39 @@ export async function frageFuer(pair: string, scanner: Antwort[], scanned: Antwo
     console.error("treffen question failed", error instanceof Anthropic.APIError ? error.status : error instanceof Error ? error.name : "unknown");
     return pool;
   }
+}
+
+/** Whether this server can reach the AI service at all. */
+export const claudeBereit = () => Boolean(process.env.ANTHROPIC_API_KEY);
+
+/**
+ * The model behind events set to the AI service: reads the whole room and
+ * writes for each pair (lib/treffen-saal.ts says what goes in). Nobody is
+ * waiting at a name tag here, so it may take its time and think.
+ */
+export const claude: Modell = async (system, user, gross) => {
+  const client = new Anthropic();
+  // Streamed, so that a long silence while it thinks does not end the request.
+  const response = await client.beta.messages
+    .stream({
+      model: "claude-opus-5-5",
+      max_tokens: gross ? 64_000 : 16_000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      output_config: { effort: gross ? "high" : "medium" },
+      system,
+      messages: [{ role: "user", content: user }],
+    })
+    .finalMessage();
+  // The name is what reaches the log; it says why without a word of the content.
+  if (response.stop_reason !== "end_turn") throw Object.assign(new Error("no usable answer"), { name: `stop_${response.stop_reason}` });
+  return response.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("\n");
+};
+
+/** Starts the open work of an event set to the AI service; it runs on after the response has gone out. */
+export const arbeite = (sql: Sql, event: string) => after(() => erledige(sql, event, claude));
+
+/** Work that a restart interrupted goes on as soon as the hosts look at their event again. */
+export function setzeFort(sql: Sql, event: { id: string; ki: string } | undefined, stand: Stand | null) {
+  if (event?.ki === "extern" && stand && stand.saal.open + stand.writing.open > 0 && claudeBereit()) arbeite(sql, event.id);
 }

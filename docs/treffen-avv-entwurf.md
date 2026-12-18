@@ -28,7 +28,7 @@ Keine E-Mail-Adressen, keine Standortdaten, kein Abruf von Profilen. Besondere K
 | --- | --- | --- | --- |
 | Vercel Inc. | Hosting der Anwendung | Funktionen in Frankfurt (fra1); Auslieferung weltweit | [DPA und SCC prüfen] |
 | Neon | Datenbank | [Region prüfen] | [DPA prüfen] |
-| Anthropic PBC | nur in der Betriebsart „KI-Dienst beim Scan“: Schreiben einer Frage | USA | [DPA, SCC, Zero-Retention prüfen] |
+| Anthropic PBC | nur in der Betriebsart „KI-Dienst (Claude)“: Lesen aller Antworten ohne Namen, Vorschlagen von Begegnungen, Schreiben der Fragen | USA | [DPA, SCC, Zero-Retention prüfen] |
 
 In den Betriebsarten „Ohne KI“ und „KI auf eigenem Rechner“ geht nichts an Anthropic. Im zweiten Fall liest ein Sprachmodell auf einem Rechner des Auftragsverarbeiters ([Standort]) die Antworten ohne Namen; sie werden dort nicht gespeichert.
 

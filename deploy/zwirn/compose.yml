@@ -30,6 +30,8 @@ services:
       TREFFEN_DATABASE_URL: postgres://zwirn:${DB_PASSWORD}@db:5432/zwirn
       TREFFEN_WORKER_KEY: ${TREFFEN_WORKER_KEY:?}
       CRON_SECRET: ${CRON_SECRET:?}
+      # Only for events set to the AI service (Claude). Empty: that way cannot be used.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     ports:
       # Only on the machine itself; the reverse proxy in front adds HTTPS.
       # A proxy that runs in a container cannot reach 127.0.0.1: BIND=172.17.0.1 (docker0) then.

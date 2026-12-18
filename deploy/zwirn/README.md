@@ -92,10 +92,18 @@ Warum und wie viel besser: `docs/treffen-ki.md`, Abschnitt „Welches Modell“.
 
 `LLAMA_URL` geht vor `OLLAMA_URL`. Zurück zu Qwen 3.8: den Wert leeren und `neu.sh` noch einmal starten. Schon gelesene Profile bleiben, bis die Gastgeber neu lesen lassen. Ist Qwen 4 nicht erreichbar, bleiben die Aufträge liegen; auf Qwen 3.8 weicht der Abholer nicht von selbst aus.
 
+## KI-Dienst (Claude) statt eigenem Rechner
+
+Je Veranstaltung wählbar: Claude liest alle Fragebögen ohne Namen, schlägt Begegnungen vor und schreibt die Fragen (`docs/treffen-ki.md`, Abschnitt „Der Weg über den KI-Dienst“). Der Mac Studio wird dafür nicht gebraucht.
+
+1. In der Anthropic-Konsole einen Schlüssel für diesen Kunden anlegen.
+2. In der `.env` des Kunden `ANTHROPIC_API_KEY=…` eintragen (die Datei ist nur für root lesbar; den Schlüssel nirgends sonst ablegen) und `neu.sh` noch einmal starten.
+
+Ohne Schlüssel lässt sich die Betriebsart wählen, aber „Begegnungen vorschlagen“ meldet, dass er fehlt. Vor dem ersten Einsatz mit echten Gästen: Vertrag zur Auftragsverarbeitung mit Anthropic und die Hinweise für Gäste prüfen (`docs/treffen-datenschutz.md`).
+
 ## Was dieses Paket nicht enthält
 
 - Die Check-in-Station mit Foto. Sie hängt an der Fotobox der E23-Seite und ist im Produkt ausgeblendet.
-- Den KI-Dienst beim Scan (Anthropic). Ohne `ANTHROPIC_API_KEY` in der `.env` kommen dort Fragen aus der Liste.
 - Eine Verwaltung über alle Kunden. Jeder Kunde ist ein eigener Stapel; die Übersicht ist `docker compose ls`.
 
 ## Geprüft und nicht geprüft
