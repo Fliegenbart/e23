@@ -13,8 +13,6 @@ const input = z.object({
   answers: z
     .array(z.object({ key: z.enum(bogenKeys), text: z.string().trim().max(ANTWORT_MAX), share: z.boolean() }))
     .max(bogenKeys.length),
-  /** The guest's own link to a profile or website; never fetched automatically. */
-  profile: z.union([z.literal(""), z.url({ protocol: /^https?$/ }).max(300)]),
 });
 
 /** Public, but only with a guest's personal link: save the answers. Saving is the consent. */
@@ -25,7 +23,7 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return json({ error: "invalid" }, 400);
   const answers = parsed.data.answers.filter((entry, index, all) => entry.text && all.findIndex((other) => other.key === entry.key) === index);
   try {
-    const saved = await saveAntworten(await treffenDb(), parsed.data.token, answers, parsed.data.profile);
+    const saved = await saveAntworten(await treffenDb(), parsed.data.token, answers);
     return saved ? json({ ok: true }) : json({ error: "missing" }, 404);
   } catch (error) {
     return failure(error);
