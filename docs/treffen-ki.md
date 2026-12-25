@@ -6,7 +6,8 @@ Stand: 18. Dezember 2026.
 
 1. Die Gastgeber legen die Veranstaltung an und fügen die Gästeliste ein: Name und, wer mag, die „Welt“ (Branche, Bereich, Ort). Zwei Spalten aus Excel lassen sich direkt einfügen; Beispiele liegen in `docs/beispiele/treffen-gaestelisten.xlsx`.
 2. Jeder Gast bekommt mit der Einladung seinen persönlichen Link (`/g/…`, Knopf „Alle Namen mit Links kopieren“ für den Serienbrief).
-3. Dort füllt der Gast freiwillig vier Fragen aus und gibt je Antwort frei, ob sie ein Gesprächseinstieg sein darf. Speichern ist die Einwilligung; löschen kann er jederzeit selbst.
+3. Dort führt der Gast freiwillig vier Satzanfänge weiter („Ich könnte stundenlang reden über …“) und gibt je Satz frei, ob man ihn darauf ansprechen darf. Voreingestellt ist nichts: Die Freigabe ist eine Einwilligung. Speichern ist die Einwilligung für alles Übrige; löschen kann er jederzeit selbst.
+   Ist eine Antwort sehr kurz, fragt das Formular einmal nach. Nach dem Speichern bekommt der Gast in der Betriebsart „KI-Dienst“ sofort eine Kostprobe zurück: eine Frage, die andere ihm stellen könnten, geschrieben nur aus Freigegebenem und nur für ihn (`kostprobeAuftrag` in `lib/treffen-saal.ts`). Sie wird nicht gespeichert. In der Betriebsart „eigener Rechner“ gibt es keine, weil dort niemand sofort antwortet.
 4. Sonst fließt nichts ein: kein LinkedIn-Abruf, keine Recherche, keine Angaben Dritter.
 
 ## Drei Betriebsarten je Veranstaltung

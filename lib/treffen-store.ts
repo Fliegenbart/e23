@@ -64,7 +64,6 @@ export type Gast = {
   event_name: string;
   name: string;
   answers: Antwort[];
-  profile: string;
   consented: boolean;
   ki: KiModus;
 };
@@ -198,28 +197,27 @@ type Row = {
   event_name: string;
   name: string;
   answers: unknown;
-  profile: string;
   consented: boolean;
 };
 const gast = (row: (Row & { ki: KiModus }) | undefined): Gast | null => (row ? { ...row, answers: antworten(row.answers) } : null);
 
 /** The guest behind a personal link. */
 export async function gastByToken(sql: Sql, token: string) {
-  const [row] = (await sql`SELECT g.id, g.event, t.name AS event_name, g.name, g.answers, g.profile, g.consent_at IS NOT NULL AS consented, t.ki FROM e23_treffen_gaeste g JOIN e23_treffen t ON t.id=g.event WHERE g.token=${token}`) as (Row & { ki: KiModus })[];
+  const [row] = (await sql`SELECT g.id, g.event, t.name AS event_name, g.name, g.answers, g.consent_at IS NOT NULL AS consented, t.ki FROM e23_treffen_gaeste g JOIN e23_treffen t ON t.id=g.event WHERE g.token=${token}`) as (Row & { ki: KiModus })[];
   return gast(row);
 }
 
 /** The guest behind the code printed on a name tag. */
 export async function gastByTag(sql: Sql, tag: string) {
-  const [row] = (await sql`SELECT g.id, g.event, t.name AS event_name, g.name, g.answers, g.profile, g.consent_at IS NOT NULL AS consented, t.ki FROM e23_treffen_gaeste g JOIN e23_treffen t ON t.id=g.event WHERE g.tag=${tag}`) as (Row & { ki: KiModus })[];
+  const [row] = (await sql`SELECT g.id, g.event, t.name AS event_name, g.name, g.answers, g.consent_at IS NOT NULL AS consented, t.ki FROM e23_treffen_gaeste g JOIN e23_treffen t ON t.id=g.event WHERE g.tag=${tag}`) as (Row & { ki: KiModus })[];
   return gast(row);
 }
 
 /** Saving the form is the consent; the time is kept as proof. */
-export async function saveAntworten(sql: Sql, token: string, answers: Antwort[], profile: string) {
+export async function saveAntworten(sql: Sql, token: string, answers: Antwort[]) {
   const [before] = (await sql`SELECT id, answers FROM e23_treffen_gaeste WHERE token=${token}`) as { id: string; answers: unknown }[];
   if (!before) return false;
-  await sql`UPDATE e23_treffen_gaeste SET answers=${JSON.stringify(answers)}::jsonb, profile=${profile}, consent_at=now() WHERE id=${before.id}`;
+  await sql`UPDATE e23_treffen_gaeste SET answers=${JSON.stringify(answers)}::jsonb, profile='', consent_at=now() WHERE id=${before.id}`;
   // Changed answers: what was read from the old ones no longer holds, least of all a question built on something since taken back.
   if (JSON.stringify(antworten(before.answers)) !== JSON.stringify(antworten(answers))) await forget(sql, before.id);
   return true;

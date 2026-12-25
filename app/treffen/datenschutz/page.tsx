@@ -35,10 +35,10 @@ export default function TreffenDatenschutz() {
         <h2>Was gespeichert wird</h2>
         <ul>
           <li>Dein Name und, wenn der Veranstalter sie einträgt, woher du kommst (Branche, Bereich oder Ort).</li>
-          <li>Wenn du den Fragebogen ausfüllst: deine Antworten, deine Freigaben, ein Link zu deinem Profil, falls du einen angibst, und der Zeitpunkt deiner Einwilligung.</li>
+          <li>Wenn du den Fragebogen ausfüllst: deine Antworten, deine Freigaben und der Zeitpunkt deiner Einwilligung.</li>
           <li>Am Abend: dass du dein Namensschild abgeholt hast, wessen Schild du gescannt hast, welche Frage du bekommen und wie du sie bewertet hast.</li>
         </ul>
-        <p>Keine E-Mail-Adresse, kein Standort, keine Auswertung deines Profils im Netz. Niemand wird geortet: Eine Begegnung entsteht nur, wenn jemand ein Schild scannt.</p>
+        <p>Keine E-Mail-Adresse, kein Standort, keine Recherche über dich im Netz. Niemand wird geortet: Eine Begegnung entsteht nur, wenn jemand ein Schild scannt.</p>
       </section>
 
       <section>
@@ -68,7 +68,7 @@ export default function TreffenDatenschutz() {
             <b>KI auf eigenem Rechner:</b> Deine Antworten werden ohne deinen Namen von einem Sprachmodell gelesen, das auf einem eigenen Rechner des Betreibers läuft. Es notiert Stichworte und schreibt Fragen; wer zu wem passt, entscheiden feste Regeln. Nichts geht an einen KI-Dienst.
           </li>
           <li>
-            <b>KI-Dienst:</b> Deine Antworten gehen ohne deinen Namen an Claude, einen Dienst des Anbieters Anthropic (USA). Er liest die Antworten aller Gäste, schlägt vor, zwischen wem ein Gespräch lohnt, und schreibt die Fragen. In eine Frage fließt nur ein, was die beiden Beteiligten freigegeben haben.
+            <b>KI-Dienst:</b> Deine Antworten gehen ohne deinen Namen an Claude, einen Dienst des Anbieters Anthropic (USA). Er liest die Antworten aller Gäste, schlägt vor, zwischen wem ein Gespräch lohnt, und schreibt die Fragen. In eine Frage fließt nur ein, was die beiden Beteiligten freigegeben haben. Direkt nach dem Speichern zeigt er dir, und nur dir, eine Beispielfrage aus dem, was du freigegeben hast.
           </li>
         </ul>
         <p>In keinem Fall werden deine Antworten zum Training eines Modells verwendet. Die Vorschläge sind Anregungen; niemand ist verpflichtet, ihnen zu folgen, und sie haben keine rechtliche Wirkung für dich.</p>

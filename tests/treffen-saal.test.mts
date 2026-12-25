@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { PGlite } from "@electric-sql/pglite";
 import { erledige, nimm, saal, schreibe, stand, type Modell } from "../lib/treffen-auftrag.ts";
 import type { Antwort } from "../lib/treffen-fragen.ts";
-import { begegnungAuftrag, leseBegegnung, leseSaal, saalAuftrag } from "../lib/treffen-saal.ts";
+import { begegnungAuftrag, kostprobeAuftrag, leseBegegnung, leseSaal, saalAuftrag } from "../lib/treffen-saal.ts";
 import * as store from "../lib/treffen-store.ts";
 import { Ungueltig } from "../lib/treffen-wahl.ts";
 
@@ -60,6 +60,12 @@ test("writing for a pair sees only what the two released", () => {
   assert.throws(() => leseBegegnung('{"anlass":"Beide: Bienen","fragen":[]}'), Ungueltig);
 });
 
+test("the sample a guest gets back is written from released answers alone", () => {
+  const task = kostprobeAuftrag([a("thema", "Ich imkere seit zwei Jahren.", true), a("privat", "Mein Vater ist krank.", false)])!;
+  assert.deepEqual(JSON.parse(task.user), [{ satzanfang: "Ich könnte stundenlang reden über …", antwort: "Ich imkere seit zwei Jahren." }]);
+  assert.equal(kostprobeAuftrag([a("privat", "Mein Vater ist krank.", false)]), null);
+});
+
 async function database() {
   const pg = new PGlite();
   const sql: store.Sql = async (strings, ...values) => (await pg.query(strings.reduce((text, part, i) => `${text}$${i}${part}`), values)).rows;
@@ -81,7 +87,7 @@ async function room(sql: store.Sql) {
     [a("thema", "Go, das Brettspiel.", false)],
   ];
   const guests = await store.listGaeste(sql, event);
-  for (const [index, guest] of guests.entries()) await store.saveAntworten(sql, guest.token, answers[index]!, "");
+  for (const [index, guest] of guests.entries()) await store.saveAntworten(sql, guest.token, answers[index]!);
   // The model knows guests by number, in the order of their ids.
   const byId = [...guests].sort((x, y) => (x.id < y.id ? -1 : 1));
   const nr = (name: string) => byId.findIndex((guest) => guest.name === name) + 1;

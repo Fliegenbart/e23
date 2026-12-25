@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PGlite } from "@electric-sql/pglite";
 import * as store from "../lib/treffen-store.ts";
-import { amBildschirm, antworten, ausListe, material } from "../lib/treffen-fragen.ts";
+import { amBildschirm, antworten, ausListe, bogen, knapp, material } from "../lib/treffen-fragen.ts";
 
 /** The same tagged-template shape as the real database client. */
 async function database() {
@@ -33,11 +33,10 @@ test("an event with guests, answers, scans and ratings", async () => {
         { key: "arbeit", text: "Ich baue eine Druckerei um.", share: true },
         { key: "privat", text: "Meine Tochter kommt in die Schule.", share: false },
       ],
-      "https://example.com/clara",
     ),
     true,
   );
-  assert.equal(await store.saveAntworten(sql, "gibt-es-nicht-0000", [], ""), false);
+  assert.equal(await store.saveAntworten(sql, "gibt-es-nicht-0000", []), false);
   const loaded = await store.gastByToken(sql, clara!.token);
   assert.equal(loaded!.consented, true);
   assert.equal(loaded!.event_name, "Empfang");
@@ -97,6 +96,13 @@ test("only released answers of the scanned person reach the question writer", ()
   assert.deepEqual(seen.gegenueber.map((entry) => entry.antwort), ["Ich baue eine Druckerei um."]);
   assert.ok(!JSON.stringify(seen).includes("Tochter"));
   assert.ok(!JSON.stringify(seen).includes("Geheim"));
+});
+
+test("a guest is asked back only about answers too short to go on", () => {
+  assert.ok(knapp("Fußball") && knapp("  der perfekte Pizzateig "));
+  assert.ok(!knapp("") && !knapp("   ") && !knapp("Schallplatten aus den Siebzigern"));
+  // What is stored refers to these; a new wording must not orphan it.
+  assert.deepEqual(bogen.map((entry) => entry.key).sort(), ["arbeit", "privat", "suche", "thema"]);
 });
 
 test("about one pair in three gets a general opener, always the same pairs", () => {

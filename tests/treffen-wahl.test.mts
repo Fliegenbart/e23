@@ -129,9 +129,9 @@ test("from questionnaires to connections the hosts shape and guests may refuse",
   const event = await store.createTreffen(sql, "Empfang", "");
   await store.addGaeste(sql, event, ["Anna Unverwechselbar; Logistik", "Ben; Musik", "Cem; Verlag", "Dana; Musik"]);
   const [anna, ben, cem, dana] = await store.listGaeste(sql, event);
-  await store.saveAntworten(sql, anna!.token, [{ key: "thema", text: "Bienenzucht auf dem Dach", share: true }, { key: "privat", text: "Fliegenfischen streng vertraulich", share: false }], "");
-  await store.saveAntworten(sql, ben!.token, [{ key: "thema", text: "Bienenzucht im Garten", share: true }], "");
-  await store.saveAntworten(sql, cem!.token, [{ key: "privat", text: "Fliegenfischen am Wochenende", share: true }], "");
+  await store.saveAntworten(sql, anna!.token, [{ key: "thema", text: "Bienenzucht auf dem Dach", share: true }, { key: "privat", text: "Fliegenfischen streng vertraulich", share: false }]);
+  await store.saveAntworten(sql, ben!.token, [{ key: "thema", text: "Bienenzucht im Garten", share: true }]);
+  await store.saveAntworten(sql, cem!.token, [{ key: "privat", text: "Fliegenfischen am Wochenende", share: true }]);
   // Dana fills in nothing: she is neither read nor suggested.
 
   assert.equal(await auftrag.lese(sql, event), 3);
@@ -186,7 +186,7 @@ test("from questionnaires to connections the hosts shape and guests may refuse",
   assert.equal(await auftrag.bilde(sql, event, { pro: 3, schwelle: 40 }), 0, "what a guest refused is not offered again");
 
   // Changing an answer takes back what was read from the old one.
-  await store.saveAntworten(sql, ben!.token, [{ key: "thema", text: "Bienenzucht im Garten", share: false }], "");
+  await store.saveAntworten(sql, ben!.token, [{ key: "thema", text: "Bienenzucht im Garten", share: false }]);
   assert.ok((await store.listVerbindungen(sql, event)).every((link) => link.a !== ben!.id && link.b !== ben!.id));
   assert.equal((await auftrag.stand(sql, event)).gelesen, 2);
 
@@ -215,7 +215,7 @@ test("a task that keeps failing is given up, one that was never answered is hand
   const sql = await database();
   const event = await store.createTreffen(sql, "Empfang", "");
   await store.addGaeste(sql, event, ["Anna", "Ben"]);
-  for (const guest of await store.listGaeste(sql, event)) await store.saveAntworten(sql, guest.token, [{ key: "thema", text: "Bienen", share: true }], "");
+  for (const guest of await store.listGaeste(sql, event)) await store.saveAntworten(sql, guest.token, [{ key: "thema", text: "Bienen", share: true }]);
   await auftrag.lese(sql, event);
   const first = (await auftrag.nimm(sql, new Date("2027-01-01T10:00:00Z")))!;
   const second = (await auftrag.nimm(sql, new Date("2027-01-01T10:01:00Z")))!;
