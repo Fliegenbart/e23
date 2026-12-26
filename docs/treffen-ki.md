@@ -46,7 +46,7 @@ Jeder Faden hat einen Wert von 0 bis 1. Mehrere Fäden zusammen halten mehr als 
 1. **Stimmen.** Für jeden Gast liest das Modell den Raum und nennt höchstens sechs Gäste, mit denen sich ein Gespräch lohnt, dazu Faden und Stufe (1 bis 3). Jeder Gast ist zweimal dran, beim zweiten Mal in umgekehrter Reihenfolge, damit nicht zählt, wer oben steht.
 2. **Probe.** Die aussichtsreichsten Paare (bis zu sechs je Gast) legt Zwirn dem Modell einzeln vor. Es füllt für jedes ein Formular mit fünf Stufen von 0 bis 3 aus.
 
-Das Modell gibt nur Nummern und Stufen zurück, nie Text. So kann ein nicht freigegebener Satz mitzählen, ohne dass etwas daraus nach außen gelangt. Was das Modell antwortet, prüft der Server auf Form und Bereich; Unbrauchbares wird noch einmal gefragt und danach übergangen.
+Den Rechner verlassen nur Nummern und Stufen, nie Text; die Überlegung, die das Modell beim genauen Blick notiert, streicht der Abholer vorher. So kann ein nicht freigegebener Satz mitzählen, ohne dass etwas daraus nach außen gelangt. Was das Modell antwortet, prüft der Server auf Form und Bereich; Unbrauchbares wird noch einmal gefragt und danach übergangen.
 
 Aus beiden Quellen zählt je Paar die stärkere. Räume mit mehr als 100 Gästen liest das Modell in Teilen zu 100; jeder Gast ist dann für jeden Teil zweimal dran.
 
@@ -59,6 +59,10 @@ Die Gastgeber stellen zwei Dinge ein: wie viele Begegnungen je Gast und wie sich
 ### Fragen
 
 Erst wenn die Auswahl steht, schreibt das Modell je Paar einen Anlass und drei Fragen. Es sieht dabei nur Freigegebenes. Bis dahin, und wo kein Modell da ist, stehen Fragen aus einem von Hand geschriebenen Vorrat: sechs je Thema, 144 insgesamt (`lib/treffen-vorrat.ts`). Die Gastgeber lesen alles gegen, bevor es jemand sieht.
+
+Freigeben können die Gastgeber nur, was auf ihrem Bildschirm steht: Kommt in dem Moment eine neue Frage, bleibt der Vorschlag zum Lesen liegen. Freigegebenes überschreibt das Modell nicht mehr. Wer neue Fragen für eine freigegebene Begegnung will, zieht sie damit zurück.
+
+Was verworfen oder von einem Gast gestrichen wurde, schlägt keine spätere Suche und kein Los wieder vor. Ergänzt ein Gast etwas, bleiben seine Begegnungen; ändert er einen freigegebenen Satz oder nimmt ein Thema weg, verschwinden sie, weil Anlass oder Frage darauf beruhen können.
 
 Beim Scannen gilt der Reihe nach: die vorbereitete Frage; eine, die das eigene Modell in dem Moment schreibt (höchstens 5 Sekunden); eine aus dem Vorrat zum Thema; eine allgemeine.
 

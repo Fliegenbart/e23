@@ -138,6 +138,19 @@ def ask_model(cfg, task, correction=None):
     return choice.get("message", {}).get("content") or ""
 
 
+def without_reasoning(task, text):
+    """For the side-by-side look the model first notes its reasoning, which may quote what a guest did not release. Only the numbers leave this computer."""
+    if task.get("kind") != "probe":
+        return text
+    text = text.rsplit("</think>", 1)[-1]
+    start, end = text.find("{"), text.rfind("}")
+    try:
+        found = json.loads(text[start:end + 1])
+        return json.dumps({k: v for k, v in found.items() if str(v).strip().isdigit()})
+    except (ValueError, AttributeError):
+        return "{}"
+
+
 def hand_in(cfg, body):
     """Hands something in; a site that restarts or a short gap in the network must not cost finished work."""
     for pause in (2, 5, 10, 20, 40, 0):
@@ -154,7 +167,7 @@ def work(cfg, task):
     """True when the site accepted an answer."""
     text = ask_model(cfg, task)
     for attempt in (1, 2):
-        status, out = hand_in(cfg, {"action": "deliver", "job": task["job"], "text": text[:20000]})
+        status, out = hand_in(cfg, {"action": "deliver", "job": task["job"], "text": without_reasoning(task, text)[:20000]})
         # 404: asked for anew in between, or a guest who did not want to wait any longer.
         if status in (200, 404):
             return True

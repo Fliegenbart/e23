@@ -18,8 +18,12 @@ export type Hilfe = {
   note: string;
   /** Which of the copy buttons was pressed last. */
   copied: string;
-  /** Does something, shows what it returns, and reloads the data. */
-  run: (work: () => Promise<string | void>) => Promise<void>;
+  /**
+   * Does something, shows what it returns, and reloads the data. One after
+   * the other, in the order asked for. `still`: without locking the page,
+   * for fields that save when they are left; the click that left them counts.
+   */
+  run: (work: () => Promise<string | void>, still?: boolean) => Promise<void>;
   /** Sends a change for the open event. */
   send: (body: Record<string, unknown>) => Promise<Antwort>;
   copy: (key: string, text: string) => Promise<void>;

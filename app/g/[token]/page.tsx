@@ -19,5 +19,7 @@ export default async function GastPage(props: PageProps<"/g/[token]">) {
   const guest = await gastByToken(sql, token);
   if (!guest) notFound();
   const offers = await vorschlaege(sql, guest.id);
-  return <Bogen token={token} name={guest.name} event={guest.event_name} answers={guest.answers} karte={guest.karte} consented={guest.consented} ki={guest.ki} offers={offers} />;
+  // The hosts hand these links out, so they can open them too. What a guest wrote and how they like to talk therefore never comes back to this page, only that it is there.
+  const saetze = guest.answers.map(({ key, share }) => ({ key, share }));
+  return <Bogen token={token} name={guest.name} event={guest.event_name} saetze={saetze} karte={{ ...guest.karte, takt: {} }} takt={Object.keys(guest.karte.takt).length > 0} consented={guest.consented} ki={guest.ki} offers={offers} />;
 }

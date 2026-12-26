@@ -50,7 +50,8 @@ export default function TreffenDatenschutz() {
       <section>
         <h2>Wer was sieht</h2>
         <ul>
-          <li>Deine Sätze im Wortlaut sieht kein Mensch: kein Gast, nicht der Veranstalter. Wie du am liebsten redest, erfährt ebenfalls niemand.</li>
+          <li>Deine Sätze im Wortlaut sieht kein Mensch: kein Gast, nicht der Veranstalter. Sind sie gespeichert, zeigt auch deine eigene Seite sie nicht mehr an. Wie du am liebsten redest, zeigen wir ebenfalls niemandem.</li>
+          <li>Der Veranstalter sieht, ob du etwas angegeben hast, und zu jedem Vorschlag, welche Art von Verbindung es ist und wie stark. Dazu kann auch ein Satz beitragen, den du nicht freigegeben hast; sein Inhalt steht dort nicht.</li>
           <li>Ein Bildschirm auf der Veranstaltung zeigt Namen, woher jemand kommt, und zwischen wem ein Gespräch vorgeschlagen ist oder stattgefunden hat. Zu einem Vorschlag können dort der Anlass und die Frage stehen.</li>
           <li>Themen, die du antippst, und Sätze, die du ausdrücklich freigibst, können als Anlass genannt werden (etwa „Beide: Garten“) und in eine Frage einfließen, die ein anderer Gast an dich bekommt. Bei vorgeschlagenen Begegnungen liest der Veranstalter beides vorher gegen. Scannt dich jemand spontan, entsteht die Frage erst in dem Moment und niemand liest sie vorher.</li>
           <li>Auf deiner persönlichen Seite siehst du, mit wem dir ein Gespräch vorgeschlagen wird. Du kannst jeden Vorschlag streichen.</li>
@@ -84,7 +85,7 @@ export default function TreffenDatenschutz() {
       <section>
         <h2>Löschung</h2>
         <p>
-          {FRIST_STUNDEN} Stunden nach dem Ende der Veranstaltung wird alles automatisch gelöscht: Name, Angaben, Vorschläge und Begegnungen. Vorher kannst du deine Angaben jederzeit selbst auf deiner persönlichen Seite löschen; damit verschwinden auch die Vorschläge und Fragen, die daraus entstanden sind.
+          {FRIST_STUNDEN} Stunden nach dem Ende der Veranstaltung wird alles automatisch gelöscht: Name, Angaben, Vorschläge und Begegnungen. Vorher kannst du deine Angaben jederzeit selbst auf deiner persönlichen Seite löschen; damit verschwinden auch die Vorschläge und Fragen, die daraus entstanden sind. Änderst du einen freigegebenen Satz oder nimmst ein Thema weg, verschwinden sie ebenso.
         </p>
       </section>
 

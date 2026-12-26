@@ -157,18 +157,22 @@ export function Admin({
   const [copied, setCopied] = useState("");
   const current = events.find((event) => event.id === open);
 
+  const queue = useRef<Promise<void>>(Promise.resolve());
   const run = useCallback<Hilfe["run"]>(
-    async (work) => {
-      setBusy(true);
-      setNote("");
-      try {
-        setNote((await work()) ?? "");
-        router.refresh();
-      } catch (error) {
-        setNote(error instanceof Error ? error.message : "Das hat nicht geklappt. Versucht es noch einmal.");
-      } finally {
-        setBusy(false);
-      }
+    (work, still = false) => {
+      if (!still) setBusy(true);
+      queue.current = queue.current.then(async () => {
+        setNote("");
+        try {
+          setNote((await work()) ?? "");
+          router.refresh();
+        } catch (error) {
+          setNote(error instanceof Error ? error.message : "Das hat nicht geklappt. Versucht es noch einmal.");
+        } finally {
+          if (!still) setBusy(false);
+        }
+      });
+      return queue.current;
     },
     [router],
   );

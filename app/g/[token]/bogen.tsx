@@ -9,7 +9,8 @@ import "../../treffen/treffen.css";
 /** Where this phone remembers whose it is, so a scanned name tag knows who asks. */
 export const GAST_KEY = "e23-treffen-gast";
 
-type Draft = Record<BogenKey, { text: string; share: boolean }>;
+/** da: stored earlier and not shown again; the guest keeps it, writes a new one, or deletes it. */
+type Draft = Record<BogenKey, { text: string; share: boolean; da: boolean }>;
 type Schritt = "start" | "kann" | "neugierig" | "saetze" | "takt" | "abend";
 
 const farben = Object.values(FADEN_FARBE);
@@ -37,23 +38,27 @@ function Brett({ gewaehlt, vergeben, onChange }: { gewaehlt: ThemaId[]; vergeben
   );
 }
 
-export function Bogen(props: { token: string; name: string; event: string; answers: Antwort[]; karte: Karte; consented: boolean; ki: KiModus; offers: Vorschlag[] }) {
+export function Bogen(props: { token: string; name: string; event: string; saetze: Pick<Antwort, "key" | "share">[]; karte: Karte; /** Said earlier how they like to talk. */ takt: boolean; consented: boolean; ki: KiModus; offers: Vorschlag[] }) {
   const lokal = props.ki === "lokal";
   const schritte: Schritt[] = ["kann", "neugierig", ...(lokal ? (["saetze"] as const) : []), "takt"];
   const [draft, setDraft] = useState<Draft>(
     () =>
       Object.fromEntries(
         bogen.map(({ key }) => {
-          const saved = props.answers.find((entry) => entry.key === key);
-          return [key, { text: saved?.text ?? "", share: saved?.share ?? false }];
+          const saved = props.saetze.find((entry) => entry.key === key);
+          return [key, { text: "", share: saved?.share ?? false, da: Boolean(saved) }];
         }),
       ) as Draft,
   );
   const [card, setCard] = useState<Karte>(props.karte);
+  const [taktDa, setTaktDa] = useState(props.takt);
+  /** Whether anything is stored, and what: "back" without saving returns to this. */
+  const [stored, setStored] = useState(props.consented ? { draft, card, taktDa } : null);
   const [step, setStep] = useState<Schritt>(props.consented ? "abend" : "start");
   const [state, setState] = useState<"idle" | "busy" | "error">("idle");
   const [cleared, setCleared] = useState(false);
   const [offers, setOffers] = useState(props.offers);
+  const [stuck, setStuck] = useState(false);
   /** What comes back after saving: "wartet" while it is being written. */
   const [echo, setEcho] = useState<null | "wartet" | { question: string; eigen: boolean; resonanz: string[] }>(null);
   const run = useRef(0);
@@ -82,7 +87,10 @@ export function Bogen(props: { token: string; name: string; event: string; answe
   };
   const at = schritte.indexOf(step);
   const written = bogen.map(({ key }) => ({ key, text: draft[key].text.trim(), share: draft[key].share })).filter((entry) => entry.text);
-  const empty = karteLeer(card) && !written.length;
+  const kept = bogen.filter(({ key }) => draft[key].da).map(({ key }) => ({ key, share: draft[key].share }));
+  const saetze = [...written, ...kept];
+  const empty = karteLeer(card) && !saetze.length && !taktDa;
+  const setze = (key: BogenKey, change: Partial<Draft[BogenKey]>) => setDraft((d) => ({ ...d, [key]: { ...d[key], ...change } }));
 
   const call = async (path: string, method: "POST" | "DELETE" | "PATCH", body: unknown) => {
     const response = await fetch(`/api/treffen/${path}`, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
@@ -91,7 +99,11 @@ export function Bogen(props: { token: string; name: string; event: string; answe
   const save = async () => {
     setState("busy");
     const mine = ++run.current;
-    if (!(await call("gast", "POST", { token: props.token, answers: written, karte: card }))) return setState("error");
+    const saved = await call("gast", "POST", { token: props.token, answers: written, karte: card, behalten: { saetze: kept, takt: taktDa } });
+    if (!saved) return setState("error");
+    const { offers: now } = (await saved.json().catch(() => ({}))) as { offers?: Vorschlag[] };
+    if (now) setOffers(now);
+    setStored({ draft, card, taktDa });
     setCleared(false);
     setEcho("wartet");
     go("abend");
@@ -107,18 +119,29 @@ export function Bogen(props: { token: string; name: string; event: string; answe
     if (!(await call("gast", "DELETE", { token: props.token }))) return setState("error");
     setEcho(null);
     setOffers([]);
+    setStored(null);
+    setTaktDa(false);
     setCard(leereKarte());
-    setDraft(Object.fromEntries(bogen.map(({ key }) => [key, { text: "", share: false }])) as Draft);
+    setDraft(Object.fromEntries(bogen.map(({ key }) => [key, { text: "", share: false, da: false }])) as Draft);
     setCleared(true);
     go("start");
   };
   const decline = async (offer: Vorschlag) => {
     if (!confirm(`${offer.name} von deiner Liste nehmen? Der Vorschlag verschwindet auch bei ${first(offer.name)} und vom Bildschirm.`)) return;
-    if (await call("gast", "PATCH", { token: props.token, decline: offer.id })) setOffers((list) => list.filter((entry) => entry.id !== offer.id));
+    const done = await call("gast", "PATCH", { token: props.token, decline: offer.id });
+    setStuck(!done);
+    if (done) setOffers((list) => list.filter((entry) => entry.id !== offer.id));
+  };
+  const back = () => {
+    if (at > 0) return go(schritte[at - 1]!);
+    if (!stored) return go("start");
+    setDraft(stored.draft);
+    setCard(stored.card);
+    setTaktDa(stored.taktDa);
+    go("abend");
   };
 
   const weiter = at >= 0 && at < schritte.length - 1 ? schritte[at + 1]! : null;
-  const zurueck = at > 0 ? schritte[at - 1]! : "start";
   const fehler = state === "error" && (
     <p className="tr-note is-bad" role="alert">
       Das ist nicht angekommen. Prüf deine Verbindung und versuch es noch einmal; deine Eingaben sind noch da.
@@ -182,14 +205,28 @@ export function Bogen(props: { token: string; name: string; event: string; answe
           <p>Einer reicht. Schreib, was dir gerade einfällt; je genauer, desto eher findet sich der passende Mensch.</p>
           {bogen.map(({ key, anfang, hilfe, nachfrage }) => (
             <fieldset key={key}>
-              <label htmlFor={`tr-${key}`}>{anfang}</label>
-              <textarea id={`tr-${key}`} rows={2} maxLength={ANTWORT_MAX} aria-describedby={`tr-${key}-hilfe`} value={draft[key].text} onChange={(e) => setDraft((d) => ({ ...d, [key]: { ...d[key], text: e.target.value } }))} />
-              <p id={`tr-${key}-hilfe`} className="tr-quiet">
-                {knapp(draft[key].text) ? nachfrage : hilfe}
-              </p>
-              {draft[key].text.trim() && (
+              {draft[key].da ? (
+                <>
+                  <legend>{anfang}</legend>
+                  <div className="tr-gespeichert">
+                    <p>Dein Satz ist gespeichert. Wir zeigen ihn nicht mehr an, auch hier nicht.</p>
+                    <button type="button" className="tr-plain" onClick={() => setze(key, { da: false, share: false })}>
+                      Neu schreiben oder löschen
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <label htmlFor={`tr-${key}`}>{anfang}</label>
+                  <textarea id={`tr-${key}`} rows={2} maxLength={ANTWORT_MAX} aria-describedby={`tr-${key}-hilfe`} value={draft[key].text} onChange={(e) => setze(key, { text: e.target.value })} />
+                  <p id={`tr-${key}-hilfe`} className="tr-quiet">
+                    {stored?.draft[key].da && !draft[key].text.trim() ? "Bleibt das Feld leer, wird der alte Satz beim Speichern gelöscht." : knapp(draft[key].text) ? nachfrage : hilfe}
+                  </p>
+                </>
+              )}
+              {(draft[key].da || draft[key].text.trim()) && (
                 <label className="tr-check">
-                  <input type="checkbox" checked={draft[key].share} onChange={(e) => setDraft((d) => ({ ...d, [key]: { ...d[key], share: e.target.checked } }))} />
+                  <input type="checkbox" checked={draft[key].share} onChange={(e) => setze(key, { share: e.target.checked })} />
                   <span>Darauf darf man mich ansprechen</span>
                 </label>
               )}
@@ -202,8 +239,16 @@ export function Bogen(props: { token: string; name: string; event: string; answe
           <h1 ref={title} tabIndex={-1}>
             Und wie redest du gern?
           </h1>
-          <p>Das erfährt niemand. Es hilft nur bei der Auswahl.</p>
-          <div className="tr-takte">
+          <p>Wir zeigen das niemandem. Es hilft nur bei der Auswahl.</p>
+          {taktDa && (
+            <div className="tr-gespeichert">
+              <p>Das hast du schon beantwortet.</p>
+              <button type="button" className="tr-plain" onClick={() => setTaktDa(false)}>
+                Neu antworten
+              </button>
+            </div>
+          )}
+          <div className="tr-takte" hidden={taktDa}>
             {TAKTE.map(({ key, frage, a, b }) => (
               <div key={key} role="group" aria-label={frage}>
                 <p>{frage}</p>
@@ -235,10 +280,10 @@ export function Bogen(props: { token: string; name: string; event: string; answe
               {lokal && (
                 <>
                   <li>
-                    <b>Deine Sätze</b> liest kein Mensch, auch die Gastgeber nicht. Nur was du mit „Darauf darf man mich ansprechen“ freigibst, darf in einen Anlass oder eine Frage einfließen. Bei vorgeschlagenen Begegnungen lesen die Gastgeber beides vorher gegen; scannt dich jemand spontan, entsteht die Frage erst in dem Moment.
+                    <b>Deine Sätze</b> liest kein Mensch, auch die Gastgeber nicht. Nur was du mit „Darauf darf man mich ansprechen“ freigibst, darf in einen Anlass oder eine Frage einfließen. Bei vorgeschlagenen Begegnungen lesen die Gastgeber beides vorher gegen; scannt dich jemand spontan, entsteht die Frage erst in dem Moment. Anlass und Frage einer Begegnung können auch auf dem Bildschirm der Veranstaltung stehen.
                   </li>
                   <li>
-                    <b>Gelesen werden sie von einer KI auf einem eigenen Rechner</b> des Betreibers, ohne deinen Namen. Sie gehen an keinen KI-Dienst und werden für kein Training verwendet. Die KI füllt nur einen Bewertungsbogen aus; wer wem vorgeschlagen wird, entscheiden feste Regeln.
+                    <b>Gelesen werden sie von einer KI auf einem eigenen Rechner</b> des Betreibers, ohne deinen Namen. Sie gehen an keinen KI-Dienst und werden für kein Training verwendet. Die KI bewertet, was zwei Gäste verbindet, und schreibt Fragen; wer wem vorgeschlagen wird, entscheiden feste Regeln. Die Gastgeber sehen dabei, welche Art von Verbindung es ist und wie stark, auch wenn ein nicht freigegebener Satz dazu beiträgt.
                   </li>
                 </>
               )}
@@ -256,8 +301,8 @@ export function Bogen(props: { token: string; name: string; event: string; answe
           {fehler}
           {empty && !weiter && <p className="tr-quiet">Noch ist alles leer. Geh einen Schritt zurück und tipp wenigstens ein Thema an.</p>}
           <div>
-            <button type="button" className="tr-plain" onClick={() => go(zurueck)}>
-              Zurück
+            <button type="button" className="tr-plain" onClick={back}>
+              {at === 0 && stored ? "Abbrechen" : "Zurück"}
             </button>
             {weiter ? (
               <button type="button" className="tr-go" onClick={() => go(weiter)}>
@@ -298,6 +343,11 @@ export function Bogen(props: { token: string; name: string; event: string; answe
 
           <section className="tr-offers">
             <h2>Nach wem du Ausschau halten kannst</h2>
+            {stuck && (
+              <p className="tr-note is-bad" role="alert">
+                Das Streichen ist nicht angekommen. Prüf deine Verbindung und versuch es noch einmal.
+              </p>
+            )}
             {offers.length === 0 ? (
               <p>Noch steht niemand fest. Sobald die Gastgeber die Begegnungen freigeben, findest du hier ein paar Namen. Schau kurz vor der Veranstaltung noch einmal vorbei.</p>
             ) : (
@@ -339,7 +389,7 @@ export function Bogen(props: { token: string; name: string; event: string; answe
             <h2>Was du angegeben hast</h2>
             {card.kann.length > 0 && <p>Du kannst erzählen von: {card.kann.map((id) => thema(id).name).join(", ")}.</p>}
             {card.neugierig.length > 0 && <p>Du bist neugierig auf: {card.neugierig.map((id) => thema(id).name).join(", ")}.</p>}
-            {lokal && <p>{written.length ? (written.length === 1 ? `Ein Satz, ${written[0]!.share ? "" : "nicht "}freigegeben.` : `${written.length} Sätze, davon ${written.filter((entry) => entry.share).length || "keiner"} freigegeben.`) : "Noch kein Satz. Mit einem oder zwei findet sich deutlich leichter jemand, der wirklich passt."}</p>}
+            {lokal && <p>{saetze.length ? (saetze.length === 1 ? `Ein Satz, ${saetze[0]!.share ? "" : "nicht "}freigegeben.` : `${saetze.length} Sätze, davon ${saetze.filter((entry) => entry.share).length || "keiner"} freigegeben.`) : "Noch kein Satz. Mit einem oder zwei findet sich deutlich leichter jemand, der wirklich passt."}</p>}
             {fehler}
             <div className="tr-links">
               <button type="button" onClick={() => go("kann")}>

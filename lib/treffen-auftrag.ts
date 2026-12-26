@@ -43,6 +43,8 @@ const list = (sql: Sql, event: string, kind: Art, subject: string, payload: unkn
 export async function finde(sql: Sql, event: string, wie: "neue" | "alle" | "ohne" = "neue") {
   const [found] = (await sql`SELECT ki FROM e23_treffen WHERE id=${event}`) as { ki: string }[];
   if (!found) return 0;
+  // Not searching while the list is taken apart and put together: a half-made one looks like a finished step.
+  await sql`UPDATE e23_treffen SET phase='' WHERE id=${event}`;
   await sql`DELETE FROM e23_treffen_auftraege WHERE event=${event} AND kind IN ('stimme','probe','frage')`;
   await sql`UPDATE e23_treffen SET gefunden_at=now() WHERE id=${event}`;
   if (found.ki === "aus" || wie === "ohne") {
@@ -57,7 +59,6 @@ export async function finde(sql: Sql, event: string, wie: "neue" | "alle" | "ohn
   const rows = (await sql`SELECT id, answers, gelesen_at IS NOT NULL AS gelesen FROM e23_treffen_gaeste WHERE event=${event} AND consent_at IS NOT NULL ORDER BY id`) as { id: string; answers: unknown; gelesen: boolean }[];
   const writers = rows.filter((row) => antworten(row.answers).length);
   const unread = writers.length > 1 ? writers.filter((row) => !row.gelesen) : [];
-  await sql`UPDATE e23_treffen SET phase='stimme' WHERE id=${event}`;
   const blocks: string[][] = [];
   for (let i = 0; i < writers.length; i += RAUM_MAX) blocks.push(writers.slice(i, i + RAUM_MAX).map((row) => row.id));
   // Everyone votes twice, the room once forwards and once backwards: models favour what they read first.
@@ -66,6 +67,7 @@ export async function finde(sql: Sql, event: string, wie: "neue" | "alle" | "ohn
       const room = turned ? [...block].reverse() : block;
       for (const { id } of unread) await list(sql, event, "stimme", randomUUID(), { gast: id, raum: room.includes(id) ? room : [...room, id] });
     }
+  await sql`UPDATE e23_treffen SET phase='stimme' WHERE id=${event}`;
   await weiter(sql, event);
   return unread.length;
 }
@@ -140,16 +142,16 @@ export async function bilde(sql: Sql, event: string) {
   const { chosen } = await auswahlFuer(sql, event, { pro: setting.pro_gast, mindest: setting.schwelle });
   for (const edge of chosen) {
     const id = randomUUID();
-    const { werte, takt, fremd } = edge.urteil;
-    const made = (await sql`INSERT INTO e23_treffen_verbindungen (id, event, a, b, source, kind, strength, werte, anlass, question, fragen, approved) VALUES (${id}, ${event}, ${edge.a}, ${edge.b}, 'ki', ${hauptfaden(werte)}, ${edge.staerke}, ${JSON.stringify({ ...werte, takt, fremd })}::jsonb, ${edge.anlass}, ${edge.fragen[0] ?? ""}, ${JSON.stringify(edge.fragen)}::jsonb, false) ON CONFLICT (a, b) DO NOTHING RETURNING id`) as unknown[];
+    const { werte } = edge.urteil;
+    const made = (await sql`INSERT INTO e23_treffen_verbindungen (id, event, a, b, source, kind, strength, werte, anlass, question, fragen, approved) VALUES (${id}, ${event}, ${edge.a}, ${edge.b}, 'ki', ${hauptfaden(werte)}, ${edge.staerke}, ${JSON.stringify(werte)}::jsonb, ${edge.anlass}, ${edge.fragen[0] ?? ""}, ${JSON.stringify(edge.fragen)}::jsonb, false) ON CONFLICT (a, b) DO NOTHING RETURNING id`) as unknown[];
     if (made.length && setting.ki !== "aus") await list(sql, event, "frage", id);
   }
   return chosen.length;
 }
 
-/** The hosts want other questions for one connection. False when it is not one of this event's. */
+/** The hosts want other questions for one connection. Until they have read them it is a suggestion again. False when it is not one of this event's. */
 export async function schreibe(sql: Sql, event: string, link: string) {
-  const found = (await sql`SELECT id FROM e23_treffen_verbindungen WHERE id=${link} AND event=${event}`) as unknown[];
+  const found = (await sql`UPDATE e23_treffen_verbindungen SET approved=false WHERE id=${link} AND event=${event} AND source='ki' AND NOT declined RETURNING id`) as unknown[];
   if (!found.length) return false;
   await sql`DELETE FROM e23_treffen_auftraege WHERE event=${event} AND kind='frage' AND subject=${link}`;
   await list(sql, event, "frage", link);
@@ -264,7 +266,7 @@ export async function liefere(sql: Sql, job: string, text: string) {
     const pair = await paarVon(sql, row);
     // A reason needs two sides. Where one released nothing, what the board says stays.
     const both = pair && [pair.a, pair.b].every((answers) => answers.some((entry) => entry.share));
-    await sql`UPDATE e23_treffen_verbindungen SET anlass=CASE WHEN ${both ? anlass : ""} = '' THEN anlass ELSE ${both ? anlass : ""} END, question=${fragen[0]!}, fragen=${JSON.stringify(fragen)}::jsonb WHERE id=${row.subject}`;
+    await sql`UPDATE e23_treffen_verbindungen SET anlass=CASE WHEN ${both ? anlass : ""} = '' THEN anlass ELSE ${both ? anlass : ""} END, question=${fragen[0]!}, fragen=${JSON.stringify(fragen)}::jsonb, fassung=fassung+1 WHERE id=${row.subject} AND NOT approved AND NOT declined`;
   }
   await done(sql, row.id);
   await weiter(sql, row.event);
@@ -305,6 +307,8 @@ type Zahl = { open: number; done: number; failed: number };
 export type Stand = { phase: "" | "stimme" | "sichten" | "probe" | "fertig"; stimmen: Zahl; proben: Zahl; fragen: Zahl; /** Guests who filled in or changed something since the last search. */ neu: number; /** Links whose questions are being written right now. */ schreibt: string[]; /** Whether the computer that reads is there. */ wach: boolean; gesehen: string | null };
 
 export async function stand(sql: Sql, event: string): Promise<Stand> {
+  // Should a restart have come between the last answer and the next step, whoever looks sets it going again.
+  await weiter(sql, event);
   const [rows, busy, news, [phase], seen] = await Promise.all([
     sql`SELECT kind, state, count(*)::int AS n FROM e23_treffen_auftraege WHERE event=${event} GROUP BY kind, state` as PromiseLike<{ kind: string; state: string; n: number }[]>,
     sql`SELECT subject FROM e23_treffen_auftraege WHERE event=${event} AND kind='frage' AND state IN ('offen','laeuft')` as PromiseLike<{ subject: string }[]>,

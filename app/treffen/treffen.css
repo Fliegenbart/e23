@@ -255,7 +255,7 @@ body:has(.tr) {
   padding: 0;
   border: 0;
 }
-.tr-guest fieldset > label:first-child {
+.tr-guest fieldset > :is(label, legend):first-child {
   display: block;
   margin-bottom: 0.4rem;
   font-weight: 700;
@@ -266,6 +266,23 @@ body:has(.tr) {
 }
 .tr-guest section > fieldset:first-of-type {
   margin-top: 1.6rem;
+}
+.tr-gespeichert {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0.6rem 0;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+}
+.tr-gespeichert p {
+  margin: 0;
+}
+.tr-takte[hidden] {
+  display: none !important;
 }
 .tr-takte {
   display: grid;

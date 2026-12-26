@@ -70,7 +70,7 @@ test("one button, from sentences to connections the hosts can take over", async 
   assert.ok(!JSON.stringify(await sql`SELECT * FROM e23_treffen_auftraege`).includes("Biene"));
 
   // Nobody new: nothing is read again, the hosts' choice stays.
-  await store.approveVerbindung(sql, event, link!.id);
+  assert.equal(await store.approveVerbindungen(sql, event, [link!]), 1);
   assert.equal(await auftrag.finde(sql, event), 0);
   assert.deepEqual((await store.listVerbindungen(sql, event)).map((entry) => entry.id), [link!.id]);
   assert.deepEqual((await auftrag.vorschau(sql, event, { pro: 3, mindest: 50 })).ohne, [id.get("Cem")]);
@@ -188,4 +188,45 @@ test("a guest hears about the room only when it is large enough to hide in", asy
   assert.deepEqual(await resonanz(sql, guest), ["5 Gäste können dir etwas erzählen von: Garten.", "Damit bist du bisher allein im Raum: Vor Leuten auftreten. Man wird dich danach fragen."]);
   await store.clearAntworten(sql, token.get("B")!);
   assert.deepEqual(await resonanz(sql, guest), []);
+});
+
+test("nobody gets a question the hosts have not seen", async () => {
+  const sql = await database();
+  const { event } = await abend(sql, { Anna: satz("Bienen"), Ben: satz("Imkern") }, { Anna: { kann: ["garten"] }, Ben: { kann: ["garten"] } });
+  const only = async () => (await store.listVerbindungen(sql, event))[0]!;
+  await auftrag.finde(sql, event, "ohne");
+  // Released while the model is still writing: it stays with what the hosts saw.
+  const early = await only();
+  const task = (await auftrag.nimm(sql))!;
+  assert.equal(task.kind, "frage");
+  assert.equal(await store.approveVerbindungen(sql, event, [early]), 1);
+  assert.equal(await auftrag.liefere(sql, task.job, '{"anlass":"Beide: Bienen","fragen":["Wie viele Völker sind es?"]}'), false);
+  assert.equal((await only()).question, early.question);
+  // New questions make it a suggestion again. An old screen cannot release them.
+  assert.equal(await auftrag.schreibe(sql, event, early.id), true);
+  assert.equal((await only()).approved, false);
+  await spiele(sql);
+  assert.equal(await store.approveVerbindungen(sql, event, [early]), 0);
+  assert.equal(await store.approveVerbindungen(sql, event, [await only()]), 1);
+  // What the hosts write themselves is not overwritten either.
+  await auftrag.schreibe(sql, event, early.id);
+  const late = (await auftrag.nimm(sql))!;
+  await store.setFrage(sql, event, early.id, "Unsere eigene Frage?");
+  assert.equal(await auftrag.liefere(sql, late.job, '{"anlass":"","fragen":["Wie viele Völker sind es?"]}'), false);
+  assert.equal((await only()).question, "Unsere eigene Frage?");
+});
+
+test("a search cut off between two steps goes on when someone looks", async () => {
+  const sql = await database();
+  const { event } = await abend(sql, { Anna: satz("Bienen"), Ben: satz("Imkern") });
+  await auftrag.finde(sql, event);
+  await sql`UPDATE e23_treffen_auftraege SET state='fertig' WHERE kind='stimme'`;
+  assert.equal((await auftrag.stand(sql, event)).phase, "fertig");
+});
+
+test("how someone likes to talk is not passed on to the hosts", async () => {
+  const sql = await database();
+  const { event } = await abend(sql, { Anna: [], Ben: [] }, { Anna: { kann: ["garten"], takt: { tiefe: "tief" } }, Ben: { kann: ["garten"], takt: { tiefe: "locker" } } });
+  await auftrag.finde(sql, event, "ohne");
+  assert.deepEqual(Object.keys((await store.listVerbindungen(sql, event))[0]!.werte!).sort(), ["ab", "antrieb", "ba", "funke", "weg"]);
 });

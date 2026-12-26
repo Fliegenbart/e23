@@ -6,7 +6,7 @@ import { bilde, finde, schreibe, vorschau } from "@/lib/treffen-auftrag";
 import { beispielabend } from "@/lib/treffen-beispiel";
 import { treffenDb } from "@/lib/treffen-db";
 import { PRO_GAST_MAX } from "@/lib/treffen-faden";
-import { KI_MODI, addGaeste, addVerbindung, approveVerbindung, clearZufall, createTreffen, deleteTreffen, fillVerbindungen, listTreffen, removeGast, removeVerbindung, setDa, setEnde, setFrage, setHinweis, setKi, setRegler, setWelt } from "@/lib/treffen-store";
+import { KI_MODI, addGaeste, addVerbindung, approveVerbindungen, clearZufall, createTreffen, deleteTreffen, fillVerbindungen, listTreffen, removeGast, removeVerbindung, setDa, setEnde, setFrage, setHinweis, setKi, setRegler, setWelt } from "@/lib/treffen-store";
 import { darf } from "@/lib/treffen-zugang";
 
 export const dynamic = "force-dynamic";
@@ -33,7 +33,8 @@ const input = z.union([
   z.object({ event, bilden: regler }),
   z.object({ event, link: z.uuid(), question: z.string().trim().max(240) }),
   z.object({ event, neu: z.uuid() }),
-  z.object({ event, approve: z.union([z.uuid(), z.literal("alle")]) }),
+  /** Every suggestion with the version the hosts have on their screen. */
+  z.object({ event, approve: z.array(z.object({ id: z.uuid(), fassung: z.number().int().min(0) })).min(1).max(2000) }),
 ]);
 
 /**
@@ -42,7 +43,7 @@ const input = z.union([
  * event and only reaches rows of that event.
  */
 export async function POST(req: NextRequest) {
-  const { body, refusal } = await read(req, 40_000);
+  const { body, refusal } = await read(req, 200_000);
   if (refusal) return refusal;
   const parsed = input.safeParse(body);
   if (!parsed.success) return json({ error: "invalid" }, 400);
@@ -61,7 +62,7 @@ export async function POST(req: NextRequest) {
     if ("remove" in data) await deleteTreffen(sql, data.event);
     else if ("removeGuest" in data) await removeGast(sql, data.event, data.removeGuest);
     else if ("removeLink" in data) await removeVerbindung(sql, data.event, data.removeLink);
-    else if ("connect" in data) return (await addVerbindung(sql, data.event, ...data.connect)) ? json({ ok: true }) : json({ error: "invalid" }, 400);
+    else if ("connect" in data) return json({ added: (await addVerbindung(sql, data.event, ...data.connect)) ? 1 : 0 });
     else if ("fill" in data) {
       const each = (await listTreffen(sql)).find((entry) => entry.id === data.event)?.pro_gast ?? 3;
       return json({ added: await fillVerbindungen(sql, data.event, Math.random, each) });
@@ -79,7 +80,7 @@ export async function POST(req: NextRequest) {
     else if ("bilden" in data) {
       await setRegler(sql, data.event, data.bilden.pro, data.bilden.mindest);
       return json({ added: await bilde(sql, data.event) });
-    } else if ("approve" in data) await approveVerbindung(sql, data.event, data.approve === "alle" ? null : data.approve);
+    } else if ("approve" in data) return json({ added: await approveVerbindungen(sql, data.event, data.approve) });
     else return json({ added: await addGaeste(sql, data.event, data.names) });
     return json({ ok: true });
   } catch (error) {

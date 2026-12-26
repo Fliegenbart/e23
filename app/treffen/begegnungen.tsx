@@ -13,7 +13,7 @@ const herkunft = { hand: "Von euch verbunden", zufall: "Vom Los verbunden", ki: 
 /** One connection: the two guests with the yarn between them, what they share, and the question they will get. */
 function Paar({ link, a, b, schreibt, ki, hilfe }: { link: Verbindung; a: GastZeile; b: GastZeile; schreibt: boolean; ki: boolean; hilfe: Hilfe }) {
   const { busy, run, send } = hilfe;
-  const change = (body: Record<string, unknown>) => void run(async () => void (await send({ link: link.id, ...body })));
+  const change = (body: Record<string, unknown>) => void run(async () => void (await send({ link: link.id, ...body })), true);
   const others = link.fragen.filter((question) => question !== link.question);
   const pair = `${a.name} und ${b.name}`;
   return (
@@ -40,7 +40,7 @@ function Paar({ link, a, b, schreibt, ki, hilfe }: { link: Verbindung; a: GastZe
           aria-label={`Anlass für ${pair}`}
           onBlur={(e) => {
             const text = e.target.value.replace(/\s+/g, " ").trim();
-            if (text !== (link.hint || link.anlass)) change({ hint: text === link.anlass ? "" : text });
+            if (text !== (link.hint || link.anlass)) change({ hint: text });
           }}
         />
         <textarea
@@ -55,11 +55,12 @@ function Paar({ link, a, b, schreibt, ki, hilfe }: { link: Verbindung; a: GastZe
             if (question !== link.question) change({ question });
           }}
         />
-        {schreibt && link.question && <p className="tr-quiet">Vorläufige Frage. Eine persönlichere wird gerade geschrieben.</p>}
+        {schreibt && link.question && <p className="tr-quiet">Vorläufige Frage. Eine persönlichere wird gerade geschrieben; gebt ihr jetzt frei, bleibt es bei dieser.</p>}
         {!schreibt && (others.length > 0 || (ki && link.source === "ki")) && (
           <details>
-            <summary>Andere Frage</summary>
+            <summary>{others.length ? "Weitere Fragen für die beiden" : "Andere Frage"}</summary>
             <div className="tr-alternativen">
+              {others.length > 0 && <p className="tr-quiet">Wer zuerst scannt, bekommt die Frage oben, der andere eine von diesen. Tippt eine an, um sie nach oben zu holen.</p>}
               {others.map((question) => (
                 <button key={question} type="button" disabled={busy} onClick={() => change({ question })}>
                   {question}
@@ -67,7 +68,7 @@ function Paar({ link, a, b, schreibt, ki, hilfe }: { link: Verbindung; a: GastZe
               ))}
               {ki && link.source === "ki" && (
                 <button type="button" className="tr-plain" disabled={busy} onClick={() => void run(async () => void (await send({ neu: link.id })))}>
-                  Drei neue schreiben lassen
+                  {link.approved ? "Zurückziehen und drei neue schreiben lassen" : "Drei neue schreiben lassen"}
                 </button>
               )}
             </div>
@@ -76,7 +77,7 @@ function Paar({ link, a, b, schreibt, ki, hilfe }: { link: Verbindung; a: GastZe
       </div>
       <div className="tr-entscheid">
         {!link.approved && (
-          <button type="button" className="tr-ja" disabled={busy} onClick={() => void run(async () => void (await send({ approve: link.id })))}>
+          <button type="button" className="tr-ja" disabled={busy} onClick={() => void run(() => freigeben(send, [link]))}>
             Freigeben
           </button>
         )}
@@ -86,6 +87,14 @@ function Paar({ link, a, b, schreibt, ki, hilfe }: { link: Verbindung; a: GastZe
       </div>
     </li>
   );
+}
+
+/** Releases what is on the screen. What the model has written in the meantime comes back to be read first. */
+async function freigeben(send: Hilfe["send"], links: Verbindung[]) {
+  const { added = 0 } = await send({ approve: links.map(({ id, fassung }) => ({ id, fassung })) });
+  const rest = links.length - added;
+  if (rest) return rest === 1 ? "Für eine Begegnung ist gerade eine neue Frage gekommen. Lest sie noch einmal, dann gebt frei." : `Für ${rest} Begegnungen sind gerade neue Fragen gekommen. Lest sie noch einmal, dann gebt frei.`;
+  return links.length > 1 ? "Alle freigegeben. Die Gäste sehen ihre Begegnungen jetzt auf ihrer Seite." : undefined;
 }
 
 export function Begegnungen({ event, offen, hilfe }: { event: Treffen; offen: Offen; hilfe: Hilfe }) {
@@ -105,7 +114,8 @@ export function Begegnungen({ event, offen, hilfe }: { event: Treffen; offen: Of
   const alive = links.filter((link) => !link.declined);
   const offered = alive.filter((link) => !link.approved).sort((x, y) => y.strength - x.strength);
   const released = alive.filter((link) => link.approved).sort((x, y) => y.strength - x.strength);
-  const refused = links.length - alive.length;
+  const refused = links.filter((link) => link.declined && !link.verworfen).length;
+  const unwritten = offered.filter((link) => stand.schreibt.includes(link.id)).length;
   const connected = new Set(alive.flatMap((link) => [link.a, link.b]));
   const lonely = guests.filter((guest) => !connected.has(guest.id));
   const sucht = ["stimme", "sichten", "probe"].includes(stand.phase);
@@ -116,7 +126,8 @@ export function Begegnungen({ event, offen, hilfe }: { event: Treffen; offen: Of
   // While something is being worked on the page keeps itself up to date.
   useEffect(() => {
     if (!active) return;
-    const timer = setInterval(() => router.refresh(), 3000);
+    // Not while someone is typing: a new question would take the field from under their hands.
+    const timer = setInterval(() => document.activeElement?.tagName !== "TEXTAREA" && router.refresh(), 3000);
     return () => clearInterval(timer);
   }, [active, router]);
 
@@ -211,11 +222,13 @@ export function Begegnungen({ event, offen, hilfe }: { event: Treffen; offen: Of
         {ki && !stand.wach && (active || !found) && (
           <div className="tr-note">
             <p>
-              <b>Der Rechner mit der KI ist gerade nicht erreichbar.</b> {active ? "Sobald er wieder da ist, geht es weiter." : "Die Suche beginnt, sobald er da ist."} Ihr könnt auch sofort aus den angetippten Themen auswählen und die Sätze später dazunehmen.
+              <b>Der Rechner mit der KI ist gerade nicht erreichbar.</b> {found ? "Die persönlicheren Fragen kommen, sobald er wieder da ist. Mit den vorläufigen geht der Abend auch." : `${active ? "Sobald er wieder da ist, geht es weiter." : "Die Suche beginnt, sobald er da ist."} Ihr könnt auch sofort aus den angetippten Themen auswählen und die Sätze später dazunehmen.`}
             </p>
-            <button type="button" disabled={busy || event.answered < 2} onClick={() => search("ohne")}>
-              Jetzt aus den Themen auswählen
-            </button>
+            {!found && (
+              <button type="button" disabled={busy || event.answered < 2} onClick={() => search("ohne")}>
+                Jetzt aus den Themen auswählen
+              </button>
+            )}
           </div>
         )}
         {stand.stimmen.failed + stand.proben.failed + stand.fragen.failed > 0 && <p className="tr-quiet">{stand.stimmen.failed + stand.proben.failed + stand.fragen.failed} Teilschritte sind nicht gelungen und wurden übergangen.</p>}
@@ -245,7 +258,7 @@ export function Begegnungen({ event, offen, hilfe }: { event: Treffen; offen: Of
             <h2>
               {offered.length} {offered.length === 1 ? "Vorschlag" : "Vorschläge"} zum Durchsehen
             </h2>
-            <button type="button" className="tr-take" disabled={busy} onClick={() => void run(async () => (await send({ approve: "alle" }), "Alle freigegeben. Die Gäste sehen ihre Begegnungen jetzt auf ihrer Seite."))}>
+            <button type="button" className="tr-take" disabled={busy} onClick={() => (!unwritten || confirm(`Bei ${unwritten} ${unwritten === 1 ? "Vorschlag" : "Vorschlägen"} wird die persönliche Frage noch geschrieben. Trotzdem mit den vorläufigen Fragen freigeben?`)) && void run(() => freigeben(send, offered))}>
               Alle freigeben
             </button>
           </div>
@@ -270,8 +283,9 @@ export function Begegnungen({ event, offen, hilfe }: { event: Treffen; offen: Of
             onSubmit={(e) => {
               e.preventDefault();
               void run(async () => {
-                await send({ connect: [one, other] });
+                const { added } = await send({ connect: [one, other] });
                 setOther("");
+                if (!added) return "Einer der beiden hat diese Begegnung für sich gestrichen. Das gilt.";
               });
             }}
           >

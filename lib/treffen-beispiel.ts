@@ -43,8 +43,8 @@ export async function beispielabend(sql: Sql, now = new Date()) {
   for (const { a, b, votes, probe } of strong) await sql`INSERT INTO e23_treffen_belege (id, event, a, b, stimmen, probe) VALUES (${randomUUID()}, ${event}, ${a}, ${b}, ${JSON.stringify(votes)}::jsonb, ${probe ? JSON.stringify(probe) : null}::jsonb)`;
   const chosen = strong.filter((pair) => pair.fragen.length).sort((x, y) => y.urteil.staerke - x.urteil.staerke);
   for (const [i, { a, b, urteil, anlass, fragen }] of chosen.entries()) {
-    const { werte, takt, fremd, staerke } = urteil;
-    await sql`INSERT INTO e23_treffen_verbindungen (id, event, a, b, source, kind, strength, werte, anlass, question, fragen, approved) VALUES (${randomUUID()}, ${event}, ${a}, ${b}, 'ki', ${hauptfaden(werte)}, ${staerke}, ${JSON.stringify({ ...werte, takt, fremd })}::jsonb, ${anlass}, ${fragen[0]}, ${JSON.stringify(fragen)}::jsonb, ${i < (chosen.length * 2) / 3})`;
+    const { werte, staerke } = urteil;
+    await sql`INSERT INTO e23_treffen_verbindungen (id, event, a, b, source, kind, strength, werte, anlass, question, fragen, approved) VALUES (${randomUUID()}, ${event}, ${a}, ${b}, 'ki', ${hauptfaden(werte)}, ${staerke}, ${JSON.stringify(werte)}::jsonb, ${anlass}, ${fragen[0]}, ${JSON.stringify(fragen)}::jsonb, ${i < (chosen.length * 2) / 3})`;
   }
   // The evening has begun: most are there, some have talked, some of them by themselves.
   await sql`UPDATE e23_treffen_gaeste SET gelesen_at=now() WHERE event=${event}`;

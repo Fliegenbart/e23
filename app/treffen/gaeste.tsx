@@ -67,7 +67,7 @@ export function Gaeste({ guests, hilfe }: { event: Treffen; guests: GastZeile[];
                       aria-label={`${guest.name} kommt aus`}
                       onBlur={(e) => {
                         const welt = e.target.value.trim();
-                        if (welt !== guest.welt) void run(async () => void (await send({ guest: guest.id, welt })));
+                        if (welt !== guest.welt) void run(async () => void (await send({ guest: guest.id, welt })), true);
                       }}
                     />
                   </td>
