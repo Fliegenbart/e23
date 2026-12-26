@@ -12,11 +12,13 @@ export function Rueckschau({ event, daten, hilfe }: { event: Treffen; daten: Rue
         <p>Sobald Gäste ihre Schilder scannen, seht ihr hier, was daraus wird: wie viele Begegnungen zustande kamen und welche Art von Verbindung die besten Gespräche ergab.</p>
       </section>
     );
+  // What nobody suggested goes last; it is there to compare with.
+  const reihen = [...faeden].sort((x, y) => Number(y.kind in fadenText) - Number(x.kind in fadenText));
   const rated = faeden.reduce((sum, row) => sum + row.gut + row.mittel + row.schlecht, 0);
   const good = faeden.reduce((sum, row) => sum + row.gut, 0);
   const name = (kind: string) => fadenText[kind as Faden]?.name ?? "Spontan, von Hand oder ausgelost";
   const saetze = [`${passiert} von ${vorgeschlagen} vorgeschlagenen Begegnungen haben stattgefunden.`, ...(spontan ? [spontan === 1 ? "Eine weitere hat sich von selbst ergeben." : `${spontan} weitere haben sich von selbst ergeben.`] : []), `${beteiligt} von ${event.guests} Gästen haben gescannt oder wurden gescannt.`, ...(rated ? [`${good} von ${rated} bewerteten Fragen haben das Gespräch getragen.`] : [])];
-  const text = [event.name, event.day, "", ...saetze, "", ...faeden.map((row) => `${name(row.kind)}: ${row.gut} haben getragen, ${row.mittel} gingen so, ${row.schlecht} passten nicht`)].join("\n");
+  const text = [event.name, event.day, "", ...saetze, "", ...reihen.map((row) => `${name(row.kind)}: ${row.gut} haben getragen, ${row.mittel} gingen so, ${row.schlecht} passten nicht`)].join("\n");
   return (
     <section>
       <h2>Was daraus geworden ist</h2>
@@ -37,7 +39,7 @@ export function Rueckschau({ event, daten, hilfe }: { event: Treffen; daten: Rue
             </tr>
           </thead>
           <tbody>
-            {faeden.map((row) => (
+            {reihen.map((row) => (
               <tr key={row.kind}>
                 <th scope="row">{name(row.kind)}</th>
                 <td>{row.gut}</td>

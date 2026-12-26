@@ -128,7 +128,7 @@ function Liste({ events, hilfe }: { events: Treffen[]; hilfe: Hilfe }) {
       </section>
       <section>
         <h2>Erst einmal ansehen?</h2>
-        <p>Der Beispielabend hat 24 erfundene Gäste, fertige Begegnungen und schon ein paar geführte Gespräche. Ihr könnt darin alles ausprobieren; nach zwei Tagen löscht er sich selbst.</p>
+        <p>Der Beispielabend hat 24 erfundene Gäste, fertige Begegnungen und schon ein paar geführte Gespräche. Alex Muster ist noch leer: Unter „Abend“ verbindet ihr damit euer eigenes Handy. Ihr könnt darin alles ausprobieren; nach zwei Tagen löscht er sich selbst.</p>
         <button type="button" disabled={hilfe.busy} onClick={() => void hilfe.run(async () => open((await senden({ beispiel: true })).id))}>
           Beispielabend anlegen
         </button>

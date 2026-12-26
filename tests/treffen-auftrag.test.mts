@@ -9,6 +9,7 @@ import { leseProbe, leseStimmen } from "../lib/treffen-lesen.ts";
 import { begegnungAuftrag, kostAuftrag, leseBegegnung, leseFrage, scanAuftrag } from "../lib/treffen-schreiben.ts";
 import { resonanz } from "../lib/treffen-resonanz.ts";
 import * as store from "../lib/treffen-store.ts";
+import { VORRAT } from "../lib/treffen-vorrat.ts";
 import type { Antwort } from "../lib/treffen-fragen.ts";
 
 async function database() {
@@ -161,7 +162,7 @@ test("a question at once: from the model if it is there, never without", async (
   const [anna, ben] = await Promise.all(["Anna", "Ben"].map(async (name) => (await store.gastByToken(sql, token.get(name)!))!));
   const alone = await frageFuer(sql, ben!, anna!);
   assert.equal(alone.source, "pool");
-  assert.ok(alone.question.includes("Garten"), "the board has a question even now");
+  assert.ok(VORRAT.garten.kenner.includes(alone.question), "the board has a question even now");
   assert.equal(await auftrag.nimm(sql, new Date(), true), null); // the computer reports for work
   const asked = frageFuer(sql, ben!, anna!, 3000);
   await new Promise((resolve) => setTimeout(resolve, 100));

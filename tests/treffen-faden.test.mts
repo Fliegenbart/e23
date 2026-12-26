@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as faden from "../lib/treffen-faden.ts";
 import { KARTE_MAX, THEMEN, karte, leereKarte } from "../lib/treffen-karte.ts";
+import { VORRAT } from "../lib/treffen-vorrat.ts";
 
 const w = (values: Partial<faden.Werte>): faden.Werte => ({ ...faden.NULLWERTE, ...values });
 const seite = (raw: unknown, welt = "") => ({ karte: karte(raw), welt });
@@ -56,6 +57,8 @@ test("every topic makes three proper questions for every thread", () => {
       assert.equal(new Set(questions).size, 3);
       for (const question of questions) assert.ok(question.endsWith("?") && question.length <= 140 && !question.includes("undefined"), question);
     }
+  const all = Object.values(VORRAT).flatMap(({ kenner, alle }) => [...kenner, ...alle]);
+  assert.equal(new Set(all).size, THEMEN.length * 6, "no question twice");
 });
 
 test("nobody is left out while someone popular has more than one", () => {

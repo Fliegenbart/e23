@@ -8,6 +8,8 @@ import { createTreffen, saveAntworten, saveScan, type Sql } from "./treffen-stor
 
 /** The example deletes itself like every event: this long after it was made, plus the usual day. */
 const STUNDEN = 24;
+/** The guest nobody has filled in yet. */
+const FREI = "Alex Muster";
 
 /**
  * An evening to look at and try out, with invented guests. What the
@@ -23,6 +25,8 @@ export async function beispielabend(sql: Sql, now = new Date()) {
     await sql`INSERT INTO e23_treffen_gaeste (id, event, name, welt, token, tag) VALUES (${id}, ${event}, ${name}, ${welt}, ${token}, ${randomBytes(6).toString("base64url")})`;
     await saveAntworten(sql, token, saetze.map(([key, text, share = true]) => ({ key, text, share })), card);
   }
+  // An empty seat, to try out the guest's side without overwriting anyone.
+  await sql`INSERT INTO e23_treffen_gaeste (id, event, name, welt, token, tag) VALUES (${randomUUID()}, ${event}, ${FREI}, '', ${randomBytes(16).toString("base64url")}, ${randomBytes(6).toString("base64url")})`;
   const rare = seltenheit(guests.map((guest) => guest.card));
   const strong = [...BEISPIEL.paare].map((pair) => {
     const [a, b] = pair.wer.map((name) => guests.find((guest) => guest.name === name)!) as [(typeof guests)[number], (typeof guests)[number]];

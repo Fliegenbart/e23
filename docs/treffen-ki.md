@@ -89,7 +89,7 @@ Qwen 4 (35B-A3B, Q8_0) über llama.cpp auf dem Mac Studio, höchstens drei Begeg
 | nur Sätze | 37 | 23 (16) | 2 | 2 |
 | **beides** | 48 | 26 (17) | 2 | 1 |
 
-Dauer: Suche für 40 Gäste rund fünf Minuten, für 24 Gäste rund drei. Die Fragen kommen danach, je nach Auslastung des Rechners 15 bis 75 Sekunden je Paar bei drei gleichzeitig.
+Dauer: Suche für 40 Gäste rund fünf Minuten, für 24 Gäste rund drei. Die Fragen kommen danach, je nach Auslastung des Rechners 15 bis 100 Sekunden je Paar bei drei gleichzeitig.
 
 Was diese Zahlen nicht sagen:
 

@@ -586,7 +586,7 @@ body:has(.tr) {
   max-width: 44rem;
 }
 .tr-admin .tr-fuss {
-  margin-top: 4rem;
+  margin: 4rem auto 0;
   font-size: 0.85rem;
 }
 .tr .tr-fuss a {
@@ -748,6 +748,9 @@ body:has(.tr) {
 .tr-titelzeile h2 {
   margin: 0;
 }
+.tr-titelzeile + p {
+  margin-top: 0.7rem;
+}
 .tr-paare {
   margin: 1.4rem 0 0;
   padding: 0;
@@ -756,6 +759,7 @@ body:has(.tr) {
 }
 .tr-paar {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.8rem 1.6rem;
   padding: 1.5rem 0;
   border-bottom: 1px solid var(--line);
@@ -784,10 +788,11 @@ body:has(.tr) {
 }
 .tr-inhalt {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.2rem;
 }
 /* Read like text, edited like a field. */
-.tr .tr-inhalt > :is(input, textarea) {
+.tr .tr-inhalt > textarea {
   margin-inline: -0.6rem;
   width: calc(100% + 1.2rem);
   padding: 0.35rem 0.6rem;
@@ -796,15 +801,14 @@ body:has(.tr) {
   field-sizing: content;
   resize: none;
 }
-.tr .tr-inhalt > :is(input, textarea):is(:hover, :focus) {
+.tr .tr-inhalt > textarea:is(:hover, :focus) {
   border-color: var(--line);
   background: rgba(255, 255, 255, 0.7);
 }
-.tr .tr-inhalt > textarea {
+.tr .tr-inhalt > textarea:not(.tr-anlass) {
   font-size: 1.1rem;
 }
 .tr .tr-anlass {
-  color: var(--accent);
   font-weight: 700;
 }
 .tr .tr-anlass::placeholder {
@@ -918,7 +922,7 @@ body:has(.tr) {
 }
 @media (min-width: 48rem) {
   .tr-paar {
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
   .tr-verbunden {
     grid-column: 1 / -1;
@@ -928,6 +932,15 @@ body:has(.tr) {
   }
 }
 @media (max-width: 34rem) {
+  /* Eight numbers in one row instead of seven and a straggler. */
+  .tr-regler .tr-wahl:has(button:nth-child(8)) {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+  }
+  .tr-regler .tr-wahl button {
+    min-width: 0;
+    padding-inline: 0.6rem;
+  }
   .tr-events a {
     grid-template-columns: 1fr;
   }

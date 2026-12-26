@@ -21,7 +21,10 @@
   display: grid;
   grid-template-columns: repeat(2, 90mm);
   grid-auto-rows: 54mm;
-  place-content: center;
+  /* From the top on every sheet, so a stack can be cut in one go. */
+  place-content: start center;
+  box-sizing: border-box;
+  padding-top: 13mm;
   width: 210mm;
   height: 296.5mm;
   margin: 1.5rem auto;
@@ -81,7 +84,11 @@
   font-size: 2.6mm;
 }
 @media print {
+  body:has(.sch) {
+    background: none;
+  }
   .sch {
+    min-height: 0;
     padding: 0;
     background: none;
   }
@@ -90,6 +97,8 @@
   }
   .sch-seite {
     margin: 0;
-    break-after: page;
+  }
+  .sch-seite + .sch-seite {
+    break-before: page;
   }
 }

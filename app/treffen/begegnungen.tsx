@@ -30,15 +30,16 @@ function Paar({ link, a, b, schreibt, ki, hilfe }: { link: Verbindung; a: GastZe
         </p>
       </div>
       <div className="tr-inhalt">
-        <input
+        <textarea
           key={`h${link.hint}${link.anlass}`}
+          rows={1}
           className="tr-anlass"
           defaultValue={link.hint || link.anlass}
           maxLength={200}
           placeholder={herkunft[link.source] || "Was die beiden verbindet, ist nicht freigegeben"}
           aria-label={`Anlass für ${pair}`}
           onBlur={(e) => {
-            const text = e.target.value.trim();
+            const text = e.target.value.replace(/\s+/g, " ").trim();
             if (text !== (link.hint || link.anlass)) change({ hint: text === link.anlass ? "" : text });
           }}
         />
