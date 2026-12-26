@@ -10,8 +10,8 @@ import { treffenDb } from "@/lib/treffen-db";
  * the site password: it takes a task, hands back what the model said, or
  * reports that it could not. The site never calls the computer.
  *
- * What goes out through this door: answers without names, for events set
- * to the local AI only.
+ * What goes out through this door: answers without names, to the hosts' own
+ * computer. No AI service is involved, and there is no setting for one.
  */
 
 export const dynamic = "force-dynamic";
@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 
 const action = z.discriminatedUnion("action", [
-  z.strictObject({ action: z.literal("take") }),
+  z.strictObject({ action: z.literal("take"), live: z.boolean().default(false) }),
   z.strictObject({ action: z.literal("deliver"), job: z.uuid(), text: z.string().max(20_000) }),
   z.strictObject({ action: z.literal("fail"), job: z.uuid() }),
 ]);
@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return json({ error: "Ungültige Eingabe." }, 400);
   try {
     const sql = await treffenDb();
-    if (parsed.data.action === "take") return json((await nimm(sql)) ?? { job: null });
+    if (parsed.data.action === "take") return json((await nimm(sql, new Date(), parsed.data.live)) ?? { job: null });
     if (parsed.data.action === "fail") return json({ ok: await scheitere(sql, parsed.data.job) });
     try {
       return (await liefere(sql, parsed.data.job, parsed.data.text)) ? json({ ok: true }) : json({ error: "Diesen Auftrag gibt es nicht mehr." }, 404);

@@ -1,7 +1,7 @@
-"""Runs the Treffen worker once a minute and asks the app to delete expired events.
+"""Keeps the Zwirn worker running and asks the app to delete expired events.
 
 Everything comes from the environment (see compose.yml). Without LLAMA_URL and
-OLLAMA_URL only the tidy-up runs; guests then get questions from the fixed list.
+OLLAMA_URL only the tidy-up runs; suggestions then come from the board alone.
 """
 import json
 import os
@@ -37,23 +37,21 @@ def main():
                     "ollama_url": ollama,
                     "model": os.environ.get("OLLAMA_MODEL") or "qwen3.8:27b-q8_0",
                     "llama_url": llama,
-                    "llama_model": os.environ.get("LLAMA_MODEL") or "zwirn-qwen4-v1",
+                    "llama_model": os.environ.get("LLAMA_MODEL", ""),
+                    "parallel": int(os.environ.get("KI_PARALLEL") or 3),
                 },
                 f,
             )
     last_tidy = 0.0
-    quiet = False
+    worker = None
     while True:
-        if ollama or llama:
-            code = subprocess.run(["python3", "-u", "/opt/worker.py"], env={**os.environ, "E23_TREFFEN_CONFIG": CONFIG}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-            # The Mac may be off for days: say so once, not every minute.
-            if code.returncode == 0 or not quiet:
-                print(code.stdout, end="", flush=True)
-            quiet = code.returncode != 0
+        # It waits by itself while the Mac is off; it only ends when something is wrong.
+        if (ollama or llama) and (worker is None or worker.poll() is not None):
+            worker = subprocess.Popen(["python3", "-u", "/opt/worker.py"], env={**os.environ, "E23_TREFFEN_CONFIG": CONFIG})
         if time.time() - last_tidy > 3600:
             last_tidy = time.time()
             tidy()
-        time.sleep(60)
+        time.sleep(30)
 
 
 if __name__ == "__main__":

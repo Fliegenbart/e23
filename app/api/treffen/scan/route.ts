@@ -2,8 +2,8 @@ import { NextRequest } from "next/server";
 import { z } from "zod";
 import { failure, json, read } from "@/lib/feier-http";
 import { treffenDb } from "@/lib/treffen-db";
-import { ausPool, frageFuer } from "@/lib/treffen-ki";
-import { SCAN_LIMIT, countScans, findScan, gastByTag, gastByToken, pairQuestion, rateScan, saveScan } from "@/lib/treffen-store";
+import { frageFuer } from "@/lib/treffen-begegnung";
+import { SCAN_LIMIT, countScans, findScan, gastByTag, gastByToken, rateScan, saveScan } from "@/lib/treffen-store";
 
 export const dynamic = "force-dynamic";
 /** Writing a question can take a few seconds. */
@@ -31,11 +31,7 @@ export async function POST(req: NextRequest) {
     let scan = await findScan(sql, scanner.id, scanned.id);
     if (!scan) {
       if ((await countScans(sql, scanner.id)) >= SCAN_LIMIT) return json({ error: "limit" }, 429);
-      const pair = [scanner.id, scanned.id].sort().join(":");
-      // A question written beforehand for these two comes first. Only an event that chose the
-      // cloud service has one written now; without AI it is always a general opener.
-      const ready = scanner.ki === "aus" ? "" : await pairQuestion(sql, scanner.id, scanned.id);
-      const written = ready ? { question: ready, source: "ki" as const } : scanner.ki === "extern" ? await frageFuer(pair, scanner.answers, scanned.answers) : ausPool(pair);
+      const written = await frageFuer(sql, scanner, scanned);
       scan = await saveScan(sql, { event: scanner.event, scanner: scanner.id, scanned: scanned.id, ...written });
     }
     return json({ scan: scan.id, name: firstName(scanned.name), question: scan.question, rating: scan.rating });

@@ -1,7 +1,7 @@
 .gl {
   --ink: #1f2430;
   --paper: #fdf7ec;
-  --accent: #f0503f;
+  --accent: #d8402f;
   --muted: rgba(31, 36, 48, 0.62);
   --glass: rgba(255, 255, 255, 0.78);
   --hair: rgba(31, 36, 48, 0.1);
@@ -15,7 +15,7 @@
     radial-gradient(50vh 50vh at 3% 98%, #fff0b8 0%, transparent 70%),
     var(--paper);
   color: var(--ink);
-  font-family: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", Manrope, system-ui, sans-serif;
+  font-family: "Sora", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
 }
@@ -47,7 +47,6 @@
   margin: -0.62em 0 0 0.85em;
   font-size: clamp(0.68rem, 0.82vw, 0.95rem);
   font-weight: 500;
-  letter-spacing: -0.005em;
   line-height: 1.25;
   white-space: nowrap;
   text-shadow: 0 0 8px #fff, 0 0 3px #fff, 0 0 2px #fff;
@@ -69,7 +68,6 @@
   backdrop-filter: blur(24px) saturate(180%);
   font-size: clamp(0.95rem, 1.25vw, 1.4rem);
   font-weight: 600;
-  letter-spacing: -0.015em;
   text-shadow: none;
 }
 
@@ -97,9 +95,10 @@
   margin: 0;
 }
 .gl-mark {
-  font-size: 1.05rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-family: "Archivo", sans-serif;
+  font-size: 1.35rem;
+  font-stretch: 125%;
+  font-weight: 900;
 }
 .gl-mark span {
   color: var(--accent);
@@ -107,7 +106,6 @@
 .gl h1 {
   font-size: 1.05rem;
   font-weight: 500;
-  letter-spacing: -0.01em;
   color: var(--muted);
 }
 .gl-quiet {
@@ -118,7 +116,7 @@
 .gl-focus {
   left: var(--pad);
   bottom: calc(var(--pad) + 5.2rem);
-  width: min(24vw, 28rem);
+  width: min(30vw, 36rem);
   pointer-events: none;
 }
 .gl-focus > * {
@@ -129,10 +127,11 @@
   animation: gl-rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .gl h2 {
-  font-size: clamp(2rem, 3.5vw, 4.2rem);
-  font-weight: 700;
-  letter-spacing: -0.035em;
-  line-height: 1.02;
+  font-family: "Archivo", sans-serif;
+  font-size: clamp(1.6rem, 2.6vw, 3.2rem);
+  font-stretch: 125%;
+  font-weight: 800;
+  line-height: 1.05;
   text-wrap: balance;
 }
 .gl h2 em {
@@ -141,11 +140,11 @@
   color: var(--muted);
 }
 .gl-hero p {
+  max-width: 28rem;
   margin-top: 1.1rem;
   color: var(--muted);
   font-size: clamp(0.95rem, 1.1vw, 1.25rem);
   line-height: 1.4;
-  letter-spacing: -0.01em;
   text-wrap: pretty;
 }
 .gl-card {
@@ -158,8 +157,7 @@
   box-shadow: 0 24px 70px rgba(90, 68, 32, 0.16);
 }
 .gl-card h2 {
-  font-size: clamp(1.6rem, 2.3vw, 2.8rem);
-  letter-spacing: -0.03em;
+  font-size: clamp(1.3rem, 1.9vw, 2.3rem);
 }
 .gl-card p {
   margin-top: 0.9rem;
@@ -178,7 +176,6 @@
   padding: 0;
   list-style: none;
   font-size: clamp(1rem, 1.15vw, 1.3rem);
-  letter-spacing: -0.01em;
 }
 .gl-met li {
   display: grid;
@@ -274,7 +271,6 @@
   color: inherit;
   font: inherit;
   font-size: clamp(1rem, 1.15vw, 1.25rem);
-  letter-spacing: -0.01em;
   outline: none;
 }
 .gl-find input::placeholder {
@@ -309,7 +305,6 @@
   color: inherit;
   font: inherit;
   font-size: clamp(1rem, 1.15vw, 1.25rem);
-  letter-spacing: -0.01em;
   text-align: left;
   cursor: pointer;
 }
@@ -334,16 +329,16 @@
   gap: 0.15rem;
 }
 .gl-stats dd {
+  font-family: "Archivo", sans-serif;
   font-size: clamp(1.4rem, 2vw, 2.4rem);
-  font-weight: 600;
-  letter-spacing: -0.03em;
+  font-stretch: 110%;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
 .gl-stats dt {
   color: var(--muted);
   font-size: 0.82rem;
-  letter-spacing: -0.005em;
 }
 
 @keyframes gl-arrive {
@@ -417,7 +412,7 @@
   border: 1px solid rgba(31, 36, 48, 0.12);
   backdrop-filter: blur(24px) saturate(1.4);
   -webkit-backdrop-filter: blur(24px) saturate(1.4);
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Manrope, system-ui, sans-serif;
+  font-family: "Sora", system-ui, sans-serif;
 }
 .gl-switch button {
   appearance: none;

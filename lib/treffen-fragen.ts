@@ -1,4 +1,5 @@
 import type { Kreis } from "@/lib/feier-kreis";
+
 /**
  * What a guest is asked before an event, and what of it may reach someone
  * else. Shared by the form, the interfaces and the question writer.
@@ -6,27 +7,35 @@ import type { Kreis } from "@/lib/feier-kreis";
  * The promise to guests: every answer helps to bring people together, but
  * only answers they release themselves can ever turn into a question on
  * another guest's phone or, with what connects the two, on the big screen.
+ *
+ * Beginnings of sentences rather than questions: they are easier to answer
+ * and bring out something concrete. None of them asks for a job. The keys
+ * are what is stored, so they stay when the wording changes.
  */
 export const bogen = [
   {
-    key: "arbeit",
-    frage: "Womit befasst du dich gerade?",
-    hilfe: "Beruflich oder als eigenes Projekt. Ein, zwei Sätze reichen.",
+    key: "thema",
+    anfang: "Ich könnte stundenlang reden über …",
+    hilfe: "Alte Landkarten, den perfekten Pizzateig, Nachtzüge: alles gilt.",
+    nachfrage: "Was genau daran? Je genauer, desto besser die Frage.",
   },
   {
-    key: "thema",
-    frage: "Welches Thema lässt dich gerade nicht los?",
-    hilfe: "Muss nichts mit deinem Beruf zu tun haben.",
+    key: "arbeit",
+    anfang: "Gerade tüftle ich an …",
+    hilfe: "Im Beruf, im Garten oder nur im Kopf.",
+    nachfrage: "Und was daran ist gerade knifflig?",
   },
   {
     key: "suche",
-    frage: "Wobei könntest du gerade einen guten Rat oder Kontakt gebrauchen?",
-    hilfe: "",
+    anfang: "Ich wollte schon immer mal jemanden fragen, …",
+    hilfe: "Wie man mit dem Imkern anfängt, zum Beispiel. Vielleicht ist genau dieser Mensch da.",
+    nachfrage: "Und warum gerade das?",
   },
   {
     key: "privat",
-    frage: "Was sollte man über dich wissen, das in keinem Lebenslauf steht?",
-    hilfe: "",
+    anfang: "Man sieht es mir nicht an, aber ich …",
+    hilfe: "Nur, was du gern erzählst.",
+    nachfrage: "Wie kam es dazu?",
   },
 ] as const;
 
@@ -42,6 +51,9 @@ export type Antwort = {
 
 export const ANTWORT_MAX = 400;
 
+/** Too short to ask anything particular about ("Fußball"): the form then asks back once, and leaves it at that. */
+export const knapp = (text: string) => text.trim() !== "" && text.trim().split(/\s+/).length < 4;
+
 /** Stored answers, read defensively: the column is plain JSON. */
 export function antworten(value: unknown): Antwort[] {
   if (!Array.isArray(value)) return [];
@@ -53,17 +65,8 @@ export function antworten(value: unknown): Antwort[] {
   });
 }
 
-/**
- * Everything the question writer may see for one scan. The person scanning
- * reads the question, so their own answers may all be used; of the person
- * being scanned only what they released. Unreleased answers never leave
- * this function, so no wording of a prompt can leak them.
- */
-export function material(scanner: Antwort[], scanned: Antwort[]) {
-  const label = (key: BogenKey) => bogen.find((entry) => entry.key === key)!.frage;
-  const lines = (list: Antwort[]) => list.map((entry) => ({ frage: label(entry.key), antwort: entry.text }));
-  return { du: lines(scanner), gegenueber: lines(scanned.filter((entry) => entry.share)) };
-}
+/** Answers the way every model gets them: the beginning we gave, and how the guest went on. */
+export const saetze = (list: Antwort[]) => list.map((entry) => ({ satzanfang: bogen.find(({ key }) => key === entry.key)!.anfang, antwort: entry.text }));
 
 /** Three steps, because "wie gut war die Frage" needs no finer scale at a party. */
 export const bewertungen = [
@@ -102,18 +105,6 @@ export const einstiege = [
   "Was haben wir beide wohl gemeinsam, ohne es zu wissen? Lass uns drei Dinge finden.",
   "Was hat dich zuletzt so begeistert, dass du die Zeit vergessen hast?",
 ];
-
-/**
- * One scan in three gets a general opener even when both guests have
- * answered, so an evening is not made of tailored questions only. Decided
- * by the pair, so the same two people always get the same kind.
- */
-export function ausListe(pair: string): boolean {
-  let seed = 2166136261;
-  for (let i = 0; i < pair.length; i++) seed = Math.imul(seed ^ pair.charCodeAt(i), 16777619) >>> 0;
-  // The low bits pick the opener itself; these decide independently of them.
-  return (seed >>> 16) % 3 === 0;
-}
 
 /** What the big screen shows of an event; the circle and the globe read the same thing. */
 export type Welt = {

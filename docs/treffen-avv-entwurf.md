@@ -1,6 +1,6 @@
 # Treffen: Unterlagen für den Kunden (Entwurf)
 
-Stand: 17. Dezember 2026. **Entwurf, nicht rechtlich geprüft.** Gedacht als Vorlage für die Juristin oder den Datenschutzbeauftragten des Kunden und für unseren eigenen Anwalt. Eckige Klammern sind noch auszufüllen.
+Stand: 26. Dezember 2026. **Entwurf, nicht rechtlich geprüft.** Gedacht als Vorlage für die Juristin oder den Datenschutzbeauftragten des Kunden und für unseren eigenen Anwalt. Eckige Klammern sind noch auszufüllen.
 
 ## 1. Rollen
 
@@ -17,7 +17,7 @@ Bereitstellung eines Werkzeugs, das Gäste einer Veranstaltung miteinander ins G
 | Daten | Zweck | Quelle |
 | --- | --- | --- |
 | Name, optional „Welt“ (Branche, Bereich, Ort) | Gästeliste, Namensschild, großer Bildschirm | Kunde |
-| Antworten auf vier Fragen, Freigabe je Antwort, optional Profil-Link, Zeitpunkt der Einwilligung | Vorschläge und Gesprächseinstiege | Gast, freiwillig |
+| Angetippte Themen und Vorlieben im Gespräch, bis zu vier Sätze mit Freigabe je Satz, Zeitpunkt der Einwilligung | Vorschläge und Gesprächseinstiege | Gast, freiwillig |
 | Check-in, Scans (wer wessen Schild), gestellte Frage, Bewertung | Ablauf am Abend, Anzeige stattgefundener Gespräche | Nutzung |
 
 Keine E-Mail-Adressen, keine Standortdaten, kein Abruf von Profilen. Besondere Kategorien (Art. 9 DSGVO) werden nicht abgefragt; Freitext kann sie enthalten, darauf weist das Formular nicht hin: [prüfen, ob ein Hinweis nötig ist].
@@ -26,19 +26,17 @@ Keine E-Mail-Adressen, keine Standortdaten, kein Abruf von Profilen. Besondere K
 
 | Anbieter | Leistung | Ort | Vertrag |
 | --- | --- | --- | --- |
-| Vercel Inc. | Hosting der Anwendung | Funktionen in Frankfurt (fra1); Auslieferung weltweit | [DPA und SCC prüfen] |
-| Neon | Datenbank | [Region prüfen] | [DPA prüfen] |
-| Anthropic PBC | nur in der Betriebsart „KI-Dienst (Claude)“: Lesen aller Antworten ohne Namen, Vorschlagen von Begegnungen, Schreiben der Fragen | USA | [DPA, SCC, Zero-Retention prüfen] |
+| Hetzner Online GmbH | Server für Anwendung und Datenbank | [Standort des Servers eintragen] | [AVV abschließen] |
 
-In den Betriebsarten „Ohne KI“ und „KI auf eigenem Rechner“ geht nichts an Anthropic. Im zweiten Fall liest ein Sprachmodell auf einem Rechner des Auftragsverarbeiters ([Standort]) die Antworten ohne Namen; sie werden dort nicht gespeichert.
+Ein KI-Dienst ist nicht beteiligt. In der Betriebsart mit KI liest ein Sprachmodell auf einem Rechner des Auftragsverarbeiters ([Standort]) die Angaben ohne Namen; sie werden dort nicht gespeichert. Die Verbindung zwischen Server und Rechner läuft verschlüsselt über Tailscale. [Prüfen, ob Tailscale Inc. als Anbieter der Verbindungsvermittlung zu nennen ist; Inhalte sind Ende zu Ende verschlüsselt.]
 
 ## 5. Technische und organisatorische Maßnahmen
 
 - **Zugang Gastgeber:** je Veranstaltung ein eigener, nicht erratbarer Link (192 Bit). Er öffnet nur diese Veranstaltung. Kein Zugriff auf andere Veranstaltungen oder die übrige Seite.
 - **Zugang Gäste:** persönlicher Link je Gast; ein Namensschild-Code verrät ohne diesen Link nichts.
-- **Vertraulichkeit der Antworten:** Gastgeber und Betreiberoberfläche zeigen nie den Wortlaut von Antworten. An das Sprachmodell gehen Antworten ohne Namen. Wer zu wem passt, entscheiden feste Regeln, kein Modell. In Anlass und Frage einer Verbindung fließt nur, was der Gast freigegeben hat; beides lesen die Gastgeber vor der Übernahme; danach steht es bei den beiden Gästen und auf dem großen Bildschirm. Jeder Gast kann Vorschläge streichen.
-- **Trennung:** eigene Tabellen; eine eigene Datenbank ist vorbereitet (`TREFFEN_DATABASE_URL`). [Vor dem ersten Kundeneinsatz einrichten.]
-- **Löschung:** automatisch 24 Stunden nach Ende; jederzeit durch Gast (eigene Antworten) und Gastgeber (ganze Veranstaltung). [Aufbewahrung in Datenbank-Sicherungen des Anbieters prüfen.]
+- **Vertraulichkeit der Angaben:** Gastgeber und Betreiberoberfläche zeigen nie den Wortlaut von Sätzen. An das Sprachmodell gehen sie ohne Namen. Wer zu wem passt, rechnet eine feste Formel aus; das Modell liefert dafür nur Zahlen. In Anlass und Frage fließt nur, was der Gast angetippt oder freigegeben hat. Bei vorgeschlagenen Begegnungen lesen die Gastgeber beides vor der Freigabe; danach steht es bei den beiden Gästen und auf dem großen Bildschirm. Jeder Gast kann Vorschläge streichen.
+- **Trennung:** je Kunde eigene Anwendung, eigene Datenbank, eigene Schlüssel, eigenes Netz.
+- **Löschung:** automatisch 24 Stunden nach Ende; jederzeit durch Gast (eigene Angaben) und Gastgeber (ganze Veranstaltung). [Sicherungen des Servers regeln.]
 - **Transport:** ausschließlich TLS.
 - **Protokolle:** keine Antworten oder Namen in Anwendungsprotokollen.
 - **Offen:** kein Protokoll, wer wann als Gastgeber zugegriffen hat; keine getrennte Testumgebung; kein Notfall- und Meldeprozess schriftlich. [Ergänzen.]
@@ -49,4 +47,4 @@ Verarbeitung nur auf dokumentierte Weisung; Vertraulichkeit; Unterstützung bei 
 
 ## 7. Information der Gäste
 
-Der Text unter `/treffen/datenschutz` ist der Entwurf der Datenschutzhinweise. Der Kunde ergänzt in der Einladung seine Kontaktstelle. Rechtsgrundlagen dort: Einwilligung für den Fragebogen, berechtigtes Interesse für Name und Bildschirm. [Prüfen, insbesondere für Beschäftigte des Kunden.]
+Der Text unter `/treffen/datenschutz` ist der Entwurf der Datenschutzhinweise. Der Kunde ergänzt in der Einladung seine Kontaktstelle. Rechtsgrundlagen dort: Einwilligung für die eigenen Angaben, berechtigtes Interesse für Name und Bildschirm. [Prüfen, insbesondere für Beschäftigte des Kunden.]

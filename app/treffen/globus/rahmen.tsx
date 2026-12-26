@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef } from "react";
+import "../treffen.css";
 import "./globus.css";
 
 type Gast = { id: string; name: string; present?: boolean };
@@ -112,7 +113,7 @@ export function Rahmen({
 
       <header className="gl-top">
         <p className="gl-mark">
-          E23<span>.</span>
+          Zwirn<span>.</span>
         </p>
         <h1>{name || "Treffen"}</h1>
       </header>

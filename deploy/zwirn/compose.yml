@@ -30,8 +30,6 @@ services:
       TREFFEN_DATABASE_URL: postgres://zwirn:${DB_PASSWORD}@db:5432/zwirn
       TREFFEN_WORKER_KEY: ${TREFFEN_WORKER_KEY:?}
       CRON_SECRET: ${CRON_SECRET:?}
-      # Only for events set to the AI service (Claude). Empty: that way cannot be used.
-      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     ports:
       # Only on the machine itself; the reverse proxy in front adds HTTPS.
       # A proxy that runs in a container cannot reach 127.0.0.1: BIND=172.17.0.1 (docker0) then.
@@ -45,12 +43,14 @@ services:
     environment:
       TREFFEN_WORKER_KEY: ${TREFFEN_WORKER_KEY:?}
       CRON_SECRET: ${CRON_SECRET:?}
-      # The Mac Studio's Tailscale address, e.g. http://100.x.y.z:11435. Empty: no reading, fixed questions only.
+      # Where the language model runs, on hardware of your own: the Mac Studio's Tailscale address, e.g. http://100.x.y.z:11435.
+      # Both empty: no reading; suggestions come from the board alone.
       OLLAMA_URL: ${OLLAMA_URL:-}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-}
-      # The trained Qwen 4 on the same Mac (worker/install-qwen4.sh). Goes first when set.
+      # Any server with the OpenAI chat format instead of Ollama (llama.cpp, vLLM). Goes first when set; without a model name it takes the one on offer.
       LLAMA_URL: ${LLAMA_URL:-}
       LLAMA_MODEL: ${LLAMA_MODEL:-}
+      KI_PARALLEL: ${KI_PARALLEL:-}
 
 volumes:
   db:

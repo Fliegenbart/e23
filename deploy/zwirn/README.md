@@ -1,6 +1,6 @@
 # Zwirn auf dem eigenen Server
 
-Stand: 17. Dezember 2026.
+Stand: 26. Dezember 2026.
 
 Zwirn läuft hier als eigenes Produkt: nur die Seiten des Werkzeugs, nichts von der E23-Seite. Jeder Kunde bekommt eine eigene App, eine eigene Datenbank und eigene Schlüssel. Zwischen Kunden wird nichts geteilt außer dem Programm selbst.
 
@@ -10,10 +10,10 @@ Zwirn läuft hier als eigenes Produkt: nur die Seiten des Werkzeugs, nichts von 
 | --- | --- | --- |
 | `app` | Das Werkzeug (Next.js, gebaut mit `ZWIRN=1`) | Container, nur auf `127.0.0.1:<Port>` (oder `BIND`, siehe unten) |
 | `db` | Postgres 17, eigenes Volume | Container, ohne Port nach außen |
-| `worker` | Holt Aufträge bei der App ab, fragt Qwen auf dem Mac Studio über Tailscale, löscht stündlich Abgelaufenes | Container |
+| `worker` | Holt Aufträge bei der App ab, legt sie dem Modell auf dem Mac Studio vor (Tailscale), löscht stündlich Abgelaufenes | Container |
 | Reverse-Proxy | HTTPS und Adresse → Port | auf dem Server (Caddy, nginx, Traefik) |
 
-Die Antworten der Gäste verlassen den Server nur in Richtung Mac Studio, ohne Namen, über Tailscale.
+Die Angaben der Gäste verlassen den Server nur in Richtung Mac Studio, ohne Namen, über Tailscale. Einen Weg zu einem KI-Dienst gibt es im Programm nicht.
 
 ## Voraussetzungen
 
@@ -34,7 +34,7 @@ sh deploy/zwirn/neu.sh e23 3101 http://<Tailscale-Adresse des Mac>:11435
 
 Das Skript baut die Images, legt `/opt/zwirn/e23/.env` mit frisch gewürfelten Schlüsseln an (nur für root lesbar) und startet die drei Container als Projekt `zwirn-e23`. Das Passwort für die Gastgeber steht in dieser Datei unter `SITE_PASSWORD`.
 
-Weitere Kunden: anderer Name, anderer Port (`aeb 3102`). Ohne dritte Angabe läuft der Kunde ohne Modell; Gäste bekommen dann Fragen aus der festen Liste.
+Weitere Kunden: anderer Name, anderer Port (`aeb 3102`). Ohne dritte Angabe läuft der Kunde ohne Modell; Begegnungen entstehen dann aus den angetippten Themen, Fragen kommen aus dem geschriebenen Vorrat.
 
 Meldet Docker `all predefined address pools have been fully subnetted`, sind auf dem Server alle Netzbereiche vergeben. Dann den Aufruf mit `SUBNET=10.231.1.0/28` davor wiederholen; `neu.sh` trägt den Bereich in die `.env` ein, solange dort keiner steht. Je Kunde ein anderer freier Bereich (`10.231.2.0/28`, …). Welche belegt sind, zeigt `docker network inspect $(docker network ls -q) --format '{{range .IPAM.Config}}{{.Subnet}} {{end}}{{.Name}}'`.
 
@@ -78,28 +78,19 @@ Sicherungen enthalten Gästedaten. Veranstaltungen löschen sich 24 Stunden nach
 
 ## Wenn der Mac Studio aus ist
 
-Nichts geht kaputt. Aufträge bleiben liegen, der Abholer meldet es einmal im Protokoll und versucht es jede Minute neu. Bis dahin bekommen Gäste Fragen aus der festen Liste, und in der Werkstatt steht, wie viele Fragebögen noch warten.
+Nichts geht kaputt. Eine begonnene Suche läuft weiter, sobald er wieder da ist. Die Gastgeber sehen auf ihrer Seite, dass er fehlt, und können sofort aus den angetippten Themen auswählen lassen. Beim Scannen bekommen Gäste die vorbereitete Frage oder eine aus dem Vorrat.
 
-## Qwen 4 statt Qwen 3.8
+## Das Modell
 
-Warum und wie viel besser: `docs/treffen-ki.md`, Abschnitt „Welches Modell“.
+Gemessen und empfohlen ist Qwen 4 über llama.cpp (`docs/treffen-ki.md`).
 
 1. Auf dem Mac Studio den Dienst einrichten: `worker/README.md`, Abschnitt „Qwen 4 für Zwirn“.
 2. Ihn im Tailnet erreichbar machen, wie bei Ollama auf einem eigenen Port:
    `tailscale serve --bg --tcp 11438 tcp://127.0.0.1:11437` (rückgängig: `tailscale serve --tcp=11438 off`). Er hat kein Passwort, also in den Tailscale-ACLs nur für den Server freigeben.
-3. Vom Server aus prüfen: `curl http://<Tailscale-Adresse des Mac>:11438/v1/models` nennt `zwirn-qwen4-v1`.
+3. Vom Server aus prüfen: `curl http://<Tailscale-Adresse des Mac>:11438/v1/models` nennt das Modell.
 4. In der `.env` des Kunden `LLAMA_URL=http://<Tailscale-Adresse des Mac>:11438` eintragen und `neu.sh` noch einmal starten. Bei einem neuen Kunden `LLAMA_URL=…` vor den ersten Aufruf setzen.
 
-`LLAMA_URL` geht vor `OLLAMA_URL`. Zurück zu Qwen 3.8: den Wert leeren und `neu.sh` noch einmal starten. Schon gelesene Profile bleiben, bis die Gastgeber neu lesen lassen. Ist Qwen 4 nicht erreichbar, bleiben die Aufträge liegen; auf Qwen 3.8 weicht der Abholer nicht von selbst aus.
-
-## KI-Dienst (Claude) statt eigenem Rechner
-
-Je Veranstaltung wählbar: Claude liest alle Fragebögen ohne Namen, schlägt Begegnungen vor und schreibt die Fragen (`docs/treffen-ki.md`, Abschnitt „Der Weg über den KI-Dienst“). Der Mac Studio wird dafür nicht gebraucht.
-
-1. In der Anthropic-Konsole einen Schlüssel für diesen Kunden anlegen.
-2. In der `.env` des Kunden `ANTHROPIC_API_KEY=…` eintragen (die Datei ist nur für root lesbar; den Schlüssel nirgends sonst ablegen) und `neu.sh` noch einmal starten.
-
-Ohne Schlüssel lässt sich die Betriebsart wählen, aber „Begegnungen vorschlagen“ meldet, dass er fehlt. Vor dem ersten Einsatz mit echten Gästen: Vertrag zur Auftragsverarbeitung mit Anthropic und die Hinweise für Gäste prüfen (`docs/treffen-datenschutz.md`).
+`LLAMA_URL` geht vor `OLLAMA_URL`. `LLAMA_MODEL` kann leer bleiben; gefragt wird dann das Modell, das der Dienst anbietet. Steht dort noch ein alter Name, den der Dienst nicht mehr führt, wird nichts abgeholt: leeren. `KI_PARALLEL` sagt, wie viele Aufträge gleichzeitig laufen (voreingestellt 3).
 
 ## Was dieses Paket nicht enthält
 
@@ -108,8 +99,6 @@ Ohne Schlüssel lässt sich die Betriebsart wählen, aber „Begegnungen vorschl
 
 ## Geprüft und nicht geprüft
 
-Geprüft am 17.12.2026 auf einem echten Server (nginx im Container, Modell `qwen3.8:27b-q8_0` über Tailscale): beide Images, `neu.sh`, Anmeldung über HTTPS, Anlegen, Gäste, zwei Fragebögen über die persönlichen Links, Lesen, Verbindung bilden, Fragen. Keine Antwort des Modells wurde abgelehnt.
+Auf dem echten Server liefen am 17. und 18.12.2026 frühere Fassungen: Images, `neu.sh`, Anmeldung über HTTPS, Gäste, Antworten, Vorschläge, Fragen.
 
-Zuvor ohne Container gegen Postgres 16 mit einem Platzhalter-Modell geprüft: Scan, Streichen, automatisches Löschen; fremde Seiten der E23-Seite antworten mit 404.
-
-Nicht geprüft: Scan und automatisches Löschen auf dem Server, eine größere Gästezahl, ein zweiter Kunde, das Zurückspielen einer Sicherung.
+Die Fassung vom 26.12.2026 ist auf einem Mac geprüft: Produktbau, Postgres 16, Abholer, Qwen 4 auf dem Mac Studio, ein ganzer Abend mit 24 erfundenen Gästen. Auf dem Server und in den Containern lief sie noch nicht. Nicht geprüft sind außerdem eine große Gästezahl, ein zweiter Kunde und das Zurückspielen einer Sicherung.
