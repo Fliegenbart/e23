@@ -10,31 +10,28 @@ Zwirn läuft hier als eigenes Produkt: nur die Seiten des Werkzeugs, nichts von 
 | --- | --- | --- |
 | `app` | Das Werkzeug (Next.js, gebaut mit `ZWIRN=1`) | Container, nur auf `127.0.0.1:<Port>` (oder `BIND`, siehe unten) |
 | `db` | Postgres 17, eigenes Volume | Container, ohne Port nach außen |
-| `worker` | Holt Aufträge bei der App ab, legt sie dem Modell auf dem Mac Studio vor (Tailscale), löscht stündlich Abgelaufenes | Container |
+| `worker` | Löscht stündlich Abgelaufenes. Holt außerdem Aufträge ab, wenn er selbst ein Modell erreicht (siehe „Das Modell“) | Container |
+| Abholer und Modell | Der Abholer holt Aufträge über HTTPS bei der App ab und legt sie dem Modell auf demselben Rechner vor | Mac Studio, zwei Dienste von launchd |
 | Reverse-Proxy | HTTPS und Adresse → Port | auf dem Server (Caddy, nginx, Traefik) |
 
-Die Angaben der Gäste verlassen den Server nur in Richtung Mac Studio, ohne Namen, über Tailscale. Einen Weg zu einem KI-Dienst gibt es im Programm nicht.
+Die Angaben der Gäste verlassen den Server nur in Richtung Mac Studio, ohne Namen, über HTTPS. Der Mac fragt nach; von außen erreichbar ist er dafür nicht. Einen Weg zu einem KI-Dienst gibt es im Programm nicht.
 
 ## Voraussetzungen
 
 - Docker mit Compose auf dem Server, `openssl`
 - Dieses Repository auf dem Server (`git clone`), z. B. unter `/opt/zwirn/src`
-- Tailscale auf dem Server und auf dem Mac Studio
-- Auf dem Mac Studio muss Ollama im Tailnet erreichbar sein. Standard ist nur `127.0.0.1`, und das bleibt so; Tailscale reicht einen eigenen Port dorthin durch:
-  `tailscale serve --bg --tcp 11435 tcp://127.0.0.1:11434` (rückgängig: `tailscale serve --tcp=11435 off`). `OLLAMA_HOST 0.0.0.0` würde Ollama ohne Passwort auch im WLAN öffnen. Port 11435, weil 11434 im Tailnet schon von einem anderen Dienst belegt sein kann (`tailscale serve status`).
-- Ollama hat kein Passwort: In den Tailscale-ACLs Port 11435 nur für den Server freigeben.
-- Prüfen vom Server aus: `curl http://<Tailscale-Adresse des Mac>:11435/api/tags` zeigt das Modell.
+- Für die KI ein eigener Rechner, der den Server über HTTPS erreicht (siehe „Das Modell“). Ohne ihn geht es auch.
 
 ## Einen Kunden anlegen
 
 ```sh
 cd /opt/zwirn/src
-sh deploy/zwirn/neu.sh e23 3101 http://<Tailscale-Adresse des Mac>:11435
+sh deploy/zwirn/neu.sh e23 3101
 ```
 
 Das Skript baut die Images, legt `/opt/zwirn/e23/.env` mit frisch gewürfelten Schlüsseln an (nur für root lesbar) und startet die drei Container als Projekt `zwirn-e23`. Das Passwort für die Gastgeber steht in dieser Datei unter `SITE_PASSWORD`.
 
-Weitere Kunden: anderer Name, anderer Port (`aeb 3102`). Ohne dritte Angabe läuft der Kunde ohne Modell; Begegnungen entstehen dann aus den angetippten Themen, Fragen kommen aus dem geschriebenen Vorrat.
+Weitere Kunden: anderer Name, anderer Port (`aeb 3102`). Solange kein Rechner mit Modell Aufträge abholt, läuft der Kunde ohne; Begegnungen entstehen dann aus den angetippten Themen, Fragen kommen aus dem geschriebenen Vorrat.
 
 Meldet Docker `all predefined address pools have been fully subnetted`, sind auf dem Server alle Netzbereiche vergeben. Dann den Aufruf mit `SUBNET=10.231.1.0/28` davor wiederholen; `neu.sh` trägt den Bereich in die `.env` ein, solange dort keiner steht. Je Kunde ein anderer freier Bereich (`10.231.2.0/28`, …). Welche belegt sind, zeigt `docker network inspect $(docker network ls -q) --format '{{range .IPAM.Config}}{{.Subnet}} {{end}}{{.Name}}'`.
 
@@ -84,13 +81,16 @@ Nichts geht kaputt. Eine begonnene Suche läuft weiter, sobald er wieder da ist.
 
 Gemessen und empfohlen ist Qwen 4 über llama.cpp (`docs/treffen-ki.md`).
 
-1. Auf dem Mac Studio den Dienst einrichten: `worker/README.md`, Abschnitt „Qwen 4 für Zwirn“.
-2. Ihn im Tailnet erreichbar machen, wie bei Ollama auf einem eigenen Port:
-   `tailscale serve --bg --tcp 11438 tcp://127.0.0.1:11437` (rückgängig: `tailscale serve --tcp=11438 off`). Er hat kein Passwort, also in den Tailscale-ACLs nur für den Server freigeben.
-3. Vom Server aus prüfen: `curl http://<Tailscale-Adresse des Mac>:11438/v1/models` nennt das Modell.
-4. In der `.env` des Kunden `LLAMA_URL=http://<Tailscale-Adresse des Mac>:11438` eintragen und `neu.sh` noch einmal starten. Bei einem neuen Kunden `LLAMA_URL=…` vor den ersten Aufruf setzen.
+1. Auf dem Mac Studio den Dienst mit dem Modell einrichten: `worker/README.md`, Abschnitt „Qwen 4 für Zwirn“.
+2. Dort die Konfiguration des Abholers anlegen, **bevor** `install-treffen.sh` läuft: `~/Library/Application Support/E23 Treffen/config.json` (nur für den eigenen Benutzer lesbar, `chmod 600`) mit
+   `url` (Adresse des Kunden, etwa `https://zwirn.labpulse.de`), `key` (`TREFFEN_WORKER_KEY` aus der `.env` des Kunden) und `llama_url` (`http://127.0.0.1:11437`). Fehlt die Datei, legt das Skript selbst eine an und übernimmt dabei Adresse und Schlüssel des Wand-Lesers, falls es ihn auf dem Rechner gibt. Der Abholer fragt dann bei der falschen Seite nach.
+3. `sh worker/install-treffen.sh`. Auf der Seite der Gastgeber steht danach unter „Begegnungen“, dass der Rechner da ist.
 
-`LLAMA_URL` geht vor `OLLAMA_URL`. `LLAMA_MODEL` kann leer bleiben; gefragt wird dann das Modell, das der Dienst anbietet. Steht dort noch ein alter Name, den der Dienst nicht mehr führt, wird nichts abgeholt: leeren. `KI_PARALLEL` sagt, wie viele Aufträge gleichzeitig laufen (voreingestellt 3).
+Ein Abholer bedient eine Adresse. Für einen zweiten Kunden braucht es einen zweiten mit eigener Konfiguration; das Skript richtet bisher nur einen ein.
+
+Der Container `worker` läuft weiter, weil er das Löschen anstößt. Ohne erreichbares Modell steht in seinem Protokoll „Das Modell ist nicht erreichbar“; das ist dann richtig so.
+
+Der andere Weg: Steht das Modell in einem Netz, das der Server selbst erreicht, kann der Container die Aufträge übernehmen. Dann in der `.env` des Kunden `LLAMA_URL` (oder `OLLAMA_URL`) eintragen und `neu.sh` noch einmal starten; bei einem neuen Kunden `LLAMA_URL=…` vor den ersten Aufruf setzen. Solche Dienste haben kein Passwort, also den Zugang im Netz auf den Server beschränken. `LLAMA_URL` geht vor `OLLAMA_URL`. `LLAMA_MODEL` kann leer bleiben; gefragt wird dann das Modell, das der Dienst anbietet. Steht dort noch ein alter Name, den der Dienst nicht mehr führt, wird nichts abgeholt: leeren. `KI_PARALLEL` sagt, wie viele Aufträge gleichzeitig laufen (voreingestellt 3).
 
 ## Was dieses Paket nicht enthält
 
@@ -101,4 +101,4 @@ Gemessen und empfohlen ist Qwen 4 über llama.cpp (`docs/treffen-ki.md`).
 
 Auf dem echten Server liefen am 17. und 18.12.2026 frühere Fassungen: Images, `neu.sh`, Anmeldung über HTTPS, Gäste, Antworten, Vorschläge, Fragen.
 
-Die Fassung vom 26.12.2026 ist auf einem Mac geprüft: Produktbau, Postgres 16, Abholer, Qwen 4 auf dem Mac Studio, ein ganzer Abend mit 24 erfundenen Gästen. Auf dem Server und in den Containern lief sie noch nicht. Nicht geprüft sind außerdem eine große Gästezahl, ein zweiter Kunde und das Zurückspielen einer Sicherung.
+Die Fassung vom 26.12.2026 ist auf einem Mac geprüft: Produktbau, Postgres 16, Abholer, Qwen 4 auf dem Mac Studio, ein ganzer Abend mit 24 erfundenen Gästen. Auf dem Server ist sie eingespielt, die Container laufen, und der Abholer auf dem Mac Studio meldet sich dort. Eine ganze Suche über den Server ist noch nicht geprüft. Nicht geprüft sind außerdem eine große Gästezahl, ein zweiter Kunde und das Zurückspielen einer Sicherung.

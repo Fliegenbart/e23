@@ -12,7 +12,7 @@ Zehn Minuten, ein Laptop, ein Handy, ein Beamer. Alle Gäste sind erfunden.
 
 1. **Als Gast (Handy, 2 Minuten).** Im Beispielabend unter **Abend** bei Alex Muster „Handy verbinden“ klicken und den Code scannen. Themen antippen, einen Satz weiterschreiben, speichern. Sofort kommt eine Frage zurück, die einem jemand stellen könnte.
 2. **Als Gastgeber (Laptop, 3 Minuten).** Unter **Begegnungen** die Vorschläge durchgehen: wer, warum, welche Frage. „So lest ihr die Fäden“ aufklappen. Einen Vorschlag ändern, einen verwerfen, den Rest freigeben.
-3. **Der Abend (3 Minuten).** Unter **Abend** jemanden abhaken und auf dem Bildschirm aufleuchten lassen. Ein Namensschild vom Bildschirm der Druckansicht scannen: Die Frage steht auf dem Handy.
+3. **Der Abend (3 Minuten).** Unter **Abend** jemanden abhaken und auf dem Bildschirm aufleuchten lassen. Ein Namensschild vom Bildschirm der Druckansicht scannen: Die Frage steht auf dem Handy. Wer mag, zeigt „Persönlich vorstellen“: zwei Gastgeber mit je drei Paaren und einem Satz für den Anfang. Das ist freiwillig; ohne eingetragene Gastgeber (Einstellungen) gibt es die Liste nicht.
 4. **Danach (1 Minute).** **Rückblick**: was stattgefunden hat und welche Fragen getragen haben. Nur Summen, keine einzelnen Gäste.
 
 ## Die drei Fragen, die kommen werden

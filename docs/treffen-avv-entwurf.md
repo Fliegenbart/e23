@@ -17,6 +17,7 @@ Bereitstellung eines Werkzeugs, das Gäste einer Veranstaltung miteinander ins G
 | Daten | Zweck | Quelle |
 | --- | --- | --- |
 | Name, optional „Welt“ (Branche, Bereich, Ort) | Gästeliste, Namensschild, großer Bildschirm | Kunde |
+| Optional: Namen von Gastgebern, die Gäste persönlich vorstellen | Liste, wer wen vorstellt und ob es geschehen ist | Kunde |
 | Angetippte Themen und Vorlieben im Gespräch, bis zu vier Sätze mit Freigabe je Satz, Zeitpunkt der Einwilligung | Vorschläge und Gesprächseinstiege | Gast, freiwillig |
 | Check-in, Scans (wer wessen Schild), gestellte Frage, Bewertung | Ablauf am Abend, Anzeige stattgefundener Gespräche | Nutzung |
 
@@ -28,7 +29,7 @@ Keine E-Mail-Adressen, keine Standortdaten, kein Abruf von Profilen. Besondere K
 | --- | --- | --- | --- |
 | Hetzner Online GmbH | Server für Anwendung und Datenbank | [Standort des Servers eintragen] | [AVV abschließen] |
 
-Ein KI-Dienst ist nicht beteiligt. In der Betriebsart mit KI liest ein Sprachmodell auf einem Rechner des Auftragsverarbeiters ([Standort]) die Angaben ohne Namen; sie werden dort nicht gespeichert. Die Verbindung zwischen Server und Rechner läuft verschlüsselt über Tailscale. [Prüfen, ob Tailscale Inc. als Anbieter der Verbindungsvermittlung zu nennen ist; Inhalte sind Ende zu Ende verschlüsselt.]
+Ein KI-Dienst ist nicht beteiligt. In der Betriebsart mit KI liest ein Sprachmodell auf einem Rechner des Auftragsverarbeiters ([Standort]) die Angaben ohne Namen; sie werden dort nicht gespeichert. Der Rechner holt die Aufträge über HTTPS beim Server ab; von außen erreichbar ist er dafür nicht.
 
 ## 5. Technische und organisatorische Maßnahmen
 

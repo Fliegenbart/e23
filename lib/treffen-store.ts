@@ -40,6 +40,8 @@ export type Treffen = {
   schwelle: number;
   /** When the event is over; everything is deleted FRIST_STUNDEN later. Null: nothing is deleted by itself. */
   ends_at: string | Date | null;
+  /** Who introduces guests to each other in person (treffen-vorstellen). Usually nobody is named. */
+  gastgeber: string[];
   guests: number;
   answered: number;
   checked_in: number;
@@ -98,7 +100,7 @@ export async function schema(sql: Sql) {
   // The first version of this table only allowed two kinds of work.
   await sql`ALTER TABLE e23_treffen_auftraege DROP CONSTRAINT IF EXISTS e23_treffen_auftraege_kind_check`;
   // Work of earlier versions that nobody does any more, and the notes one of them kept about guests.
-  await sql`DELETE FROM e23_treffen_auftraege WHERE kind NOT IN ('stimme','probe','frage','live')`;
+  await sql`DELETE FROM e23_treffen_auftraege WHERE kind NOT IN ('stimme','probe','frage','satz','live')`;
   await sql`ALTER TABLE e23_treffen_gaeste DROP COLUMN IF EXISTS profil`;
   // Answers no longer go to an AI service; events that did so are read on the hosts' own computer.
   await sql`UPDATE e23_treffen SET ki='lokal' WHERE ki NOT IN ('aus','lokal')`;
@@ -128,10 +130,16 @@ export async function schema(sql: Sql) {
   await sql`ALTER TABLE e23_treffen_verbindungen ADD COLUMN IF NOT EXISTS fassung integer NOT NULL DEFAULT 0`;
   // When a guest last got a taste of a question (app/api/treffen/kostprobe).
   await sql`ALTER TABLE e23_treffen_gaeste ADD COLUMN IF NOT EXISTS kost_at timestamptz`;
+  // Optional introductions in person (lib/treffen-vorstellen.ts): the hosts' names, which of them has a pair, and whether it is done.
+  await sql`ALTER TABLE e23_treffen ADD COLUMN IF NOT EXISTS gastgeber jsonb NOT NULL DEFAULT '[]'`;
+  await sql`ALTER TABLE e23_treffen_verbindungen ADD COLUMN IF NOT EXISTS vorsteller varchar(40) NOT NULL DEFAULT ''`;
+  await sql`ALTER TABLE e23_treffen_verbindungen ADD COLUMN IF NOT EXISTS vorgestellt boolean NOT NULL DEFAULT false`;
+  // What the host can say, written from released answers only, with {A} or {B} for whoever is introduced.
+  await sql`ALTER TABLE e23_treffen_verbindungen ADD COLUMN IF NOT EXISTS vorstellung text NOT NULL DEFAULT ''`;
 }
 
 export async function listTreffen(sql: Sql) {
-  return (await sql`SELECT t.id, t.name, t.day, t.ends_at, t.ki, t.host_key, t.pro_gast, t.schwelle,
+  return (await sql`SELECT t.id, t.name, t.day, t.ends_at, t.gastgeber, t.ki, t.host_key, t.pro_gast, t.schwelle,
     (SELECT count(*)::int FROM e23_treffen_gaeste g WHERE g.event=t.id) AS guests,
     (SELECT count(*)::int FROM e23_treffen_gaeste g WHERE g.event=t.id AND g.consent_at IS NOT NULL) AS answered,
     (SELECT count(*)::int FROM e23_treffen_gaeste g WHERE g.event=t.id AND g.checked_in_at IS NOT NULL) AS checked_in,
@@ -270,7 +278,7 @@ export async function saveAntworten(sql: Sql, token: string, answers: Antwort[],
 
 /** A refusal outlives the suggestion, so that it is not made again, but not a word of it does. */
 async function leereAbgelehnte(sql: Sql, event: string | null, guest: string | null = null) {
-  await sql`UPDATE e23_treffen_verbindungen SET anlass='', hint='', question='', fragen='[]'::jsonb, werte=NULL, kind='', strength=0 WHERE source='ki' AND declined AND (event=${event}::uuid OR a=${guest}::uuid OR b=${guest}::uuid)`;
+  await sql`UPDATE e23_treffen_verbindungen SET anlass='', hint='', question='', fragen='[]'::jsonb, vorstellung='', werte=NULL, kind='', strength=0 WHERE source='ki' AND declined AND (event=${event}::uuid OR a=${guest}::uuid OR b=${guest}::uuid)`;
 }
 
 async function vergissVorschlaege(sql: Sql, id: string) {
@@ -390,7 +398,7 @@ export async function setHinweis(sql: Sql, event: string, id: string, hint: stri
 /** Takes a connection away. One that was found by the search is remembered as turned down, or the next search would find it again. */
 export async function removeVerbindung(sql: Sql, event: string, id: string) {
   await sql`DELETE FROM e23_treffen_verbindungen WHERE id=${id} AND event=${event} AND source<>'ki'`;
-  await sql`UPDATE e23_treffen_verbindungen SET declined=true, verworfen=true, approved=false, anlass='', hint='', question='', fragen='[]'::jsonb, werte=NULL, kind='', strength=0 WHERE id=${id} AND event=${event}`;
+  await sql`UPDATE e23_treffen_verbindungen SET declined=true, verworfen=true, approved=false, anlass='', hint='', question='', fragen='[]'::jsonb, vorstellung='', werte=NULL, kind='', strength=0 WHERE id=${id} AND event=${event}`;
 }
 
 /**

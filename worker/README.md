@@ -66,8 +66,9 @@ Chat-Format von OpenAI (llama.cpp, vLLM, LM Studio) und Ollama.
 2. In der Veranstaltung „Begegnungen finden“ klicken. Der Abholer läuft
    ständig und fragt alle zwei Sekunden nach.
 
-Auf dem eigenen Server übernimmt das der Container `worker`; dort ist auf dem
-Mac nur das Modell nötig (`deploy/zwirn/README.md`).
+Für Zwirn auf dem eigenen Server zuerst die `config.json` anlegen, dann das
+Skript starten, sonst übernimmt es Adresse und Schlüssel der Wand
+(`deploy/zwirn/README.md`, Abschnitt „Das Modell“).
 
 Konfiguration in `~/Library/Application Support/E23 Treffen/config.json`:
 

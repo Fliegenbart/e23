@@ -7,6 +7,7 @@ import { beispielabend } from "@/lib/treffen-beispiel";
 import { treffenDb } from "@/lib/treffen-db";
 import { PRO_GAST_MAX } from "@/lib/treffen-faden";
 import { KI_MODI, addGaeste, addVerbindung, approveVerbindungen, clearZufall, createTreffen, deleteTreffen, fillVerbindungen, listTreffen, removeGast, removeVerbindung, setDa, setEnde, setFrage, setHinweis, setKi, setRegler, setWelt } from "@/lib/treffen-store";
+import { GASTGEBER_MAX, setGastgeber, setVorgestellt } from "@/lib/treffen-vorstellen";
 import { darf } from "@/lib/treffen-zugang";
 
 export const dynamic = "force-dynamic";
@@ -33,6 +34,8 @@ const input = z.union([
   z.object({ event, bilden: regler }),
   z.object({ event, link: z.uuid(), question: z.string().trim().max(240) }),
   z.object({ event, neu: z.uuid() }),
+  z.object({ event, gastgeber: z.array(z.string().trim().max(40)).max(GASTGEBER_MAX) }),
+  z.object({ event, link: z.uuid(), vorgestellt: z.boolean() }),
   /** Every suggestion with the version the hosts have on their screen. */
   z.object({ event, approve: z.array(z.object({ id: z.uuid(), fassung: z.number().int().min(0) })).min(1).max(2000) }),
 ]);
@@ -74,6 +77,8 @@ export async function POST(req: NextRequest) {
     else if ("ki" in data) await setKi(sql, data.event, data.ki);
     else if ("question" in data) await setFrage(sql, data.event, data.link, data.question);
     else if ("da" in data) await setDa(sql, data.event, data.guest, data.da);
+    else if ("gastgeber" in data) await setGastgeber(sql, data.event, data.gastgeber);
+    else if ("vorgestellt" in data) await setVorgestellt(sql, data.event, data.link, data.vorgestellt);
     else if ("finde" in data) return json({ added: await finde(sql, data.event, data.finde) });
     else if ("vorschau" in data) return json({ vorschau: await vorschau(sql, data.event, data.vorschau) });
     else if ("neu" in data) return (await schreibe(sql, data.event, data.neu)) ? json({ ok: true }) : json({ error: "invalid" }, 400);

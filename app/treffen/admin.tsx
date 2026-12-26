@@ -62,7 +62,7 @@ function Veranstaltung({ event, offen, host, hilfe }: { event: Treffen; offen: O
       {schritt === "gaeste" && <Gaeste event={event} guests={guests} hilfe={hilfe} />}
       {schritt === "einladen" && <Einladen event={event} guests={guests} hilfe={hilfe} />}
       {schritt === "begegnungen" && <Begegnungen event={event} offen={offen} hilfe={hilfe} />}
-      {schritt === "abend" && <Abend event={event} guests={guests} released={released} host={host} hilfe={hilfe} />}
+      {schritt === "abend" && <Abend event={event} guests={guests} released={released} vorstellen={offen.vorstellen} host={host} hilfe={hilfe} />}
       {schritt === "rueckblick" && <Rueckschau event={event} daten={offen.rueckblick} hilfe={hilfe} />}
       {schritt === "einstellungen" && <Einstellungen event={event} host={host} hilfe={hilfe} />}
       {schritt !== "einstellungen" && (

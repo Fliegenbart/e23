@@ -60,6 +60,8 @@ Die Gastgeber stellen zwei Dinge ein: wie viele Begegnungen je Gast und wie sich
 
 Erst wenn die Auswahl steht, schreibt das Modell je Paar einen Anlass und drei Fragen. Es sieht dabei nur Freigegebenes. Bis dahin, und wo kein Modell da ist, stehen Fragen aus einem von Hand geschriebenen Vorrat: sechs je Thema, 144 insgesamt (`lib/treffen-vorrat.ts`). Die Gastgeber lesen alles gegen, bevor es jemand sieht.
 
+Tragen die Gastgeber unter „Einstellungen“ Namen ein (freiwillig), bekommt jeder von ihnen für den Abend bis zu drei freigegebene Begegnungen, die er persönlich zusammenbringt. Verteilt wird nach fester Regel, gleichmäßig und auf verschiedene Gäste (`lib/treffen-vorstellen.ts`). Den Satz dafür schreibt das Modell aus Freigegebenem und ohne Namen; die setzt die Seite ein. Ohne Modell steht dort der Anlass. Ist niemand eingetragen, geschieht nichts davon.
+
 Freigeben können die Gastgeber nur, was auf ihrem Bildschirm steht: Kommt in dem Moment eine neue Frage, bleibt der Vorschlag zum Lesen liegen. Freigegebenes überschreibt das Modell nicht mehr. Wer neue Fragen für eine freigegebene Begegnung will, zieht sie damit zurück.
 
 Was verworfen oder von einem Gast gestrichen wurde, schlägt keine spätere Suche und kein Los wieder vor. Ergänzt ein Gast etwas, bleiben seine Begegnungen; ändert er einen freigegebenen Satz oder nimmt ein Thema weg, verschwinden sie, weil Anlass oder Frage darauf beruhen können.
