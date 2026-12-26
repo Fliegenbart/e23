@@ -48,49 +48,61 @@ Protokoll: `~/Library/Logs/e23-wand-worker.log`. Sofort starten:
 `launchctl kickstart gui/$(id -u)/de.e23.wand-worker`. Abschalten:
 `launchctl bootout gui/$(id -u)/de.e23.wand-worker`.
 
-## Fragebögen der Treffen
+## Zwirn: Suchen und Fragen schreiben
 
-`e23-treffen-worker.py` liest auf demselben Mac die Fragebögen von
-Veranstaltungen, die auf „KI auf eigenem Rechner“ stehen: Es holt Auftrag um
-Auftrag ab, lässt das Modell antworten und gibt die Antwort zurück. Was das
-Modell gefragt wird und was mit der Antwort geschieht, entscheidet die Seite
-(`docs/treffen-ki.md`). Antworten von Gästen kommen ohne Namen an und werden
-hier weder gespeichert noch protokolliert.
+`e23-treffen-worker.py` lässt ein Sprachmodell auf diesem Rechner für Zwirn
+arbeiten. Es holt Auftrag um Auftrag ab, legt ihn dem Modell vor und gibt die
+Antwort zurück. Was das Modell gefragt wird und was mit der Antwort geschieht,
+entscheidet die Seite (`docs/treffen-ki.md`). Angaben von Gästen kommen ohne
+Namen an und werden hier weder gespeichert noch protokolliert.
+
+Welches Modell das ist, ist gleichgültig, solange es ein kurzes JSON-Formular
+auf Deutsch ausfüllen kann. Unterstützt werden jeder Dienst im
+Chat-Format von OpenAI (llama.cpp, vLLM, LM Studio) und Ollama.
 
 1. `sh worker/install-treffen.sh` ausführen. Läuft der Leser der Wand schon,
-   übernimmt das Skript dessen Schlüssel und Modell; bei Vercel ist dann nichts
-   zu tun. Sonst legt es einen neuen Schlüssel an, der bei Vercel als
-   `TREFFEN_WORKER_KEY` (Production) einzutragen ist.
-2. In der Verwaltung der Veranstaltung „Fragebögen lesen lassen“ klicken. Der
-   Mac holt die Aufträge innerhalb von zehn Minuten ab.
+   übernimmt das Skript dessen Schlüssel und Modell. Sonst legt es einen neuen
+   Schlüssel an, der auf der Seite als `TREFFEN_WORKER_KEY` einzutragen ist.
+2. In der Veranstaltung „Begegnungen finden“ klicken. Der Abholer läuft
+   ständig und fragt alle zwei Sekunden nach.
+
+Auf dem eigenen Server übernimmt das der Container `worker`; dort ist auf dem
+Mac nur das Modell nötig (`deploy/zwirn/README.md`).
 
 Konfiguration in `~/Library/Application Support/E23 Treffen/config.json`:
-`url`, `key`, `ollama_url`, `model`, `think` wie oben, dazu `num_ctx`
-(Standard 32768) und `max_minutes` (Standard 55, danach startet launchd den
-nächsten Lauf). Protokoll: `~/Library/Logs/e23-treffen-worker.log`. Sofort
-starten: `launchctl kickstart gui/$(id -u)/de.e23.treffen-worker`.
+
+| Feld | Standard | Bedeutung |
+| --- | --- | --- |
+| `url`, `key` | – | Adresse der Seite und Schlüssel |
+| `llama_url` | leer | Dienst im Chat-Format von OpenAI; geht vor Ollama |
+| `llama_model` | leer | leer heißt: das Modell, das der Dienst anbietet |
+| `ollama_url`, `model` | `http://127.0.0.1:11434`, `qwen3.8:27b-q8_0` | Ollama |
+| `parallel` | `3` | Aufträge gleichzeitig; eine weitere Leitung bleibt für wartende Gäste frei |
+| `effort` | `low` | wie gründlich das Modell beim Schreiben nachdenkt; `off`, wenn es das nicht kann |
+
+Protokoll: `~/Library/Logs/e23-treffen-worker.log`. Neu starten:
+`launchctl kickstart -k gui/$(id -u)/de.e23.treffen-worker`.
 
 ### Qwen 4 für Zwirn
 
-Wahlweise liest und schreibt Qwen 4 mit dem für Zwirn nachtrainierten Adapter
-(Vergleich in `docs/treffen-ki.md`). Das geht nicht über Ollama, sondern über
-einen eigenen Dienst mit llama.cpp:
+Gemessen und empfohlen ist Qwen4-35B-A3B in Q8_0 über llama.cpp, ohne Adapter:
 
 ```sh
-sh worker/install-qwen4.sh <llama-server> <basis.gguf> <adapter.gguf>
+sh worker/install-qwen4.sh <llama-server> <modell.gguf>
 ```
 
-Gebraucht werden llama.cpp (geprüft mit b12987), Qwen4-35B-A3B in Q8_0 (bei
-mehreren Teilen den ersten angeben) und `zwirn-lora-v1.gguf`. Der Dienst hört
-nur auf `127.0.0.1:11437` (anderer Port: `ZWIRN_QWEN4_PORT=…` davor). Er belegt
-beim Arbeiten rund 50 GB Speicher und entlädt das Modell nach 15 Minuten ohne
-Auftrag; der nächste Auftrag lädt es wieder.
+Bei mehreren Teilen den ersten angeben. Der Dienst hört nur auf
+`127.0.0.1:11437` (anderer Port: `ZWIRN_QWEN4_PORT=…` davor), bearbeitet vier
+Anfragen gleichzeitig, belegt dabei rund 50 GB Speicher und entlädt das Modell
+nach 15 Minuten ohne Auftrag. Danach `"llama_url": "http://127.0.0.1:11437"`
+in die `config.json` eintragen oder die Adresse in die `.env` des Servers.
 
-Danach `"llama_url": "http://127.0.0.1:11437"` in die `config.json` oben
-eintragen; leer heißt wieder Ollama. Auf dem eigenen Server steht die Adresse
-stattdessen in der `.env` (`deploy/zwirn/README.md`).
+Ein früher eingerichteter Dienst mit dem Adapter `zwirn-lora-v1` funktioniert
+weiter: Der Abholer schaltet den Adapter je Anfrage ab. Er bearbeitet aber nur
+eine Anfrage zur Zeit, die Suche dauert entsprechend länger. Das Skript noch
+einmal auszuführen stellt um.
 
-Protokoll: `~/Library/Logs/de.e23.zwirn-qwen4.log`, ohne Antworten der Gäste.
+Protokoll: `~/Library/Logs/de.e23.zwirn-qwen4.log`, ohne Angaben der Gäste.
 Abschalten: `launchctl bootout gui/$(id -u)/de.e23.zwirn-qwen4` und
 `~/Library/LaunchAgents/de.e23.zwirn-qwen4.plist` löschen, sonst startet er
 nach der nächsten Anmeldung wieder.

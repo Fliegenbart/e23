@@ -1,50 +1,47 @@
 # Treffen: Datenschutz
 
-Stand: 17. Dezember 2026. Anlass: AEB interessiert sich für das Tool und hat Datenschutzbedenken angemeldet.
+Stand: 26. Dezember 2026. Anlass: AEB interessiert sich für das Tool und hat Datenschutzbedenken angemeldet.
 
-Das ist eine technische Bestandsaufnahme, keine Rechtsberatung. Vertrag und Datenschutzerklärung sollte jemand vom Fach prüfen.
+Das ist eine technische Bestandsaufnahme, keine Rechtsberatung. Vertrag und Datenschutzhinweise sollte jemand vom Fach prüfen.
 
-## Haltung
+## In drei Sätzen
 
-Nicht pauschal beruhigen. Zuerst nach den konkreten Bedenken fragen und offenlegen, was das Tool heute tut. Ein Teil dessen, was ein Unternehmenskunde erwartet, ist noch nicht gebaut oder nicht vertraglich geregelt.
+Angaben von Gästen gehen an keinen KI-Dienst; im Programm gibt es dafür keinen Weg mehr. Gelesen werden sie, wenn der Veranstalter das will, von einem Sprachmodell auf einem eigenen Rechner, ohne Namen. Wer wem vorgeschlagen wird, rechnet eine feste, nachlesbare Formel aus, und die Gastgeber geben jeden Vorschlag frei.
 
 ## Was wir heute wahrheitsgemäß sagen können
 
-- **Datenumfang:** Gespeichert werden Name, freiwillige Antworten auf den Fragebogen, Zeitpunkt der Einwilligung, Check-in, wer wessen Schild gescannt hat, die gestellte Frage und die Bewertung. Keine E-Mail-Adresse, kein LinkedIn, keine Standortdaten.
-- **Freiwilligkeit:** Ohne Fragebogen kann man trotzdem teilnehmen und bekommt allgemeine Fragen. Jeder Gast kann seine Antworten jederzeit selbst löschen.
-- **Antworten bleiben verborgen:** Den Wortlaut der Antworten sieht niemand. Gastgeber sehen, ob jemand ausgefüllt hat, und zu vorgeschlagenen Verbindungen den Anlass (z. B. „Beide: Langlauf“) und die Frage; beides stammt nur aus Freigegebenem. Nicht Freigegebenes wirkt nur in der Bewertung mit und wird nirgends genannt. Auf dem großen Bildschirm stehen Namen und Verbindungen und, sobald die Gastgeber einen Vorschlag übernommen haben, dessen Anlass und Frage (seit 18.12.2026; vorher nur allgemeine Fragen). Wer vor dieser Änderung ausgefüllt hat, hat unter der alten Zusage („Deine Antworten stehen dort nicht“) eingewilligt.
-- **Freigabe je Antwort:** Nur Antworten, die der Gast ausdrücklich freigibt, können in eine Frage auf dem Handy eines anderen einfließen. Live getestet.
-- **KI:** Je Veranstaltung wählbar: ohne, auf eigenem Rechner, oder zusätzlich ein Dienst beim Scan. In jedem Fall ohne Namen. Fällt sie aus, kommen Fragen aus einer festen Liste.
-- **Kein Tracking:** Verbindungen entstehen nur durch aktives Scannen des QR-Codes.
+- **Datenumfang:** Name, wahlweise woher jemand kommt, angetippte Themen, freiwillige Sätze mit Freigabe je Satz, Zeitpunkt der Einwilligung, Check-in, wer wessen Schild gescannt hat, die gestellte Frage und ihre Bewertung. Keine E-Mail-Adresse, kein LinkedIn, keine Standortdaten.
+- **Freiwilligkeit:** Ohne Angaben kann man genauso teilnehmen. Jeder Gast kann alles Angegebene jederzeit selbst löschen.
+- **Sätze bleiben verborgen:** Den Wortlaut zeigt das Programm niemandem, auch nicht auf der Seite des Gastes: Gastgeber verteilen die persönlichen Links und könnten sie öffnen. Wer den Server verwaltet, kann technisch an die Datenbank; das gehört in den Vertrag. Gastgeber sehen, ob jemand geantwortet hat, und zu vorgeschlagenen Begegnungen Anlass, Frage und die Art der Verbindung (vier farbige Fäden mit Stärke).
+- **Freigabe:** Was ein Gast antippt, darf genannt werden; das steht direkt vor dem Speichern. Sätze nur mit ausdrücklicher Freigabe je Satz, voreingestellt ist keine. Nicht freigegebene Sätze zählen beim Rechnen mit. An dieser Stelle verlassen nur Zahlen den Rechner mit dem Modell; schreiben darf es ausschließlich aus Freigegebenem, das andere bekommt es dabei nicht zu sehen.
+- **Rückschluss:** Passt ein Paar nur wegen eines nicht freigegebenen Satzes, bleibt der Anlass leer. Dass ein Vorschlag da ist, kann trotzdem etwas andeuten. Gegen diesen Rest hilft nur, solche Sätze gar nicht mitzuzählen; das wäre eine Entscheidung zulasten der Trefferzahl.
+- **Spontane Scans:** Scannt jemand ein Schild ohne Vorschlag, kann das eigene Modell die Frage in dem Moment schreiben, nur aus Freigegebenem. Diese Frage liest vorher niemand. So steht es auch auf der Gästeseite.
+- **Rückblick:** Die Gastgeber sehen Summen, keine Bewertung einzelner Gäste. Bei sehr wenigen Bewertungen lässt sich trotzdem raten, von wem sie stammen.
+- **Ohne KI:** Schalter je Veranstaltung. Dann gibt es keine Sätze, nur das Antippen von Themen; die Formel arbeitet damit allein.
+- **Kein Tracking:** Begegnungen werden nur durch aktives Scannen erfasst.
 
-## Stand der offenen Punkte (17. Dezember 2026)
+## Stand der offenen Punkte
 
-- [x] **Löschung:** automatisch 24 Stunden nach dem eingetragenen Ende. `CRON_SECRET` ist auf Vercel gesetzt. Offen: Veranstaltungen ohne Ende werden nicht gelöscht; Sicherungen des Datenbank-Anbieters ungeprüft.
-- [x] **Information der Gäste:** Das Formular nennt Bildschirm, KI-Betriebsart und Löschfrist. Datenschutzhinweise unter `/treffen/datenschutz` (Entwurf).
-- [x] **Ohne KI:** Schalter je Veranstaltung. Dann gibt es keinen Fragebogen.
-- [x] **KI ohne Dienstleister:** Standard ist das Lesen auf dem eigenen Rechner (`docs/treffen-ki.md`). Anthropic nur noch, wenn die Veranstaltung ausdrücklich darauf gestellt wird; dafür fehlen weiter Vertrag und Regelung zur Übermittlung in die USA. Seit dem 18.12.2026 gehen in dieser Betriebsart alle Antworten der Gäste ohne Namen an Anthropic, nicht mehr nur die zweier Gäste beim Scan; Formular und Datenschutzhinweis sagen das (Wortlaut nicht rechtlich geprüft).
-- [x] **Zugang:** Kunden bekommen einen eigenen Link je Veranstaltung und brauchen das Passwort der E23-Seite nicht. Offen: kein Zugriffsprotokoll; die Check-in-Station läuft weiter nur mit der E23-Anmeldung.
-- [ ] **Eigene Datenbank:** vorbereitet (`TREFFEN_DATABASE_URL`), aber noch nicht angelegt. Bis dahin liegen die Daten in der Datenbank der E23-Seite.
-- [ ] **Hosting:** Vercel und Neon sind Unterauftragsverarbeiter. Region der Datenbank und Verträge sind ungeprüft.
-- [ ] **Fotos:** Nach Stand des Codes wird das Foto fürs Namensschild nur gedruckt und nicht gespeichert. Für den Check-in-Modus nicht nachgeprüft.
-- [ ] **Verträge:** Entwurf für Auftragsverarbeitung, Maßnahmen und Unterauftragsverarbeiter in `docs/treffen-avv-entwurf.md`. Nicht rechtlich geprüft.
+- [x] **Löschung:** automatisch 24 Stunden nach dem eingetragenen Ende. Offen: Sicherungen.
+- [x] **Information der Gäste:** auf der Gästeseite vor dem Speichern und unter `/treffen/datenschutz` (Entwurf).
+- [x] **KI ohne Dienstleister:** einzige Betriebsart mit KI.
+- [x] **Eigene Datenbank je Kunde:** auf dem eigenen Server (`deploy/zwirn/`).
+- [x] **Zugang:** eigener Link je Veranstaltung für Mitgastgeber. Offen: kein Zugriffsprotokoll.
+- [ ] **Bestehende Einwilligungen:** Wer vor dieser Fassung ausgefüllt hat, hat unter einem anderen Text eingewilligt. Vor einem echten Einsatz neu einladen.
+- [ ] **Hosting:** Server bei Hetzner. Vertrag zur Auftragsverarbeitung abschließen beziehungsweise prüfen.
+- [ ] **Verträge:** Entwurf in `docs/treffen-avv-entwurf.md`, nicht rechtlich geprüft.
+- [ ] **Beschäftigte:** Lädt ein Arbeitgeber eigene Leute ein, ist die Freiwilligkeit der Einwilligung genauer zu prüfen, ebenso die Beteiligung des Betriebsrats.
 
 ## Vorschlag für die Antwort an AEB
 
-> Danke für den Hinweis, wir nehmen das ernst. Das Tool ist bewusst sparsam gebaut: Es speichert Namen und freiwillige Antworten, zeigt den Wortlaut der Antworten niemandem und nennt nur, was ein Gast ausdrücklich freigibt. Schickt uns gern eure konkreten Punkte oder euren Datenschutzbeauftragten. Wir liefern dazu eine Übersicht der Datenflüsse, die Unterauftragsverarbeiter und einen Auftragsverarbeitungsvertrag. Für einen ersten Einsatz bieten wir auch eine Variante ohne KI und ohne Fragebogen an: nur Namen, vorgeschlagene Verbindungen und allgemeine Fragen.
-
-Die Variante ohne KI und Fragebogen ist der stärkste Hebel: Sie nimmt die heikelsten Punkte ganz heraus und funktioniert technisch schon heute.
+> Danke für den Hinweis, wir nehmen das ernst und haben das Werkzeug danach gebaut. Angaben eurer Gäste gehen an keinen KI-Dienst. Wer mag, erzählt etwas von sich; gelesen wird es von einem Sprachmodell auf unserem eigenen Rechner, ohne Namen. Wer wem vorgeschlagen wird, rechnet eine feste Formel aus, die wir euch gern zeigen, und ihr gebt jeden Vorschlag frei. Einen Tag nach der Veranstaltung ist alles gelöscht. Auf Wunsch läuft es ganz ohne KI. Schickt uns gern eure konkreten Punkte oder euren Datenschutzbeauftragten; wir liefern Datenflüsse, Unterauftragsverarbeiter und einen Vertragsentwurf.
 
 ## Wo es im Code steht
 
 - Tabellen und Löschen: `lib/treffen-store.ts`
-- Was der Fragen-Schreiber sieht: `lib/treffen-ki.ts`, `material()` in `lib/treffen-fragen.ts`
-- Formular und Einwilligung: `app/g/[token]/bogen.tsx`
+- Was das Modell zu sehen bekommt: `lib/treffen-lesen.ts` (zählt, gibt Zahlen zurück), `lib/treffen-schreiben.ts` (schreibt, sieht nur Freigegebenes)
+- Die Formel: `lib/treffen-faden.ts`
+- Gästeseite und Einwilligung: `app/g/[token]/bogen.tsx`
 - Großer Bildschirm: `app/api/treffen/globus/route.ts`
-- Zugang per Veranstalter-Link: `lib/treffen-zugang.ts`, `app/v/[key]/`
-- Lesen der Fragebögen: `lib/treffen-wahl.ts`, `lib/treffen-auftrag.ts`, `app/api/treffen/worker/route.ts`, `worker/e23-treffen-worker.py`
-
-## Welten und Anknüpfungspunkte
-
-- **Welt:** Die Gastgeber können pro Gast eine Welt eintragen (Branche, Bereich, Ort). Sie steht mit dem Namen auf dem großen Bildschirm. Das gehört in die Information an die Gäste.
-- **Anknüpfungspunkt:** Ein Satz pro Verbindung, von den Gastgebern geschrieben, für alle sichtbar. Das Werkzeug füllt ihn nie automatisch. Davon getrennt ist der **Anlass** einer vorgeschlagenen Verbindung: Er entsteht nur aus Freigegebenem. Ihn sehen die Gastgeber, die beiden Gäste und, nach der Übernahme durch die Gastgeber, alle auf dem großen Bildschirm. Haben die Gastgeber einen Anknüpfungspunkt geschrieben, steht dort dieser statt des Anlasses.
+- Zugang per Link: `lib/treffen-zugang.ts`, `app/v/[key]/`
+- Abholer: `app/api/treffen/worker/route.ts`, `worker/e23-treffen-worker.py`

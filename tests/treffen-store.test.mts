@@ -3,7 +3,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PGlite } from "@electric-sql/pglite";
 import * as store from "../lib/treffen-store.ts";
-import { amBildschirm, antworten, ausListe, material } from "../lib/treffen-fragen.ts";
+import { amBildschirm, bogen, knapp } from "../lib/treffen-fragen.ts";
+import { karte } from "../lib/treffen-karte.ts";
 
 /** The same tagged-template shape as the real database client. */
 async function database() {
@@ -33,11 +34,10 @@ test("an event with guests, answers, scans and ratings", async () => {
         { key: "arbeit", text: "Ich baue eine Druckerei um.", share: true },
         { key: "privat", text: "Meine Tochter kommt in die Schule.", share: false },
       ],
-      "https://example.com/clara",
     ),
     true,
   );
-  assert.equal(await store.saveAntworten(sql, "gibt-es-nicht-0000", [], ""), false);
+  assert.equal(await store.saveAntworten(sql, "gibt-es-nicht-0000", []), false);
   const loaded = await store.gastByToken(sql, clara!.token);
   assert.equal(loaded!.consented, true);
   assert.equal(loaded!.event_name, "Empfang");
@@ -84,26 +84,11 @@ test("the guest limit holds and unknown events take no guests", async () => {
   assert.equal(await store.addGaeste(sql, "00000000-0000-4000-8000-000000000000", ["Niemand"]), 0);
 });
 
-test("only released answers of the scanned person reach the question writer", () => {
-  const scanner = antworten([{ key: "suche", text: "Ich suche einen Drucker.", share: false }]);
-  const scanned = antworten([
-    { key: "arbeit", text: "Ich baue eine Druckerei um.", share: true },
-    { key: "privat", text: "Meine Tochter kommt in die Schule.", share: false },
-    { key: "thema", text: "Geheim", share: "ja" },
-    { key: "unbekannt", text: "x", share: true },
-  ]);
-  const seen = material(scanner, scanned);
-  assert.equal(seen.du.length, 1);
-  assert.deepEqual(seen.gegenueber.map((entry) => entry.antwort), ["Ich baue eine Druckerei um."]);
-  assert.ok(!JSON.stringify(seen).includes("Tochter"));
-  assert.ok(!JSON.stringify(seen).includes("Geheim"));
-});
-
-test("about one pair in three gets a general opener, always the same pairs", () => {
-  const pairs = Array.from({ length: 3000 }, (_, i) => `${crypto.randomUUID()}:${crypto.randomUUID()}:${i}`);
-  const share = pairs.filter(ausListe).length / pairs.length;
-  assert.ok(share > 0.29 && share < 0.38, `share was ${share}`);
-  for (const pair of pairs.slice(0, 50)) assert.equal(ausListe(pair), ausListe(pair));
+test("a guest is asked back only about answers too short to go on", () => {
+  assert.ok(knapp("Fußball") && knapp("  der perfekte Pizzateig "));
+  assert.ok(!knapp("") && !knapp("   ") && !knapp("Schallplatten aus den Siebzigern"));
+  // What is stored refers to these; a new wording must not orphan it.
+  assert.deepEqual(bogen.map((entry) => entry.key).sort(), ["arbeit", "privat", "suche", "thema"]);
 });
 
 test("hosts suggest who should meet; chance fills up, and a scan ticks a suggestion off", async () => {
@@ -219,4 +204,139 @@ test("the big screen says what was written for a pair, and the hosts' own senten
   assert.deepEqual(amBildschirm(geschrieben, allgemein), { hint: "Beide: Langlauf", questions: ["Welche Loipe war deine schönste?", "Klassisch oder Skating?"] });
   // The hosts' own sentence stands in place of the written reason.
   assert.equal(amBildschirm({ ...geschrieben, hint: "Ihr kennt beide Oslo." }, allgemein).hint, "Ihr kennt beide Oslo.");
+});
+
+test("one more topic keeps a suggestion, a topic taken back removes it", async () => {
+  const sql = await database();
+  const event = await store.createTreffen(sql, "Empfang", "");
+  await store.addGaeste(sql, event, ["Anna", "Ben"]);
+  const [anna, ben] = await store.listGaeste(sql, event);
+  const tap = (kann: string[]) => store.saveAntworten(sql, anna!.token, [], karte({ kann }));
+  await tap(["garten"]);
+  assert.equal((await store.listGaeste(sql, event))[0]!.answered, true, "the board alone counts as taking part");
+  await store.addVerbindung(sql, event, anna!.id, ben!.id, "ki");
+  await tap(["garten", "musik"]);
+  assert.equal((await store.listVerbindungen(sql, event)).length, 1);
+  await tap(["musik"]);
+  assert.equal((await store.listVerbindungen(sql, event)).length, 0);
+});
+
+test("afterwards the hosts see numbers, never a guest", async () => {
+  const sql = await database();
+  const event = await store.createTreffen(sql, "Empfang", "");
+  await store.addGaeste(sql, event, ["A", "B", "C", "D"]);
+  const [a, b, c, d] = (await store.listGaeste(sql, event)).map((guest) => guest.id);
+  await store.addVerbindung(sql, event, a!, b!, "ki");
+  await store.addVerbindung(sql, event, a!, c!, "hand");
+  await sql`UPDATE e23_treffen_verbindungen SET kind='neugier' WHERE source='ki'`;
+  for (const [scanner, scanned, rating] of [[b, a, 3], [a, b, 2], [d, c, 1]] as const) {
+    const scan = await store.saveScan(sql, { event, scanner: scanner!, scanned: scanned!, question: "Wie kam es dazu?", source: "pool" });
+    await store.rateScan(sql, scan.id, scanner!, rating);
+  }
+  assert.deepEqual(await store.rueckblick(sql, event), {
+    vorgeschlagen: 2,
+    passiert: 1,
+    spontan: 1,
+    beteiligt: 4,
+    faeden: [
+      { kind: "", gut: 0, mittel: 0, schlecht: 1 },
+      { kind: "neugier", gut: 1, mittel: 1, schlecht: 0 },
+    ],
+  });
+});
+
+test("without the model no sentence is kept", async () => {
+  const sql = await database();
+  const event = await store.createTreffen(sql, "Empfang", "");
+  await store.addGaeste(sql, event, ["Clara Öztürk"]);
+  await store.setKi(sql, event, "aus");
+  const [clara] = await store.listGaeste(sql, event);
+  assert.equal(await store.saveAntworten(sql, clara!.token, [{ key: "thema", text: "Bienen", share: true }], karte({ kann: ["garten"] })), true);
+  const guest = await store.gastByToken(sql, clara!.token);
+  assert.deepEqual(guest!.answers, []);
+  assert.deepEqual(guest!.karte.kann, ["garten"]);
+});
+
+/** Two guests with a released suggestion between them. */
+async function paar(answers: Parameters<typeof store.saveAntworten>[2]) {
+  const sql = await database();
+  const event = await store.createTreffen(sql, "Empfang", "");
+  await store.addGaeste(sql, event, ["Anna", "Ben"]);
+  const [anna, ben] = await store.listGaeste(sql, event);
+  await store.saveAntworten(sql, anna!.token, answers, karte({ kann: ["garten"], takt: { tiefe: "tief" } }));
+  await store.addVerbindung(sql, event, anna!.id, ben!.id, "ki");
+  await sql`UPDATE e23_treffen_verbindungen SET question='Erste?', fragen='["Erste?","Zweite?","Dritte?"]'::jsonb, anlass='Beide: Garten'`;
+  const links = async () => (await store.listVerbindungen(sql, event)).filter((link) => !link.declined);
+  return { sql, event, anna: anna!, ben: ben!, links };
+}
+const bienen = { key: "thema", text: "Bienen", share: true } as const;
+const schule = { key: "privat", text: "Die Schule beginnt", share: false } as const;
+const garten = karte({ kann: ["garten"], takt: { tiefe: "tief" } });
+
+test("adding something keeps a released meeting, taking back what was released ends it", async () => {
+  const { sql, anna, links } = await paar([bienen, schule]);
+  const save = (...answers: Parameters<typeof store.saveAntworten>[2]) => store.saveAntworten(sql, anna.token, answers, garten);
+  const chor = { key: "suche", text: "Einen Chor", share: true } as const;
+  await save(bienen, schule, chor);
+  assert.equal((await links()).length, 1);
+  await save(bienen, chor);
+  assert.equal((await links()).length, 1, "nothing was ever written from the one not released");
+  await save({ ...bienen, share: false }, chor);
+  assert.equal((await links()).length, 0);
+});
+
+test("a sentence not released takes a suggestion with it that the hosts have not taken over", async () => {
+  const { sql, anna, links } = await paar([bienen, schule]);
+  await sql`UPDATE e23_treffen_verbindungen SET approved=false`;
+  await store.saveAntworten(sql, anna.token, [bienen], garten);
+  assert.equal((await links()).length, 0);
+});
+
+test("a guest can keep sentences without the page ever getting them back", async () => {
+  const { sql, anna } = await paar([bienen, schule]);
+  await store.saveAntworten(sql, anna.token, [{ key: "suche", text: "Einen Chor", share: true }], karte({ kann: ["garten"] }), { saetze: [{ key: "thema", share: true }, { key: "arbeit", share: true }], takt: true });
+  const guest = (await store.gastByToken(sql, anna.token))!;
+  assert.deepEqual(guest.answers.map(({ key, text }) => [key, text]).sort(), [["suche", "Einen Chor"], ["thema", "Bienen"]]);
+  assert.deepEqual(guest.karte.takt, { tiefe: "tief" });
+  // A new sentence wins over keeping the old one.
+  await store.saveAntworten(sql, anna.token, [{ ...bienen, text: "Hummeln" }], garten, { saetze: [{ key: "thema", share: true }], takt: false });
+  assert.deepEqual((await store.gastByToken(sql, anna.token))!.answers.map(({ text }) => text), ["Hummeln"]);
+});
+
+test("a question or reason the hosts moved away from is not handed out", async () => {
+  const { sql, event, anna, ben, links } = await paar([bienen]);
+  const id = (await links())[0]!.id;
+  const both = () => store.pairQuestions(sql, anna.id, ben.id);
+  await store.setFrage(sql, event, id, "Zweite?");
+  assert.deepEqual(await both(), ["Zweite?", "Dritte?", "Erste?"]);
+  await store.setFrage(sql, event, id, "Eigene?");
+  assert.deepEqual(await both(), ["Eigene?", "Dritte?", "Erste?"]);
+  await store.setFrage(sql, event, id, "");
+  assert.deepEqual([await both(), (await links())[0]!.fragen], [[], []]);
+  await store.setHinweis(sql, event, id, "Beide: Garten");
+  assert.equal((await links())[0]!.hint, "", "the written reason is not the hosts' own");
+  await store.setHinweis(sql, event, id, "");
+  assert.equal((await links())[0]!.anlass, "");
+});
+
+test("no means no: turned down is neither found nor drawn again", async () => {
+  const { sql, event, anna, ben, links } = await paar([bienen]);
+  const id = (await links())[0]!.id;
+  await store.removeVerbindung(sql, event, id);
+  assert.equal((await links()).length, 0);
+  assert.equal(await store.fillVerbindungen(sql, event), 0);
+  // The hosts may change their own mind, not the guest's.
+  assert.equal(await store.addVerbindung(sql, event, anna.id, ben.id), true);
+  assert.equal((await links())[0]!.source, "hand");
+  await store.declineVerbindung(sql, ben.id, id);
+  assert.equal(await store.addVerbindung(sql, event, anna.id, ben.id), false);
+  // Changed answers do not undo a guest's no.
+  await sql`UPDATE e23_treffen_verbindungen SET source='ki'`;
+  await store.saveAntworten(sql, anna.token, [{ ...bienen, text: "Hummeln" }], garten);
+  assert.equal(((await sql`SELECT id FROM e23_treffen_verbindungen WHERE declined`) as unknown[]).length, 1);
+});
+
+test("a taste of a question comes once in a while, not in a loop", async () => {
+  const { sql, anna } = await paar([bienen]);
+  assert.deepEqual([await store.darfKosten(sql, anna.id), await store.darfKosten(sql, anna.id), await store.darfKosten(sql, anna.id, 0)], [true, false, true]);
 });
