@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { bewertungen } from "@/lib/treffen-fragen";
 import { GAST_KEY } from "../../g/[token]/bogen";
+import { FADEN_FARBE, Garn } from "../../treffen/zwirn";
 import "../../treffen/treffen.css";
 
 type View =
@@ -54,17 +55,22 @@ export function Scan({ tag }: { tag: string }) {
       <p className="tr-mark">
         Zwirn<span>.</span>
       </p>
-      {view.kind === "loading" && <p className="tr-wait">Eine Frage für euch wird gesucht …</p>}
+      {view.kind === "loading" && (
+        <div className="tr-wait" role="status">
+          <Garn straenge={Object.values(FADEN_FARBE).map((farbe) => ({ farbe, dicke: 0.5 }))} dreh={0.6} breite={400} />
+          <p>Eine Frage für euch wird gesucht …</p>
+        </div>
+      )}
       {view.kind === "stranger" && (
         <>
           <h1>Dein Handy kennt dich noch nicht.</h1>
-          <p>Öffne einmal den persönlichen Link aus deiner Einladung oder scanne den Code, den dir die Check-in-Station nach dem Drucken zeigt. Danach scannst du dieses Schild einfach noch einmal.</p>
+          <p>Öffne einmal den persönlichen Link aus deiner Einladung oder lass dir am Eingang deinen Code zeigen. Danach scannst du dieses Schild einfach noch einmal.</p>
         </>
       )}
       {view.kind === "self" && (
         <>
           <h1>Das bist du, {view.name}.</h1>
-          <p>Dein Schild funktioniert. Scanne jetzt das Schild von jemand anderem.</p>
+          <p>Dein Schild funktioniert. Scann jetzt das Schild von jemandem, den du kennenlernen willst.</p>
         </>
       )}
       {view.kind === "error" && <h1>{view.text}</h1>}
@@ -73,7 +79,7 @@ export function Scan({ tag }: { tag: string }) {
           <p className="tr-ask">Frag {view.name}:</p>
           <h1 className="tr-question">{view.question}</h1>
           <section className="tr-rate" aria-label="Wie gut war die Frage?">
-            <h2>{view.rating ? "Danke." : "Nach dem Gespräch: Wie gut war die Frage?"}</h2>
+            <h2>{view.rating ? "Danke. Das nächste Schild wartet schon." : "Nach dem Gespräch: Wie gut war die Frage?"}</h2>
             <div>
               {bewertungen.map(({ wert, text }) => (
                 <button key={wert} type="button" aria-pressed={view.rating === wert} onClick={() => void rate(wert)}>
@@ -81,11 +87,16 @@ export function Scan({ tag }: { tag: string }) {
                 </button>
               ))}
             </div>
-            <p className="tr-quiet">Bewertet wird die Frage, nicht dein Gegenüber. Niemand sonst sieht deine Wahl.</p>
+            <p className="tr-quiet">Bewertet wird die Frage, nicht dein Gegenüber. Die Gastgeber sehen nur, wie viele Fragen insgesamt gut ankamen.</p>
           </section>
         </>
       )}
       <footer>
+        {token && (
+          <p>
+            <a href={`/g/${token}`}>Nach wem du noch Ausschau halten kannst</a>
+          </p>
+        )}
         <p>
           <a href="/treffen/datenschutz">Datenschutzhinweise</a>
         </p>

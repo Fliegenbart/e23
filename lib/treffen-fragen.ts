@@ -68,16 +68,6 @@ export function antworten(value: unknown): Antwort[] {
 /** Answers the way every model gets them: the beginning we gave, and how the guest went on. */
 export const saetze = (list: Antwort[]) => list.map((entry) => ({ satzanfang: bogen.find(({ key }) => key === entry.key)!.anfang, antwort: entry.text }));
 
-/**
- * Everything the question writer may see for one scan. The person scanning
- * reads the question, so their own answers may all be used; of the person
- * being scanned only what they released. Unreleased answers never leave
- * this function, so no wording of a prompt can leak them.
- */
-export function material(scanner: Antwort[], scanned: Antwort[]) {
-  return { du: saetze(scanner), gegenueber: saetze(scanned.filter((entry) => entry.share)) };
-}
-
 /** Three steps, because "wie gut war die Frage" needs no finer scale at a party. */
 export const bewertungen = [
   { wert: 3, text: "Hat getragen" },
@@ -115,18 +105,6 @@ export const einstiege = [
   "Was haben wir beide wohl gemeinsam, ohne es zu wissen? Lass uns drei Dinge finden.",
   "Was hat dich zuletzt so begeistert, dass du die Zeit vergessen hast?",
 ];
-
-/**
- * One scan in three gets a general opener even when both guests have
- * answered, so an evening is not made of tailored questions only. Decided
- * by the pair, so the same two people always get the same kind.
- */
-export function ausListe(pair: string): boolean {
-  let seed = 2166136261;
-  for (let i = 0; i < pair.length; i++) seed = Math.imul(seed ^ pair.charCodeAt(i), 16777619) >>> 0;
-  // The low bits pick the opener itself; these decide independently of them.
-  return (seed >>> 16) % 3 === 0;
-}
 
 /** What the big screen shows of an event; the circle and the globe read the same thing. */
 export type Welt = {

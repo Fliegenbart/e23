@@ -1,0 +1,95 @@
+/* Name tags, 90 × 54 mm, two by five on A4. Measures are millimetres because they meet a pair of scissors. */
+@page {
+  size: A4;
+  margin: 0;
+}
+.sch {
+  min-height: 100dvh;
+  padding-bottom: 3rem;
+  background: #e9e4da;
+}
+.tr.sch-leiste {
+  min-height: 0;
+  /* The text starts where the sheet does. */
+  padding: 1.5rem max(16px, (100% - 210mm) / 2);
+}
+.tr.sch-leiste > * {
+  max-width: none;
+  margin-inline: 0;
+}
+.sch-seite {
+  display: grid;
+  grid-template-columns: repeat(2, 90mm);
+  grid-auto-rows: 54mm;
+  place-content: center;
+  width: 210mm;
+  height: 296.5mm;
+  margin: 1.5rem auto;
+  background: #fff;
+  color: #1f2430;
+  font-family: "Archivo", sans-serif;
+}
+.sch-seite article {
+  display: grid;
+  grid-template-columns: 1fr 24mm;
+  gap: 4mm;
+  align-items: center;
+  overflow: hidden;
+  padding: 5mm 6mm;
+  outline: 0.1mm solid #d5cfc3;
+}
+.sch-seite article > div {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+}
+.sch-seite :is(h2, p, figure) {
+  margin: 0;
+}
+.sch-anlass {
+  margin-bottom: auto !important;
+  color: #6f6a60;
+  font-size: 2.6mm;
+}
+.sch-seite h2 {
+  font-stretch: 112%;
+  font-weight: 850;
+  line-height: 1;
+  white-space: nowrap;
+}
+.sch-nach {
+  margin-top: 1mm !important;
+  font-size: 4.6mm;
+  font-weight: 500;
+  line-height: 1.1;
+}
+.sch-welt {
+  margin-top: 2.5mm !important;
+  font-size: 3mm;
+}
+.sch-seite figure {
+  text-align: center;
+}
+.sch-seite img {
+  display: block;
+  width: 24mm;
+  height: 24mm;
+}
+.sch-seite figcaption {
+  margin-top: 1.5mm;
+  font-size: 2.6mm;
+}
+@media print {
+  .sch {
+    padding: 0;
+    background: none;
+  }
+  .sch-leiste {
+    display: none;
+  }
+  .sch-seite {
+    margin: 0;
+    break-after: page;
+  }
+}

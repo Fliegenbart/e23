@@ -19,5 +19,5 @@ export default async function GastPage(props: PageProps<"/g/[token]">) {
   const guest = await gastByToken(sql, token);
   if (!guest) notFound();
   const offers = await vorschlaege(sql, guest.id);
-  return <Bogen token={token} name={guest.name} event={guest.event_name} answers={guest.answers} consented={guest.consented} ki={guest.ki} offers={offers} />;
+  return <Bogen token={token} name={guest.name} event={guest.event_name} answers={guest.answers} karte={guest.karte} consented={guest.consented} ki={guest.ki} offers={offers} />;
 }

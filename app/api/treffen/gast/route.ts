@@ -3,16 +3,23 @@ import { z } from "zod";
 import { failure, json, read } from "@/lib/feier-http";
 import { treffenDb } from "@/lib/treffen-db";
 import { ANTWORT_MAX, bogenKeys } from "@/lib/treffen-fragen";
+import { KARTE_MAX, THEMEN, karte, type ThemaId } from "@/lib/treffen-karte";
 import { clearAntworten, declineVerbindung, gastByToken, saveAntworten } from "@/lib/treffen-store";
 
 export const dynamic = "force-dynamic";
 
 const token = z.string().regex(/^[A-Za-z0-9_-]{16,40}$/);
+const thema = z.enum(THEMEN.map((entry) => entry.id) as [ThemaId, ...ThemaId[]]);
 const input = z.object({
   token,
   answers: z
     .array(z.object({ key: z.enum(bogenKeys), text: z.string().trim().max(ANTWORT_MAX), share: z.boolean() }))
     .max(bogenKeys.length),
+  karte: z.object({
+    kann: z.array(thema).max(KARTE_MAX),
+    neugierig: z.array(thema).max(KARTE_MAX),
+    takt: z.record(z.string().max(12), z.string().max(12)),
+  }),
 });
 
 /** Public, but only with a guest's personal link: save the answers. Saving is the consent. */
@@ -23,7 +30,7 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return json({ error: "invalid" }, 400);
   const answers = parsed.data.answers.filter((entry, index, all) => entry.text && all.findIndex((other) => other.key === entry.key) === index);
   try {
-    const saved = await saveAntworten(await treffenDb(), parsed.data.token, answers);
+    const saved = await saveAntworten(await treffenDb(), parsed.data.token, answers, karte(parsed.data.karte));
     return saved ? json({ ok: true }) : json({ error: "missing" }, 404);
   } catch (error) {
     return failure(error);

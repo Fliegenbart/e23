@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { stand as readStand } from "@/lib/treffen-auftrag";
 import { treffenDb } from "@/lib/treffen-db";
-import { setzeFort } from "@/lib/treffen-ki";
-import { listGaeste, listTreffen, listVerbindungen, treffenByKey } from "@/lib/treffen-store";
+import { ladeOffen } from "@/lib/treffen-seite";
+import { listTreffen, treffenByKey } from "@/lib/treffen-store";
 import { HOST_KEY } from "@/lib/treffen-zugang";
 import { Admin } from "../../treffen/admin";
 
@@ -22,7 +21,5 @@ export default async function HostPage(props: PageProps<"/v/[key]">) {
   const id = await treffenByKey(sql, key);
   const event = id && (await listTreffen(sql)).find((entry) => entry.id === id);
   if (!event) notFound();
-  const [guests, links, stand] = await Promise.all([listGaeste(sql, event.id), listVerbindungen(sql, event.id), readStand(sql, event.id)]);
-  setzeFort(sql, event, stand);
-  return <Admin events={[event]} open={event.id} guests={guests} links={links} failed={false} stand={stand} host={key} />;
+  return <Admin events={[event]} open={event.id} offen={await ladeOffen(sql, event.id)} failed={false} host={key} />;
 }

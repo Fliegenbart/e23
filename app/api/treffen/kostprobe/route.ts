@@ -1,8 +1,10 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { failure, json, read } from "@/lib/feier-http";
+import { live } from "@/lib/treffen-auftrag";
 import { treffenDb } from "@/lib/treffen-db";
-import { kostprobe } from "@/lib/treffen-ki";
+import { brettFragen } from "@/lib/treffen-faden";
+import { resonanz } from "@/lib/treffen-resonanz";
 import { gastByToken } from "@/lib/treffen-store";
 
 export const dynamic = "force-dynamic";
@@ -10,9 +12,9 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
 /**
- * Public, with the personal link: a question others might ask this guest,
- * for the guest alone. Written from what is stored, so never before they
- * agreed, and only for events that chose the AI service. Nothing is kept.
+ * Public, with a guest's personal link: something in return right after
+ * saving. A question others might ask them, and how the room looks from
+ * where they stand. For this guest's eyes only.
  */
 export async function POST(req: NextRequest) {
   const { body, refusal } = await read(req);
@@ -20,9 +22,15 @@ export async function POST(req: NextRequest) {
   const parsed = z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{16,40}$/) }).safeParse(body);
   if (!parsed.success) return json({ error: "invalid" }, 400);
   try {
-    const guest = await gastByToken(await treffenDb(), parsed.data.token);
+    const sql = await treffenDb();
+    const guest = await gastByToken(sql, parsed.data.token);
     if (!guest) return json({ error: "missing" }, 404);
-    return json({ question: guest.ki === "extern" && guest.consented ? await kostprobe(guest.id, guest.answers) : null });
+    const [echo, written] = await Promise.all([
+      resonanz(sql, guest),
+      guest.ki === "lokal" && guest.answers.some((entry) => entry.share) ? live(sql, guest.event, { art: "kost", gast: guest.id }) : null,
+    ]);
+    const own = guest.karte.kann[0];
+    return json({ question: written ?? (own ? brettFragen([{ faden: "funke", id: own, wert: 1 }])[0] : null), resonanz: echo });
   } catch (error) {
     return failure(error);
   }
