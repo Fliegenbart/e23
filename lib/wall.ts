@@ -41,6 +41,7 @@ export const wallMutation = z.discriminatedUnion("action", [
 const essayTags: Record<string, string> = {
   "vita-activa-2030": "#arendt #arbeit #identität #glaube",
   "wenn-intelligenz-zur-commodity-wird": "#ökonomie #souveränität #marx #hegel",
+  moeglichkeitsraeume: "#gadamer #gespräch #begegnung #matchmaking",
 };
 const seedKey = (slug: string) => "blog:" + slug;
 
