@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { KiModus, Treffen } from "@/lib/treffen-store";
+import { GASTGEBER_MAX } from "@/lib/treffen-vorstellen";
 import type { Hilfe } from "./hilfe";
 
 const modi: { wert: KiModus; name: string; text: string }[] = [
@@ -14,6 +15,8 @@ export function Einstellungen({ event, host, hilfe }: { event: Treffen; host: st
   const { busy, copied, copy, run, send } = hilfe;
   const router = useRouter();
   const [later, setLater] = useState("");
+  const [names, setNames] = useState(event.gastgeber.join(", "));
+  const hosts = names.split(/[,;\n]/).map((name) => name.trim().slice(0, 40)).filter(Boolean).slice(0, GASTGEBER_MAX);
   return (
     <>
       <section>
@@ -38,6 +41,24 @@ export function Einstellungen({ event, host, hilfe }: { event: Treffen; host: st
             </label>
           ))}
         </fieldset>
+      </section>
+      <section>
+        <h2>Persönlich vorstellen</h2>
+        <p>Freiwillig. Gibt es Gastgeber, die Gäste gern selbst zusammenbringen? Tragt ihre Namen ein, mit Komma getrennt, dann stehen unter „Abend“ für jeden bis zu drei Paare mit einem Satz für den Anfang. Bleibt das Feld leer, gibt es die Liste nicht.</p>
+        <form
+          className="tr-row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run(async () => {
+              await send({ gastgeber: hosts });
+              setNames(hosts.join(", "));
+              return hosts.length ? "Gespeichert. Die Liste steht unter „Abend“." : "Gespeichert. Niemand stellt persönlich vor.";
+            });
+          }}
+        >
+          <input value={names} onChange={(e) => setNames(e.target.value)} placeholder="Anna, Ben" aria-label="Namen der Gastgeber" />
+          <button disabled={busy || hosts.join() === event.gastgeber.join()}>Speichern</button>
+        </form>
       </section>
       <section>
         <h2>Wann alles gelöscht wird</h2>

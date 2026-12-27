@@ -4,16 +4,17 @@ import { saetze, type Antwort } from "./treffen-fragen.ts";
 /**
  * What a language model is asked, and how its answers are checked. Any
  * model that can follow a form will do; it runs on the hosts' own computer
- * (worker/). Four short forms:
+ * (worker/). Short forms:
  *
  *   stimme     from one guest's point of view: whom of this room would they talk to?
  *   probe      two guests side by side: how strong is each thread, 0 to 3?
  *   begegnung  for a chosen pair: what connects them, and three questions
+ *   satz       what a host can say when introducing two guests
  *   live       one question right now, for a guest who is waiting
  *
  * The promise to guests is kept by construction, not by instruction. The
  * first two see every answer, and all that is kept of what comes back are
- * numbers. The last two write words, and see only released answers.
+ * numbers. The others write words, and see only released answers.
  * Names never go out.
  */
 

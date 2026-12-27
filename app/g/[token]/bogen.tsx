@@ -275,12 +275,12 @@ export function Bogen(props: { token: string; name: string; event: string; saetz
             <h2>Was mit deinen Angaben passiert</h2>
             <ul>
               <li>
-                <b>Was du angetippt hast,</b> darf als Anlass genannt werden, etwa „Beide: Garten“: bei der Person, die dazu passt, und auf dem Bildschirm der Veranstaltung.
+                <b>Was du angetippt hast,</b> darf als Anlass genannt werden, etwa „Beide: Garten“: bei der Person, die dazu passt, auf dem Bildschirm der Veranstaltung und wenn Gastgeber euch einander vorstellen.
               </li>
               {lokal && (
                 <>
                   <li>
-                    <b>Deine Sätze</b> liest kein Mensch, auch die Gastgeber nicht. Nur was du mit „Darauf darf man mich ansprechen“ freigibst, darf in einen Anlass oder eine Frage einfließen. Bei vorgeschlagenen Begegnungen lesen die Gastgeber beides vorher gegen; scannt dich jemand spontan, entsteht die Frage erst in dem Moment. Anlass und Frage einer Begegnung können auch auf dem Bildschirm der Veranstaltung stehen.
+                    <b>Deine Sätze</b> liest kein Mensch, auch die Gastgeber nicht. Nur was du mit „Darauf darf man mich ansprechen“ freigibst, darf in einen Anlass oder eine Frage einfließen, oder in einen Satz, mit dem Gastgeber euch einander vorstellen. Bei vorgeschlagenen Begegnungen lesen die Gastgeber beides vorher gegen; scannt dich jemand spontan, entsteht die Frage erst in dem Moment. Anlass und Frage einer Begegnung können auch auf dem Bildschirm der Veranstaltung stehen.
                   </li>
                   <li>
                     <b>Gelesen werden sie von einer KI auf einem eigenen Rechner</b> des Betreibers, ohne deinen Namen. Sie gehen an keinen KI-Dienst und werden für kein Training verwendet. Die KI bewertet, was zwei Gäste verbindet, und schreibt Fragen; wer wem vorgeschlagen wird, entscheiden feste Regeln. Die Gastgeber sehen dabei, welche Art von Verbindung es ist und wie stark, auch wenn ein nicht freigegebener Satz dazu beiträgt.

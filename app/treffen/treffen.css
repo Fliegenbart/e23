@@ -173,6 +173,9 @@ body:has(.tr) {
   border: 1.5px solid var(--accent);
   border-radius: 0.6rem;
 }
+.tr-admin > .tr-note {
+  margin: 1.6rem auto 0;
+}
 .tr-note.is-bad {
   border-color: #b3261e;
 }
@@ -901,6 +904,17 @@ body:has(.tr) {
 .tr-tuer li > button {
   padding: 0.4rem 0.9rem;
   font-size: 0.85rem;
+}
+.tr-vorstellen h3 {
+  margin: 1.4rem 0 0;
+}
+.tr-vorstellen .tr-check {
+  align-items: flex-start;
+}
+.tr-vorstellen q {
+  display: block;
+  max-width: 40rem;
+  margin: 0.15rem 0;
 }
 .tr-dialog {
   max-width: 22rem;

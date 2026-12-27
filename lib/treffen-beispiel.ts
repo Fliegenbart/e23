@@ -5,11 +5,14 @@ import { hauptfaden, seltenheit, brettGruende, brettWerte, urteile } from "./tre
 import { karte } from "./treffen-karte.ts";
 import { sichtbar, zusammen } from "./treffen-lesen.ts";
 import { createTreffen, saveAntworten, saveScan, type Sql } from "./treffen-store.ts";
+import { setGastgeber } from "./treffen-vorstellen.ts";
 
 /** The example deletes itself like every event: this long after it was made, plus the usual day. */
 const STUNDEN = 24;
 /** The guest nobody has filled in yet. */
 const FREI = "Alex Muster";
+/** Invented too: they introduce a few guests in person. */
+const GASTGEBER = ["Jule Anders", "Moritz Kern"];
 
 /**
  * An evening to look at and try out, with invented guests. What the
@@ -38,13 +41,14 @@ export async function beispielabend(sql: Sql, now = new Date()) {
     const board = brettWerte(brettGruende(x.card, y.card, rare));
     const werte = sichtbar(board, probe);
     const urteil = urteile({ karte: x.card, welt: x.welt }, { karte: y.card, welt: y.welt }, werte, zusammen(board, votes, probe));
-    return { ...pair, a: x.id, b: y.id, probe, votes, urteil };
+    const vorstellung = (pair.vorstellung ?? "").replaceAll("{B}", turned ? "{A}" : "{B}");
+    return { ...pair, vorstellung, a: x.id, b: y.id, probe, votes, urteil };
   });
   for (const { a, b, votes, probe } of strong) await sql`INSERT INTO e23_treffen_belege (id, event, a, b, stimmen, probe) VALUES (${randomUUID()}, ${event}, ${a}, ${b}, ${JSON.stringify(votes)}::jsonb, ${probe ? JSON.stringify(probe) : null}::jsonb)`;
   const chosen = strong.filter((pair) => pair.fragen.length).sort((x, y) => y.urteil.staerke - x.urteil.staerke);
-  for (const [i, { a, b, urteil, anlass, fragen }] of chosen.entries()) {
+  for (const [i, { a, b, urteil, anlass, fragen, vorstellung }] of chosen.entries()) {
     const { werte, staerke } = urteil;
-    await sql`INSERT INTO e23_treffen_verbindungen (id, event, a, b, source, kind, strength, werte, anlass, question, fragen, approved) VALUES (${randomUUID()}, ${event}, ${a}, ${b}, 'ki', ${hauptfaden(werte)}, ${staerke}, ${JSON.stringify(werte)}::jsonb, ${anlass}, ${fragen[0]}, ${JSON.stringify(fragen)}::jsonb, ${i < (chosen.length * 2) / 3})`;
+    await sql`INSERT INTO e23_treffen_verbindungen (id, event, a, b, source, kind, strength, werte, anlass, question, fragen, vorstellung, approved) VALUES (${randomUUID()}, ${event}, ${a}, ${b}, 'ki', ${hauptfaden(werte)}, ${staerke}, ${JSON.stringify(werte)}::jsonb, ${anlass}, ${fragen[0]}, ${JSON.stringify(fragen)}::jsonb, ${vorstellung}, ${i < (chosen.length * 2) / 3})`;
   }
   // The evening has begun: most are there, some have talked, some of them by themselves.
   await sql`UPDATE e23_treffen_gaeste SET gelesen_at=now() WHERE event=${event}`;
@@ -57,5 +61,6 @@ export async function beispielabend(sql: Sql, now = new Date()) {
     const scan = await saveScan(sql, { event, scanner: a, scanned: b, question, source });
     await sql`UPDATE e23_treffen_scans SET rating=${rating} WHERE id=${scan.id}`;
   }
+  await setGastgeber(sql, event, GASTGEBER);
   return event;
 }

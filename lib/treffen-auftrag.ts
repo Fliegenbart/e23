@@ -3,7 +3,7 @@ import { brettAnlass, brettFragen, brettGruende, brettWerte, hauptfaden, seltenh
 import { antworten, type Antwort } from "./treffen-fragen.ts";
 import { karte, karteLeer, type Karte } from "./treffen-karte.ts";
 import { RAUM_MAX, Ungueltig, engereWahl, leseProbe, leseStimmen, probeAuftrag, sichtbar, stimmAuftrag, stimmenWert, zusammen, type Abgegeben } from "./treffen-lesen.ts";
-import { begegnungAuftrag, kostAuftrag, leseBegegnung, leseFrage, scanAuftrag } from "./treffen-schreiben.ts";
+import { begegnungAuftrag, kostAuftrag, leseBegegnung, leseFrage, leseVorstellung, scanAuftrag, vorstellAuftrag } from "./treffen-schreiben.ts";
 import type { Sql } from "./treffen-store.ts";
 
 /**
@@ -14,6 +14,7 @@ import type { Sql } from "./treffen-store.ts";
  *   probe    the pairs with the best votes are looked at side by side
  *   fertig   plain code chooses the connections (treffen-faden.ts)
  *   frage    for each, a reason and three questions are written
+ *   satz     where hosts introduce people in person: what they can say (treffen-vorstellen.ts)
  *
  * Without AI the first two are skipped and the tapped board decides alone.
  * Each step starts by itself when the one before is done. Task rows hold
@@ -25,7 +26,7 @@ import type { Sql } from "./treffen-store.ts";
 const LEASE_MINUTES = 10;
 const TRIES = 3;
 
-type Art = "stimme" | "probe" | "frage" | "live";
+type Art = "stimme" | "probe" | "frage" | "satz" | "live";
 type Row = { id: string; event: string; kind: Art; subject: string; payload: unknown; leased_at: string | Date | null };
 type Regler = { pro: number; mindest: number };
 
@@ -181,7 +182,7 @@ export async function nimm(sql: Sql, now = new Date(), nurLive = false): Promise
     const [row] = (await sql`UPDATE e23_treffen_auftraege SET state='laeuft', leased_at=${now.toISOString()} WHERE id=(
         SELECT j.id FROM e23_treffen_auftraege j JOIN e23_treffen t ON t.id=j.event
         WHERE t.ki='lokal' AND (j.kind='live' OR NOT ${nurLive}) AND (j.state='offen' OR (j.state='laeuft' AND j.leased_at < ${stale}))
-        ORDER BY CASE j.kind WHEN 'live' THEN 0 WHEN 'frage' THEN 1 ELSE 2 END, j.created_at, j.id LIMIT 1 FOR UPDATE OF j SKIP LOCKED)
+        ORDER BY CASE j.kind WHEN 'live' THEN 0 WHEN 'frage' THEN 1 WHEN 'satz' THEN 1 ELSE 2 END, j.created_at, j.id LIMIT 1 FOR UPDATE OF j SKIP LOCKED)
       RETURNING id, event, kind, subject, payload`) as Row[];
     if (!row) return null;
     const task = await aufgabe(sql, row);
@@ -193,7 +194,7 @@ export async function nimm(sql: Sql, now = new Date(), nurLive = false): Promise
     }
     const [left] = (await sql`SELECT count(*)::int AS n FROM e23_treffen_auftraege j JOIN e23_treffen t ON t.id=j.event WHERE t.ki='lokal' AND j.state='offen'`) as { n: number }[];
     // The side-by-side look and the writing get better with thought; a ballot does not, and a waiting guest has no time.
-    return { job: row.id, kind: row.kind, ...task, denken: row.kind === "frage", waiting: left?.n ?? 0 };
+    return { job: row.id, kind: row.kind, ...task, denken: row.kind === "frage" || row.kind === "satz", waiting: left?.n ?? 0 };
   }
   return null;
 }
@@ -224,6 +225,7 @@ async function aufgabe(sql: Sql, row: Row): Promise<{ system: string; user: stri
   }
   const pair = await paarVon(sql, row);
   if (!pair) return null;
+  if (row.kind === "satz") return vorstellAuftrag(pair.a, pair.b);
   return row.kind === "probe" ? (pair.a.length && pair.b.length ? probeAuftrag(pair.a, pair.b) : null) : begegnungAuftrag(pair.a, pair.b);
 }
 
@@ -261,6 +263,8 @@ export async function liefere(sql: Sql, job: string, text: string) {
     await sql`UPDATE e23_treffen_belege SET probe=${JSON.stringify(leseProbe(text))}::jsonb WHERE id=${row.subject}`;
   } else if (row.kind === "live") {
     await sql`UPDATE e23_treffen_auftraege SET result=${JSON.stringify([leseFrage(text)])}::jsonb WHERE id=${row.id}`;
+  } else if (row.kind === "satz") {
+    await sql`UPDATE e23_treffen_verbindungen SET vorstellung=${leseVorstellung(text)} WHERE id=${row.subject} AND source='ki' AND approved AND NOT declined`;
   } else {
     const { anlass, fragen } = leseBegegnung(text);
     const pair = await paarVon(sql, row);
